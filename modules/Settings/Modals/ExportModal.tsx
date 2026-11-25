@@ -632,7 +632,6 @@ function ExportConfirmModal({
   singleMonth,
   rangeStartDate,
   rangeEndDate,
-  availableMonths,
   encryptBackup,
   selectedSections,
   separateFiles,
@@ -645,7 +644,6 @@ function ExportConfirmModal({
   singleMonth: string;
   rangeStartDate: string;
   rangeEndDate: string;
-  availableMonths: { label: string; value: string }[];
   encryptBackup: boolean;
   selectedSections: BackupSection[];
   separateFiles: boolean;
@@ -654,13 +652,9 @@ function ExportConfirmModal({
 }) {
   const theme = useTheme();
 
-  const sorted = [...availableMonths].sort((a, b) =>
-    a.value.localeCompare(b.value),
-  );
-
   let dateRangeText = "";
-  if (exportScope === "all" && sorted.length > 0) {
-    dateRangeText = "All time, every workspace";
+  if (exportScope === "all") {
+    dateRangeText = "All time";
   } else if (exportScope === "month" && singleMonth) {
     dateRangeText = formatYearMonth(singleMonth);
   } else if (exportScope === "range" && rangeStartDate && rangeEndDate) {
@@ -1170,7 +1164,7 @@ export function BackupExportModal({
                 { color: theme.colors.onSurfaceVariant },
               ]}
             >
-              Saved as plain JSON — readable by anyone with access to the file.
+              Anyone with access to this backup can read its JSON files.
             </Text>
           </View>
         ) : (
@@ -1417,7 +1411,6 @@ export function BackupExportModal({
         singleMonth={singleMonth}
         rangeStartDate={rangeStartDate}
         rangeEndDate={rangeEndDate}
-        availableMonths={availableMonths}
         encryptBackup={encryptBackup}
         selectedSections={sections}
         separateFiles={separateFiles}

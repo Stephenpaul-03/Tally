@@ -130,3 +130,99 @@ test('conflicting copies are rejected with actionable reasons instead of silentl
  const issue=backupFailure(new Error('Conflicting transactions'),'restore');assert.match(issue.recovery,/Remove one/);
  assert.match(backupFailure(new Error('ENOSPC'),'save').recovery,/storage/);assert.match(backupFailure(new Error('Permission denied'),'save').recovery,/folder/);
 });
+
+test("older backups discard retired preferences and migrate page layouts implicitly", async () => {
+  const { backup } = await fixture();
+  Object.assign(backup.preferences, {
+    addonsMinimalIconsEnabled: "false",
+    addonsTonalSettingsCardsEnabled: "true",
+    "tally.mainDesign.v1": '{"layout":"sage","style":"classic"}',
+  });
+  const validated = validateBackup(backup);
+  assert.deepEqual(JSON.parse(validated.preferences["tally.pageLayouts.v1"]), {
+    transactions: "modern", insights: "detailed",
+  });
+  for (const key of ["addonsMinimalIconsEnabled", "addonsTonalSettingsCardsEnabled", "tally.mainDesign.v1", "tally.insightsStyle.v1"])
+    assert.equal(Object.hasOwn(validated.preferences, key), false);
+  assert.equal(backup.preferences.addonsTonalSettingsCardsEnabled, "true");
+});
+
+test("each workspace scope and file mode preserves references and independent defaults after ZIP restore", async () => {
+  const { backup, source } = await fixture();
+  const load = loader();
+  const { prepareBackupFiles } = load("modules/Backup/workspaceScope.ts");
+  const { writeBackupArchive, readBackupArchive } = load("modules/Backup/archive.ts");
+  const first = backup.database.workspaces[0];
+  const other = await source.workspaceRepo.createWorkspace({ name: first.name, seedDefaults: false });
+  const { SQLiteFinanceRepository } = source.load("modules/Core/Repository/SQLiteRepo.ts");
+  const otherRepo = new SQLiteFinanceRepository(other.id);
+  await otherRepo.addCategory("Other", "income", "wallet", "#009966");
+  await otherRepo.addTransaction({ title: "Revenue", amount: 80, date: "2026-11-01",
+    type: "income", category: "Other", account: "Cash" });
+  backup.activeWorkspaceId = first.id;
+  backup.database = await source.workspaceRepo.getDatabaseBackup();
+  backup.preferences.tallyWorkspaceDefaults = JSON.stringify({
+    [first.id]: { transactionGrouping: "matching" }, [other.id]: { transactionGrouping: "account" },
+  });
+
+  for (const workspaceScope of ["current", "all"]) for (const split of [false, true]) {
+    const files = prepareBackupFiles(backup, { workspaceScope, split, sections: backup.sections });
+    const shouldZip = split || workspaceScope === "all";
+    const serialized = new Map(files.map(entry => [entry.name, JSON.stringify(validateBackup(entry.backup))]));
+    assert.equal(files.length, split ? backup.sections.length + (workspaceScope === "all" ? backup.sections.length - 1 : 0)
+      : workspaceScope === "all" ? 2 : 1);
+    assert.equal(new Set(files.map(file => file.name.toLowerCase())).size, files.length);
+    assert.equal(files.every(file => file.name.includes("/")), split && workspaceScope === "all");
+    for (const file of files) assert.equal(file.backup.database.workspaces.length, 1);
+    const extracted = shouldZip ? readBackupArchive(writeBackupArchive(serialized)) : serialized;
+    const restored = mergeBackups(Array.from(extracted.values(), value => JSON.parse(value)));
+    assert.equal(restored.database.transactions.length, workspaceScope === "all" ? 2 : 1);
+    assert.equal(restored.preferences.appThemeId, "sakura");
+    const defaults = JSON.parse(restored.preferences.tallyWorkspaceDefaults);
+    assert.equal(defaults[first.id].transactionGrouping, "matching");
+    assert.equal(defaults[other.id]?.transactionGrouping, workspaceScope === "all" ? "account" : undefined);
+    const destination = repository();
+    await destination.workspaceRepo.restoreAppDatabase(restored.database);
+    assert.equal((await destination.workspaceRepo.getDatabaseBackup()).transactions.length, workspaceScope === "all" ? 2 : 1);
+  }
+
+  const scoped = prepareBackupFiles(backup, { workspaceScope: "all", split: false,
+    sections: ["transactions"], includeDate: date => date >= "2026-11-01" });
+  assert.deepEqual(scoped.flatMap(entry => entry.backup.database.transactions.map(row => row.title)), ["Revenue"]);
+});
+
+test("archive accepts Unicode names and rejects path traversal, duplicate names and corrupt contents", () => {
+  const { zipSync, strToU8 } = require("fflate");
+  const { readBackupArchive, writeBackupArchive } = loader()("modules/Backup/archive.ts");
+  const name = "Épargne/Épargne-2026-11-25.json";
+  const bytes = writeBackupArchive(new Map([[name, '{"valid":true}']]));
+  assert.equal(readBackupArchive(bytes).get(name), '{"valid":true}');
+  assert.throws(() => readBackupArchive(zipSync({ "../escape.json": strToU8("{}") }, { level: 0 })), /unsafe/);
+  assert.throws(() => readBackupArchive(zipSync({ "A.json": strToU8("{}"), "a.json": strToU8("{}") }, { level: 0 })), /duplicate/);
+  const broken = bytes.slice();
+  const view = new DataView(broken.buffer);
+  broken[30 + view.getUint16(26, true)] ^= 1;
+  assert.throws(() => readBackupArchive(broken), /corrupted/);
+});
+
+test("backup export retries the failed item and final save without regenerating successful payloads", async () => {
+  const { createExportBatch } = loader()("modules/Backup/exportBatch.ts");
+  const calls = [];
+  let failPreparation = true;
+  let failSave = true;
+  const batch = createExportBatch([{ name: "a.json", backup: "a" }, { name: "b.json", backup: "b" }], async data => {
+    calls.push(data);
+    if (data === "b" && failPreparation) throw Error("Could not encrypt");
+    return data.toUpperCase();
+  }, "all.zip", async files => {
+    calls.push([...files.keys()].join());
+    if (failSave) throw Error("Folder access denied");
+    return "all.zip";
+  });
+  assert.deepEqual((await batch.run()).items.map(item => item.status), ["saved", "failed", "pending"]);
+  failPreparation = false;
+  assert.deepEqual((await batch.run("b.json")).items.map(item => item.status), ["saved", "saved", "failed"]);
+  failSave = false;
+  assert.equal((await batch.run("all.zip")).output, "all.zip");
+  assert.deepEqual(calls, ["a", "b", "b", "a.json,b.json", "a.json,b.json"]);
+});

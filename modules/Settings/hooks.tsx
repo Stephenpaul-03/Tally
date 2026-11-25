@@ -24,13 +24,11 @@ export function useSettings() {
   const {
     guidedChatEnabled,
     betterAnalyticsEnabled,
-    minimalIconsEnabled,
     interactionHintsEnabled,
     labsNoticeDismissed,
     insightsCardOrder,
     setGuidedChatEnabled,
     setBetterAnalyticsEnabled,
-    setMinimalIconsEnabled,
     setInteractionHintsEnabled,
     setLabsNoticeDismissed,
     setInsightsCardOrder,
@@ -109,15 +107,14 @@ export function useSettings() {
       toast.success(
         enabled ? "Daily reminder turned on" : "Daily reminder turned off",
       );
-    } catch {
-      toast.error("Couldn't update daily reminder");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update daily reminder");
     }
   };
 
   const handleMonthlyInsightToggle = async (enabled: boolean) => {
     try {
       const result = await notifications.updateMonthlyInsightPrompt({
-        ...monthlyInsightConfig,
         enabled,
       });
       if (enabled && !result.config.enabled) {
@@ -128,8 +125,8 @@ export function useSettings() {
         enabled ? "Monthly insights turned on" : "Monthly insights turned off",
       );
       return result.config.enabled;
-    } catch {
-      toast.error("Couldn't update monthly insights");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update monthly insights");
       return monthlyInsightConfig.enabled;
     }
   };
@@ -144,8 +141,8 @@ export function useSettings() {
     try {
       await notifications.setDailyReminderTime(time, index);
       toast.success("Reminder time updated");
-    } catch {
-      toast.error("Couldn't update reminder time");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update reminder time");
     }
   };
 
@@ -170,13 +167,12 @@ export function useSettings() {
   const handleDailyReminderWeekdaysChange = async (weekdays: number[]) => {
     try {
       await notifications.updateDailyFinanceReminder({
-        ...dailyReminderConfig,
         weekdays,
         frequency: getFrequencyForWeekdays(weekdays),
       });
       toast.success("Reminder days updated");
-    } catch {
-      toast.error("Couldn't update reminder days");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update reminder days");
     }
   };
 
@@ -185,12 +181,11 @@ export function useSettings() {
   ) => {
     try {
       await notifications.updateDailyFinanceReminder({
-        ...dailyReminderConfig,
         tone,
       });
       toast.success("Reminder tone updated");
-    } catch {
-      toast.error("Couldn't update reminder tone");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update reminder tone");
     }
   };
 
@@ -199,12 +194,11 @@ export function useSettings() {
   ) => {
     try {
       await notifications.updateDailyFinanceReminder({
-        ...dailyReminderConfig,
         quietHours,
       });
       toast.success("Quiet hours updated");
-    } catch {
-      toast.error("Couldn't update quiet hours");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update quiet hours");
     }
   };
 
@@ -214,7 +208,6 @@ export function useSettings() {
   }) => {
     try {
       const result = await notifications.updateMonthlyInsightPrompt({
-        ...monthlyInsightConfig,
         hour: time.hour,
         minute: time.minute,
       });
@@ -223,8 +216,8 @@ export function useSettings() {
         return;
       }
       toast.success("Monthly insight time updated");
-    } catch {
-      toast.error("Couldn't update monthly insight time");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update monthly insight time");
     }
   };
 
@@ -233,7 +226,6 @@ export function useSettings() {
   ) => {
     try {
       const result = await notifications.updateMonthlyInsightPrompt({
-        ...monthlyInsightConfig,
         timing,
       });
       if (monthlyInsightConfig.enabled && !result.config.enabled) {
@@ -241,8 +233,8 @@ export function useSettings() {
         return;
       }
       toast.success("Monthly insight timing updated");
-    } catch {
-      toast.error("Couldn't update monthly insight timing");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update monthly insight timing");
     }
   };
 
@@ -250,8 +242,8 @@ export function useSettings() {
     try {
       await notifications.addDailyReminderTime();
       toast.success("Reminder added");
-    } catch {
-      toast.error("Couldn't add reminder");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't add reminder");
     }
   };
 
@@ -259,8 +251,8 @@ export function useSettings() {
     try {
       await notifications.removeDailyReminderTime(index);
       toast.success("Reminder removed");
-    } catch {
-      toast.error("Couldn't remove reminder");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't remove reminder");
     }
   };
 
@@ -340,12 +332,6 @@ export function useSettings() {
     );
   };
 
-  const handleMinimalIconsToggle = (enabled: boolean) => {
-    setMinimalIconsEnabled(enabled);
-    toast.success(
-      enabled ? "Colored icons turned on" : "Colored icons turned off",
-    );
-  };
 
   const handleInteractionHintsToggle = (enabled: boolean) => {
     setInteractionHintsEnabled(enabled);
@@ -390,8 +376,6 @@ export function useSettings() {
     handleGuidedChatToggle,
     betterAnalyticsEnabled,
     handleBetterAnalyticsToggle,
-    minimalIconsEnabled,
-    handleMinimalIconsToggle,
     interactionHintsEnabled,
     handleInteractionHintsToggle,
     trueBlack,

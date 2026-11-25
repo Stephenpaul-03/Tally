@@ -177,7 +177,7 @@ function EmptyState({
       >
         {isLoading
           ? "Checking contents"
-          : "One or more JSON files or Tally backups"}
+          : "Select transaction JSON or Tally backups in JSON or ZIP format"}
       </Text>
 
       {!isLoading ? (
@@ -919,7 +919,7 @@ export function BackupImportModal({
         }
         message={
           preview?.appBackup
-            ? "Merge the selected backup into Tally? Matching IDs and included settings will be updated. Other data is kept."
+            ? "Restore merges records into their original workspace IDs. Matching records and included application-wide preferences are replaced. Records absent from the backup are kept. Reminders are rescheduled on this device."
             : preview
               ? `You're about to add ${preview.transactionCount} transactions from "${preview.fileName}" to this workspace.`
               : "You're about to import the selected backup file."

@@ -86,3 +86,55 @@ test('Android versions before notification channels can still deliver a test not
   assert.equal(await service.sendTestDailyFinanceReminderAsync(), 'notification-1');
   assert.equal(calls.some(call => call.content), true);
 });
+
+test("backup validation accepts native daily and weekend weekdays and restore replaces IDs", async () => {
+  const { service, storage, types, scheduled } = notifications();
+  const { validateBackup } = loader()("modules/Backup/model.ts");
+  const daily = { ...types.DEFAULT_DAILY_FINANCE_REMINDER, enabled: true };
+  const monthly = { ...types.DEFAULT_MONTHLY_INSIGHT_PROMPT, enabled: true };
+  const validate = (daily, monthly) => validateBackup({
+    format: "tally-backup", version: 1, sections: ["preferences"], preferences: {},
+    database: {}, reminders: { daily, monthly },
+  }).reminders;
+  const initial = validate(daily, monthly);
+  assert.deepEqual(await service.restoreReminders(initial.daily, initial.monthly), []);
+  assert.ok([...scheduled.values()].some(request => request.trigger.type === "daily" && request.trigger.hour === 21));
+  const prior = [...scheduled.keys()];
+  const restored = validate({ ...daily, frequency: "weekends", weekdays: [1, 7], reminders: [{ hour: 14, minute: 30 }] },
+    { ...monthly, hour: 7 });
+  assert.deepEqual(await service.restoreReminders(restored.daily, restored.monthly), []);
+  assert.ok(prior.every(id => !scheduled.has(id)));
+  assert.deepEqual([...scheduled.values()].filter(request => request.trigger.type === "weekly")
+    .map(request => [request.trigger.weekday, request.trigger.hour, request.trigger.minute]), [[1, 14, 30], [7, 14, 30]]);
+  assert.equal(storage.getMonthlyInsightPrompt().config.hour, 7);
+  assert.throws(() => validate({ ...daily, weekdays: [0, 6] }, monthly), /Invalid reminder/);
+});
+
+test("denied restore preserves working configuration and concurrent edits combine on the latest settings", async () => {
+  const denied = notifications({ permission: "denied" });
+  const previous = { ...denied.types.DEFAULT_DAILY_FINANCE_REMINDER, enabled: true };
+  denied.storage.setDailyFinanceReminder({ config: previous, schedule: { ids: ["old"], scheduledAt: "" } });
+  denied.scheduled.set("old", {});
+  await assert.rejects(denied.service.setDailyReminderTime({ hour: 12, minute: 0 }), /permission is off/);
+  const warnings = await denied.service.restoreReminders({ ...previous, weekdays: [1, 7] }, denied.types.DEFAULT_MONTHLY_INSIGHT_PROMPT);
+  assert.match(warnings[0], /Daily reminders.*permission is off/);
+  assert.deepEqual(denied.storage.getDailyFinanceReminder().config, previous);
+  assert.deepEqual([...denied.scheduled.keys()], ["old"]);
+
+  const { service, storage, types, scheduled } = notifications();
+  await service.setDailyReminderEnabled(true);
+  await Promise.all([
+    service.updateDailyFinanceReminder({ weekdays: [1, 7], frequency: "weekends" }),
+    service.setDailyReminderTime({ hour: 15, minute: 30 }),
+    service.updateDailyFinanceReminder({ tone: "direct" }),
+  ]);
+  const final = storage.getDailyFinanceReminder();
+  assert.deepEqual(final.config.weekdays, [1, 7]);
+  assert.equal(final.config.tone, "direct");
+  assert.deepEqual(final.config.reminders, [{ hour: 15, minute: 30 }]);
+  assert.deepEqual([...scheduled.keys()], final.schedule.ids);
+  assert.equal(scheduled.size, 2);
+  await service.restoreReminders({ ...types.DEFAULT_DAILY_FINANCE_REMINDER, weekdays: [1, 7] }, types.DEFAULT_MONTHLY_INSIGHT_PROMPT);
+  assert.deepEqual(storage.getDailyFinanceReminder().config.weekdays, [1, 7]);
+  assert.equal(scheduled.size, 0);
+});

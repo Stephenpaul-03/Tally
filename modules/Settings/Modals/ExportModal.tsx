@@ -1,3 +1,6 @@
+import { workspaceRepository } from "@/modules/Core/Repository/Index";
+import type { ExportItemStatus } from "@/modules/Backup/exportBatch";
+import { backupFileStem, type BackupWorkspaceScope } from "@/modules/Backup/workspaceScope";
 import { SettingsSheetHandle } from "../Components/SettingsSheetHandle";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { backupFailure } from "@/modules/Backup/errors";
@@ -17,6 +20,7 @@ import { useDataTransferControls } from "@/hooks/use-datatransfer-controls";
 import type { ExportResult } from "@/hooks/use-import-export";
 import {
   markWorkspaceBackedUpAsync,
+  selectActiveWorkspace,
   selectActiveWorkspaceId,
 } from "@/modules/Core/Slices/WorkspaceSlice";
 import { isEncryptionSupported } from "@/utils/CryptoUtils";
@@ -35,30 +39,6 @@ import { Button, Switch, TextInput, useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import { useModalInsets } from "@/hooks/use-modal-insets";
 import { SettingsHeader } from "../Components/SettingsHeader";
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-type ScopeOption = "all" | "month" | "range";
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function buildDefaultExportFileName(
-  scope: ScopeOption,
-  singleMonth: string,
-  rangeStartMonth: string,
-  rangeEndMonth: string,
-) {
-  if (scope === "month" && singleMonth)
-    return `nest-transactions-${singleMonth}`;
-  if (scope === "range" && rangeStartMonth && rangeEndMonth) {
-    const [from, to] =
-      rangeStartMonth <= rangeEndMonth
-        ? [rangeStartMonth, rangeEndMonth]
-        : [rangeEndMonth, rangeStartMonth];
-    return `nest-transactions-${from}-to-${to}`;
-  }
-  return `nest-transactions-${new Date().toISOString().split("T")[0]}`;
-}
 
 /** Parse a "YYYY-MM" string and return a Date set to the 1st of that month */
 function parseYearMonth(ym: string): Date {
@@ -185,6 +165,8 @@ function ScopeCard({
       {/* Tappable header row */}
       <Pressable
         onPress={onPress}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: active }}
         style={({ pressed }) => [
           styles.scopeCardHeader,
           { opacity: pressed ? 0.88 : 1 },
@@ -629,62 +611,15 @@ function ShareModal({
   onShare: () => void;
   onDismiss: () => void;
 }) {
-  const [shareIssue, setShareIssue] = React.useState("");
   return (
-    <AlertModal
-      isOpen={visible}
-      title="Backup saved"
-      message={
-        exportResult
-          ? `"${exportResult.fileName ?? `${fileName}.json`}" — ${exportResult.exportedItemCount} items${exportResult.encrypted ? " · Encrypted" : ""}`
-          : "Your backup was saved successfully."
-      }
-      confirmLabel={
-        exportResult?.files && exportResult.files.length > 1
-          ? "Done"
-          : isSharing
-            ? "Sharing…"
-            : "Share file"
-      }
-      cancelLabel="Not now"
-      onConfirm={
-        exportResult?.files && exportResult.files.length > 1
-          ? onDismiss
-          : onShare
-      }
+    <AlertModal isOpen={visible} title="Backup saved"
+      message={exportResult ? exportResult.fileName + (exportResult.encrypted ? " · Encrypted JSON" : "") : fileName}
+      confirmLabel={isSharing ? "Sharing…" : "Share file"}
+      cancelLabel="Done"
+      onConfirm={onShare}
       onCancel={onDismiss}
       confirmDisabled={isSharing}
-      icon="check-circle-outline"
-    >
-      {!!shareIssue && <Text accessibilityRole="alert">{shareIssue}</Text>}
-      {exportResult?.files && exportResult.files.length > 1 ? (
-        <View style={{ gap: 8 }}>
-          {exportResult.files.map((file) => (
-            <Button
-              key={file.fileName}
-              mode="outlined"
-              icon="share-variant"
-              onPress={async () => {
-                try {
-                  setShareIssue("");
-                  if (!(await Sharing.isAvailableAsync()))
-                    throw Error("Sharing is unavailable on this device");
-                  await Sharing.shareAsync(file.shareUri, {
-                    mimeType: "application/json",
-                    UTI: "public.json",
-                  });
-                } catch (error) {
-                  const issue = backupFailure(error, "save");
-                  setShareIssue(`${issue.reason}. ${issue.recovery}`);
-                }
-              }}
-            >
-              {file.fileName}
-            </Button>
-          ))}
-        </View>
-      ) : null}
-    </AlertModal>
+      icon="check-circle-outline" />
   );
 }
 
@@ -692,6 +627,7 @@ function ShareModal({
 
 function ExportConfirmModal({
   visible,
+  workspaceScope,
   exportScope,
   singleMonth,
   rangeStartDate,
@@ -704,6 +640,7 @@ function ExportConfirmModal({
   onDismiss,
 }: {
   visible: boolean;
+  workspaceScope: BackupWorkspaceScope;
   exportScope: string;
   singleMonth: string;
   rangeStartDate: string;
@@ -737,9 +674,9 @@ function ExportConfirmModal({
       >
         {selectedSections.map((section) => SECTION_LABELS[section]).join(" · ")}
         {"\n"}
-        {separateFiles
-          ? "One file per selected section"
-          : "One combined JSON file"}
+        {workspaceScope === "all"
+          ? separateFiles ? "All workspaces · ZIP with one folder per workspace" : "All workspaces · ZIP with one JSON per workspace"
+          : separateFiles ? "Current workspace · ZIP with one JSON per section" : "Current workspace · One JSON"}
       </Text>
       <View
         style={[
@@ -879,6 +816,7 @@ export function BackupExportModal({
   const insets = useModalInsets();
   const dispatch = useAppDispatch();
   const activeWorkspaceId = useAppSelector(selectActiveWorkspaceId);
+  const workspace = useAppSelector(selectActiveWorkspace);
   const encryptionSupported = isEncryptionSupported();
   const { promptPassword, PasswordPromptModal } = usePasswordPrompt();
 
@@ -886,7 +824,7 @@ export function BackupExportModal({
     exportTransactions,
     exportScope,
     setExportScope,
-    availableMonths,
+    availableMonths: currentMonths,
     singleMonth,
     setSingleMonth,
     rangeStartMonth,
@@ -895,14 +833,7 @@ export function BackupExportModal({
   const [rangeStartDate, setRangeStartDate] = React.useState("");
   const [rangeEndDate, setRangeEndDate] = React.useState("");
 
-  const suggestedName = buildDefaultExportFileName(
-    exportScope as ScopeOption,
-    singleMonth,
-    rangeStartMonth,
-    rangeEndMonth,
-  );
-
-  const [fileNameDraft, setFileNameDraft] = React.useState(suggestedName);
+  const [fileNameDraft, setFileNameDraft] = React.useState("");
   const [fileNameTouched, setFileNameTouched] = React.useState(false);
   const [sections, setSections] = React.useState<BackupSection[]>([
     "transactions",
@@ -913,6 +844,22 @@ export function BackupExportModal({
     "workspaces",
     "preferences",
   ]);
+  const [workspaceScope, setWorkspaceScope] = React.useState<BackupWorkspaceScope>("current");
+  const [allMonths, setAllMonths] = React.useState<{ label: string; value: string }[]>([]);
+  const availableMonths = workspaceScope === "all" ? allMonths : currentMonths;
+  React.useEffect(() => {
+    if (!visible || workspaceScope !== "all") return;
+    let active = true;
+    void workspaceRepository.getBackupTransactionMonths().then(months => {
+      if (active) setAllMonths(months.map(value => ({ value, label: formatYearMonth(value) })));
+    }).catch(() => { if (active) setAllMonths([]); });
+    return () => { active = false; };
+  }, [visible, workspaceScope]);
+  React.useEffect(() => {
+    if (availableMonths.length && !availableMonths.some(month => month.value === singleMonth))
+      setSingleMonth(availableMonths[0].value);
+  }, [availableMonths, singleMonth, setSingleMonth]);
+  const [exportItems, setExportItems] = React.useState<ExportItemStatus[]>([]);
   const [separateFiles, setSeparateFiles] = React.useState(false);
   const [encryptBackup, setEncryptBackup] = React.useState(false);
   const [exportPassword, setExportPassword] = React.useState("");
@@ -928,9 +875,24 @@ export function BackupExportModal({
   const [shareVisible, setShareVisible] = React.useState(false);
   const [confirmVisible, setConfirmVisible] = React.useState(false);
 
+  const suggestedName = (workspaceScope === "all" ? "Tally-workspaces" : backupFileStem(workspace?.name ?? "Workspace"))
+    + "-" + new Date().toISOString().slice(0, 10);
   React.useEffect(() => {
     if (!fileNameTouched) setFileNameDraft(suggestedName);
   }, [suggestedName, fileNameTouched]);
+
+  React.useEffect(() => {
+    if (visible) return;
+    setWorkspaceScope("current");
+    setExportResult(null);
+    setExportItems([]);
+    setExportIssue(null);
+    setShareVisible(false);
+    setConfirmVisible(false);
+    setEncryptBackup(false);
+    setExportPassword("");
+    setFileNameTouched(false);
+  }, [visible]);
 
   const hasMonths = availableMonths.length > 0;
 
@@ -938,14 +900,16 @@ export function BackupExportModal({
     sections.length > 0 &&
     fileNameDraft.trim().length > 0 &&
     (exportScope === "all" ||
-      (exportScope === "month" && Boolean(singleMonth)) ||
+      (exportScope === "month" && availableMonths.some(month => month.value === singleMonth)) ||
       (exportScope === "range" &&
         Boolean(rangeStartDate) &&
-        Boolean(rangeEndDate)));
+        Boolean(rangeEndDate) && rangeStartDate <= rangeEndDate));
 
   const handleExport = React.useCallback(async () => {
     setIsExporting(true);
     setExportIssue(null);
+    setExportItems([]);
+    setExportResult(null);
     try {
       // For range scope, pass the full ISO date strings
       const effectiveStartMonth =
@@ -959,24 +923,27 @@ export function BackupExportModal({
 
       const result = await exportTransactions({
         sections,
+        workspaceScope,
+        onProgress: setExportItems,
+        startDate: exportScope === "range" ? rangeStartDate : undefined,
+        endDate: exportScope === "range" ? rangeEndDate : undefined,
         separateFiles,
         scope: exportScope,
         month: exportScope === "month" ? singleMonth : undefined,
         startMonth: exportScope === "range" ? effectiveStartMonth : undefined,
         endMonth: exportScope === "range" ? effectiveEndMonth : undefined,
-        fileName: fileNameDraft,
+        fileName: fileNameTouched ? fileNameDraft : undefined,
         encrypt: encryptBackup,
         exportPassword: encryptBackup ? exportPassword.trim() : undefined,
       });
       if (result) {
         setExportResult(result);
-        setShareVisible(true);
-        await dispatch(
-          markWorkspaceBackedUpAsync({
-            id: activeWorkspaceId,
-            kind: exportScope === "all" ? "full" : exportScope,
-          }) as any,
-        );
+        if (result.shareUri) {
+          setShareVisible(true);
+          await Promise.all((result.workspaceIds ?? [activeWorkspaceId]).map(id =>
+            dispatch(markWorkspaceBackedUpAsync({ id, kind: exportScope === "all" ? "full" : exportScope }) as any),
+          ));
+        }
       } else {
         setExportIssue({
           reason: "Backup was not saved",
@@ -997,6 +964,8 @@ export function BackupExportModal({
     exportScope,
     exportTransactions,
     fileNameDraft,
+    fileNameTouched,
+    workspaceScope,
     activeWorkspaceId,
     dispatch,
     rangeEndMonth,
@@ -1007,15 +976,15 @@ export function BackupExportModal({
   ]);
 
   const handleShare = React.useCallback(async () => {
-    if (!exportResult || isSharing) return;
+    if (!exportResult?.shareUri || isSharing) return;
     try {
       setIsSharing(true);
       const available = await Sharing.isAvailableAsync();
-      if (!available) return;
+      if (!available) throw Error("Sharing is unavailable on this device.");
       await Sharing.shareAsync(exportResult.shareUri, {
-        mimeType: "application/json",
+        mimeType: exportResult.mimeType ?? "application/json",
         dialogTitle: "Share backup file",
-        UTI: "public.json",
+        UTI: exportResult.mimeType === "application/zip" ? "public.zip-archive" : "public.json",
       });
       setShareVisible(false);
       onDismiss();
@@ -1027,6 +996,25 @@ export function BackupExportModal({
       setIsSharing(false);
     }
   }, [exportResult, isSharing, onDismiss]);
+
+  const retryItem = async (name: string) => {
+    if (!exportResult?.retry || isExporting) return;
+    setIsExporting(true);
+    try {
+      const result = await exportResult.retry(name);
+      setExportResult(result);
+      if (result.shareUri) {
+        setShareVisible(true);
+        await Promise.all((result.workspaceIds ?? [activeWorkspaceId]).map(id =>
+          dispatch(markWorkspaceBackedUpAsync({ id, kind: exportScope === "all" ? "full" : exportScope }) as any),
+        ));
+      }
+    } catch (error) {
+      setExportIssue(backupFailure(error, "save"));
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const handleToggleEncrypt = React.useCallback(
     async (value: boolean) => {
@@ -1077,6 +1065,13 @@ export function BackupExportModal({
         keyboardShouldPersistTaps="handled"
       >
         {/* ── File name — full width, no card ── */}
+        <SectionHeader label="Workspaces" />
+        <ScopeCard icon="briefcase-outline" label="Current workspace"
+          description="Back up the workspace you are using"
+          active={workspaceScope === "current"} onPress={() => setWorkspaceScope("current")} />
+        <ScopeCard icon="briefcase-variant-outline" label="All workspaces"
+          description="Package every workspace in one ZIP"
+          active={workspaceScope === "all"} onPress={() => setWorkspaceScope("all")} />
         <SectionHeader label="File name" />
         <TextInput
           mode="outlined"
@@ -1086,10 +1081,11 @@ export function BackupExportModal({
             setFileNameTouched(true);
           }}
           autoCapitalize="none"
+          accessibilityLabel="Backup filename"
           autoCorrect={false}
           outlineColor={theme.colors.outlineVariant}
           activeOutlineColor={theme.colors.primary}
-          placeholder="e.g. nest-backup-june"
+          placeholder="Backup filename"
           style={[styles.textInput, { backgroundColor: "transparent" }]}
           outlineStyle={{ borderRadius: 14 }}
           left={
@@ -1148,7 +1144,7 @@ export function BackupExportModal({
                 {encryptBackup
                   ? "Password-protected · tap to change"
                   : encryptionSupported
-                    ? "Password-protect the file"
+                    ? "Encrypt each JSON payload with a password"
                     : "Not available in this build"}
               </Text>
             </View>
@@ -1190,7 +1186,7 @@ export function BackupExportModal({
                 { color: theme.colors.onSurfaceVariant },
               ]}
             >
-              File will be AES-encrypted and locked with your password.
+              Each JSON payload uses AES encryption. A ZIP holds those encrypted JSON files.
             </Text>
           </View>
         )}
@@ -1225,7 +1221,22 @@ export function BackupExportModal({
             </Button>
           </View>
         ) : null}
+        {exportItems.length ? <Card>
+          {exportItems.map((item, index) => (
+            <View key={index} style={{ padding: 8, gap: 4 }}>
+              <Text accessibilityLiveRegion="polite" style={{ color: theme.colors.onSurface }}>
+                {item.name} · {item.status}
+              </Text>
+              {item.error ? <Text style={{ color: theme.colors.error }}>{item.error}</Text> : null}
+              {item.status === "failed" ? <Button disabled={isExporting} onPress={() => void retryItem(item.name)}>Retry {item.name}</Button> : null}
+            </View>
+          ))}
+          {exportResult?.shareUri ? <Button onPress={() => setShareVisible(true)}>Share backup</Button> : null}
+        </Card> : null}
         <SectionHeader label="Backup contents" />
+        <Text style={{ color: theme.colors.onSurfaceVariant }}>
+          Appearance, layouts and reminders apply across the app. This option includes them once when selected.
+        </Text>
         <View
           style={{
             borderRadius: 20,
@@ -1277,7 +1288,7 @@ export function BackupExportModal({
         </View>
         <Pressable
           accessibilityRole="switch"
-          accessibilityLabel="Separate JSON files"
+          accessibilityLabel="Split by section"
           accessibilityState={{ checked: separateFiles }}
           onPress={() => setSeparateFiles(!separateFiles)}
           style={{
@@ -1292,20 +1303,18 @@ export function BackupExportModal({
         >
           <View style={{ flex: 1, gap: 3 }}>
             <Text style={{ color: theme.colors.onSurface, fontWeight: "800" }}>
-              Separate files
+              Split by section
             </Text>
             <Text
               style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}
             >
-              One JSON per selected section
+              One JSON per selected section inside the ZIP
             </Text>
           </View>
           <Switch value={separateFiles} onValueChange={setSeparateFiles} />
         </Pressable>
         <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>
-          One complete JSON by default. Includes data from all workspaces.
-          Required workspace and category references travel with each file.
-          Drafts are off by default.
+          Required references travel with each section. Recurring schedules include their linked transactions.
         </Text>
         {/* ── What to export — scope cards with inline pickers ── */}
         <SectionHeader label="Transaction period" />
@@ -1314,7 +1323,7 @@ export function BackupExportModal({
           <ScopeCard
             icon="layers-outline"
             label="All time"
-            description="All selected data across your workspaces"
+            description="Include transactions from any date"
             active={exportScope === "all"}
             onPress={() => setExportScope("all")}
           >
@@ -1403,6 +1412,7 @@ export function BackupExportModal({
 
       <ExportConfirmModal
         visible={confirmVisible}
+        workspaceScope={workspaceScope}
         exportScope={exportScope}
         singleMonth={singleMonth}
         rangeStartDate={rangeStartDate}

@@ -107,7 +107,7 @@ test('a later write failure rolls back every transaction and new category/accoun
     assert.equal((await repo.getAccounts()).some(a => a.name === 'New account'), false);
   } finally { sqlite.close(); }
 });
-function importControls({ saveError, refreshError, activeWorkspace = 'personal', file = [transaction] } = {}) {
+function importControls({ saveError, refreshError, activeWorkspace = 'personal', file = [transaction], zip } = {}) {
   const messages = [];
   const actions = [];
   let writes = 0;
@@ -123,7 +123,13 @@ function importControls({ saveError, refreshError, activeWorkspace = 'personal',
     } },
     '@/modules/Core/Slices/TransactionSlice': { loadTransactions: action('transactions'), fetchCategories: action('categories'), fetchAccounts: action('accounts') },
     '@/utils/CryptoUtils': { isEncryptedEnvelope: () => false },
-    'expo-document-picker': { getDocumentAsync: async () => ({ assets: [{ uri: 'file://test.json', name: 'test.json' }] }) },
+    'expo-document-picker': { getDocumentAsync: async () => ({ assets: [
+      { uri: zip ? 'file://test.zip' : 'file://test.json', name: zip ? 'test.zip' : 'test.json' },
+    ] }) },
+    'expo-file-system': { File: class {
+      size = zip?.length ?? 0;
+      async bytes() { return zip; }
+    } },
     'expo-file-system/legacy': { readAsStringAsync: async () => JSON.stringify(file) }, 'react-native': {},
   });
   const { useImportExport: createImportExport } = load('hooks/use-import-export.ts');
@@ -155,4 +161,27 @@ test('file preview surfaces invalid row details and never starts an import', asy
   assert.match(result.error, /Nothing was imported/);
   assert.equal(result.problems[0].rowNumber, 2);
   assert.equal(writes(), 0);
+});
+
+test('a ZIP is validated and combined in the real preview path before any restore writes', async () => {
+  const { writeBackupArchive } = loader()('modules/Backup/archive.ts');
+  const payload = section => JSON.stringify({
+    format: 'tally-backup', version: 1, exportedAt: '2026-11-25', sections: [section],
+    preferences: section === 'preferences' ? { appThemeId: 'mono' } : {}, database: {},
+  });
+  const zip = writeBackupArchive(new Map([
+    ['example/workspaces.json', payload('workspaces')],
+    ['example/preferences.json', payload('preferences')],
+  ]));
+  const { controls, writes } = importControls({ zip });
+  const result = await controls.buildImportPreview();
+  assert.deepEqual(result.preview.appBackup.sections, ['workspaces', 'preferences']);
+  assert.equal(result.preview.appBackup.preferences.appThemeId, 'mono');
+  assert.equal(writes(), 0);
+
+  const bad = importControls({ zip: writeBackupArchive(new Map([
+    ['valid.json', payload('preferences')], ['invalid.json', '{"bad":true}'],
+  ])) });
+  assert.match((await bad.controls.buildImportPreview()).error, /Unsupported Tally backup/);
+  assert.equal(bad.writes(), 0);
 });

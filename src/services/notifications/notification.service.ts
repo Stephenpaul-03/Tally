@@ -228,7 +228,19 @@ function buildUpcomingMonthlyDates(
   return dates;
 }
 
+const PERMISSION_ERROR = "Notification permission is off. Allow notifications for Tally in system settings and try again.";
+
+type ScheduleOptions = { openSettingsOnDeny?: boolean; promptIfNeeded?: boolean };
+
 class NotificationService {
+  private updates: Promise<unknown> = Promise.resolve();
+
+  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const next = this.updates.then(operation);
+    this.updates = next.catch(() => {});
+    return next;
+  }
+
   private handledResponseKeys = new Set<string>();
   private initialization: Promise<void> | null = null;
   private readonly listeners = new Set<() => void>();
@@ -371,35 +383,40 @@ class NotificationService {
     await Linking.openSettings();
   }
 
-  async reconcileScheduledNotificationsAsync() {
+  reconcileScheduledNotificationsAsync() {
+    return this.enqueue(() => this.reconcile());
+  }
+
+  private async reconcile() {
+    const allowed = this.state.permission.status === NotificationPermissionStatus.Granted;
     const scheduledIds = new Set(await getAllScheduledNotificationIdsAsync());
 
     const daily = notificationStorage.getDailyFinanceReminder();
     const monthly = notificationStorage.getMonthlyInsightPrompt();
 
     if (
-      daily.config.enabled &&
+      allowed && daily.config.enabled &&
       (!daily.schedule ||
         daily.schedule.ids.some((id) => !scheduledIds.has(id)))
     ) {
-      await this.scheduleDailyFinanceReminder(daily.config, { promptIfNeeded: false, openSettingsOnDeny: false });
+      await this.replaceDaily(daily.config, { promptIfNeeded: false, openSettingsOnDeny: false }).catch(error => console.warn("Daily reminders could not be reconciled", error));
     }
 
     if (
-      monthly.config.enabled &&
+      allowed && monthly.config.enabled &&
       (!monthly.schedule ||
         monthly.schedule.ids.some((id) => !scheduledIds.has(id)) ||
         this.shouldRefreshMonthlyWindow())
     ) {
-      await this.scheduleMonthlyInsightPrompt(monthly.config, { promptIfNeeded: false, openSettingsOnDeny: false });
+      await this.replaceMonthly(monthly.config, { promptIfNeeded: false, openSettingsOnDeny: false }).catch(error => console.warn("Monthly insights could not be reconciled", error));
     }
 
     if (!daily.config.enabled && daily.schedule?.ids.length) {
-      await this.cancelDailyFinanceReminder();
+      await this.replaceDaily(daily.config);
     }
 
     if (!monthly.config.enabled && monthly.schedule?.ids.length) {
-      await this.cancelMonthlyInsightPrompt();
+      await this.replaceMonthly(monthly.config);
     }
   }
 
@@ -426,13 +443,19 @@ class NotificationService {
     );
   }
 
-  async scheduleDailyFinanceReminder(
-    config: DailyFinanceReminderConfig,
-    options?: {
-      openSettingsOnDeny?: boolean;
-      promptIfNeeded?: boolean;
-    },
-  ) {
+  scheduleDailyFinanceReminder(config: DailyFinanceReminderConfig, options?: ScheduleOptions) {
+    return this.enqueue(() => this.replaceDaily({ ...config, enabled: true }, options));
+  }
+
+  private async replaceDaily(config: DailyFinanceReminderConfig, options?: ScheduleOptions) {
+    const previous = notificationStorage.getDailyFinanceReminder();
+    if (!config.enabled) {
+      await this.cancelExistingSchedule(previous);
+      const next = { config, schedule: null };
+      notificationStorage.setDailyFinanceReminder(next);
+      this.refreshStateFromStorage();
+      return next;
+    }
     config.reminders.forEach(({ hour, minute }) => {
       assertValidTime(hour, minute);
     });
@@ -450,7 +473,7 @@ class NotificationService {
     });
 
     if (permission.status !== NotificationPermissionStatus.Granted) {
-      return this.state.dailyFinanceReminder;
+      throw Error(PERMISSION_ERROR);
     }
 
     const nextPreference: StoredNotificationPreference<DailyFinanceReminderConfig> =
@@ -463,9 +486,9 @@ class NotificationService {
       };
 
     if (!weekdays.length || !config.reminders.length) throw new Error("Choose at least one reminder time and day.");
-    const reminders = config.reminders.filter(time => !isTimeInQuietHours(time, config.quietHours));
+    const unique = new Map(config.reminders.map(time => [time.hour * 60 + time.minute, time]));
+    const reminders = [...unique.values()].filter(time => !isTimeInQuietHours(time, config.quietHours));
     if (!reminders.length) throw new Error("All reminder times fall inside Quiet hours. Choose a time outside Quiet hours.");
-    const previous = this.state.dailyFinanceReminder;
     const content = buildDailyReminderContent(config);
     const ids: string[] = [];
 
@@ -494,11 +517,11 @@ class NotificationService {
           }
         }
       }
+      await this.cancelExistingSchedule(previous);
     } catch (error) {
-      await cancelScheduledNotificationIdsAsync(ids);
+      await cancelScheduledNotificationIdsAsync(ids).catch(() => {});
       throw error;
     }
-    await this.cancelExistingSchedule(previous);
     nextPreference.schedule = buildScheduleRecord(ids);
     notificationStorage.setDailyFinanceReminder(nextPreference);
     this.refreshStateFromStorage();
@@ -506,13 +529,10 @@ class NotificationService {
     return nextPreference;
   }
 
-  async updateDailyFinanceReminder(config: DailyFinanceReminderConfig) {
-    if (!config.enabled) {
-      await this.cancelDailyFinanceReminder();
-      return this.state.dailyFinanceReminder;
-    }
-
-    return this.scheduleDailyFinanceReminder(config);
+  updateDailyFinanceReminder(patch: Partial<DailyFinanceReminderConfig>) {
+    return this.enqueue(() => this.replaceDaily({
+      ...notificationStorage.getDailyFinanceReminder().config, ...patch,
+    }, { openSettingsOnDeny: false }));
   }
 
   async scheduleDailyReminder(
@@ -530,147 +550,59 @@ class NotificationService {
     }, options);
   }
 
-  async setDailyReminderEnabled(enabled: boolean) {
-    const current = notificationStorage.getDailyFinanceReminder();
-
-    if (!enabled) {
-      return this.cancelDailyFinanceReminder();
-    }
-
-    return this.scheduleDailyFinanceReminder(
-      {
-        ...current.config,
-        enabled: true,
-        reminders:
-          current.config.reminders.length > 0
-            ? current.config.reminders
-            : DEFAULT_DAILY_FINANCE_REMINDER.reminders,
-      },
-      {
-        openSettingsOnDeny: false,
-        promptIfNeeded: true,
-      },
-    );
+  setDailyReminderEnabled(enabled: boolean) {
+    return this.updateDailyFinanceReminder({ enabled });
   }
 
-  async setDailyReminderTime(time: ReminderTime, index = 0) {
-    const current = notificationStorage.getDailyFinanceReminder();
-    const reminders = withUpdatedReminderTime(
-      current.config.reminders,
-      index,
-      time,
-    );
-
-    if (current.config.enabled) {
-      return this.scheduleDailyFinanceReminder({
-        ...current.config,
-        reminders,
-      });
-    }
-
-    const nextPreference: StoredNotificationPreference<DailyFinanceReminderConfig> =
-      {
-        config: {
-          ...current.config,
-          reminders,
-        },
-        schedule: null,
-      };
-
-    notificationStorage.setDailyFinanceReminder(nextPreference);
-    this.refreshStateFromStorage();
-
-    return nextPreference;
+  setDailyReminderTime(time: ReminderTime, index = 0) {
+    return this.enqueue(() => {
+      assertValidTime(time.hour, time.minute);
+      const { config } = notificationStorage.getDailyFinanceReminder();
+      return this.replaceDaily({
+        ...config,
+        reminders: withUpdatedReminderTime(config.reminders, index, time),
+      }, { openSettingsOnDeny: false });
+    });
   }
 
-  async addDailyReminderTime(time?: ReminderTime) {
-    const current = notificationStorage.getDailyFinanceReminder();
-
-    if (current.config.reminders.length >= 5) {
-      return current;
-    }
-
-    const lastReminder =
-      current.config.reminders[current.config.reminders.length - 1] ??
-      DEFAULT_DAILY_FINANCE_REMINDER.reminders[0];
-    const nextTime = time ?? {
-      hour: (lastReminder.hour + 1) % 24,
-      minute: lastReminder.minute,
-    };
-    const reminders = [...current.config.reminders, nextTime];
-
-    if (current.config.enabled) {
-      return this.scheduleDailyFinanceReminder({
-        ...current.config,
-        reminders,
-      });
-    }
-
-    const nextPreference: StoredNotificationPreference<DailyFinanceReminderConfig> =
-      {
-        config: {
-          ...current.config,
-          reminders,
-        },
-        schedule: null,
-      };
-
-    notificationStorage.setDailyFinanceReminder(nextPreference);
-    this.refreshStateFromStorage();
-
-    return nextPreference;
+  addDailyReminderTime(time?: ReminderTime) {
+    return this.enqueue(() => {
+      const { config } = notificationStorage.getDailyFinanceReminder();
+      if (config.reminders.length >= 5) throw Error("You can set up to five reminder times.");
+      const last = config.reminders[config.reminders.length - 1] ?? DEFAULT_DAILY_FINANCE_REMINDER.reminders[0];
+      const next = time ?? { hour: (last.hour + 1) % 24, minute: last.minute };
+      assertValidTime(next.hour, next.minute);
+      return this.replaceDaily({ ...config, reminders: [...config.reminders, next] },
+        { openSettingsOnDeny: false });
+    });
   }
 
-  async removeDailyReminderTime(index: number) {
-    const current = notificationStorage.getDailyFinanceReminder();
-    const reminders = withoutReminderTime(current.config.reminders, index);
-
-    if (reminders === current.config.reminders) {
-      return current;
-    }
-
-    if (current.config.enabled) {
-      return this.scheduleDailyFinanceReminder({
-        ...current.config,
-        reminders,
-      });
-    }
-
-    const nextPreference: StoredNotificationPreference<DailyFinanceReminderConfig> =
-      {
-        config: {
-          ...current.config,
-          reminders,
-        },
-        schedule: null,
-      };
-
-    notificationStorage.setDailyFinanceReminder(nextPreference);
-    this.refreshStateFromStorage();
-
-    return nextPreference;
+  removeDailyReminderTime(index: number) {
+    return this.enqueue(() => {
+      const { config } = notificationStorage.getDailyFinanceReminder();
+      const reminders = withoutReminderTime(config.reminders, index);
+      if (reminders === config.reminders) throw Error("Keep at least one reminder time.");
+      return this.replaceDaily({ ...config, reminders }, { openSettingsOnDeny: false });
+    });
   }
 
-  async cancelDailyFinanceReminder() {
-    const current = notificationStorage.getDailyFinanceReminder();
-    await this.cancelExistingSchedule(current);
-
-    const nextPreference: StoredNotificationPreference<DailyFinanceReminderConfig> =
-      {
-        config: {
-          ...current.config,
-          enabled: false,
-        },
-        schedule: null,
-      };
-
-    notificationStorage.setDailyFinanceReminder(nextPreference);
-    this.refreshStateFromStorage();
-
-    return nextPreference;
+  cancelDailyFinanceReminder() {
+    return this.updateDailyFinanceReminder({ enabled: false });
   }
 
-  async scheduleMonthlyInsightPrompt(config: MonthlyInsightPromptConfig, options?: { openSettingsOnDeny?: boolean; promptIfNeeded?: boolean }) {
+  scheduleMonthlyInsightPrompt(config: MonthlyInsightPromptConfig, options?: ScheduleOptions) {
+    return this.enqueue(() => this.replaceMonthly({ ...config, enabled: true }, options));
+  }
+
+  private async replaceMonthly(config: MonthlyInsightPromptConfig, options?: ScheduleOptions) {
+    const previous = notificationStorage.getMonthlyInsightPrompt();
+    if (!config.enabled) {
+      await this.cancelExistingSchedule(previous);
+      const next = { config, schedule: null };
+      notificationStorage.setMonthlyInsightPrompt(next);
+      this.refreshStateFromStorage();
+      return next;
+    }
     assertValidTime(config.hour, config.minute);
 
     const permission = await this.ensurePermissionsAsync({
@@ -679,7 +611,7 @@ class NotificationService {
     });
 
     if (permission.status !== NotificationPermissionStatus.Granted) {
-      return this.state.monthlyInsightPrompt;
+      throw Error(PERMISSION_ERROR);
     }
 
     const quietHours = this.state.dailyFinanceReminder.config.quietHours;
@@ -688,7 +620,6 @@ class NotificationService {
     );
     const ids: string[] = [];
 
-    const previous = this.state.monthlyInsightPrompt;
     try {
       for (const date of dates) {
         ids.push(
@@ -699,11 +630,11 @@ class NotificationService {
           }),
         );
       }
+      await this.cancelExistingSchedule(previous);
     } catch (error) {
-      await cancelScheduledNotificationIdsAsync(ids);
+      await cancelScheduledNotificationIdsAsync(ids).catch(() => {});
       throw error;
     }
-    await this.cancelExistingSchedule(previous);
     const nextPreference: StoredNotificationPreference<MonthlyInsightPromptConfig> =
       {
         config: {
@@ -722,32 +653,31 @@ class NotificationService {
     return nextPreference;
   }
 
-  async updateMonthlyInsightPrompt(config: MonthlyInsightPromptConfig) {
-    if (!config.enabled) {
-      await this.cancelMonthlyInsightPrompt();
-      return this.state.monthlyInsightPrompt;
-    }
-
-    return this.scheduleMonthlyInsightPrompt(config);
+  updateMonthlyInsightPrompt(patch: Partial<MonthlyInsightPromptConfig>) {
+    return this.enqueue(() => this.replaceMonthly({
+      ...notificationStorage.getMonthlyInsightPrompt().config, ...patch,
+    }, { openSettingsOnDeny: false }));
   }
 
-  async cancelMonthlyInsightPrompt() {
-    const current = notificationStorage.getMonthlyInsightPrompt();
-    await this.cancelExistingSchedule(current);
+  cancelMonthlyInsightPrompt() {
+    return this.updateMonthlyInsightPrompt({ enabled: false });
+  }
 
-    const nextPreference: StoredNotificationPreference<MonthlyInsightPromptConfig> =
-      {
-        config: {
-          ...current.config,
-          enabled: false,
-        },
-        schedule: null,
+  restoreReminders(daily: DailyFinanceReminderConfig, monthly: MonthlyInsightPromptConfig) {
+    return this.enqueue(async () => {
+      const options = { promptIfNeeded: false, openSettingsOnDeny: false };
+      const failures: string[] = [];
+      const collect = async (label: string, replace: () => Promise<unknown>) => {
+        try {
+          await replace();
+        } catch (error) {
+          failures.push(label + ": " + (error instanceof Error ? error.message : "Could not schedule. Try again in Settings."));
+        }
       };
-
-    notificationStorage.setMonthlyInsightPrompt(nextPreference);
-    this.refreshStateFromStorage();
-
-    return nextPreference;
+      await collect("Daily reminders", () => this.replaceDaily(daily, options));
+      await collect("Monthly insights", () => this.replaceMonthly(monthly, options));
+      return failures;
+    });
   }
 
   attachListeners() {

@@ -1,8 +1,11 @@
+import { File } from "expo-file-system";
+import { MAX_BACKUP_BYTES, readBackupArchive, writeBackupArchive } from "@/modules/Backup/archive";
+import { createExportBatch, type ExportItemStatus } from "@/modules/Backup/exportBatch";
+import { backupFileStem, prepareBackupFiles, type BackupWorkspaceScope } from "@/modules/Backup/workspaceScope";
 import { mergeBackups } from "@/modules/Backup/merge";
 import { backupFailure } from "@/modules/Backup/errors";
 import {
   backupItemCount,
-  selectBackupSections,
   validateBackup,
   type AppBackup,
   type BackupSection,
@@ -50,7 +53,10 @@ import { Alert, Platform } from "react-native";
 export type ExportScope = "month" | "range" | "all";
 
 export type ExportResult = {
-  files?: { fileName: string; shareUri: string; savedUri?: string }[];
+  items?: ExportItemStatus[];
+  retry?: (name: string) => Promise<ExportResult>;
+  workspaceIds?: string[];
+  mimeType?: "application/json" | "application/zip";
   fileName: string;
   exportedItemCount: number;
   shareUri: string;
@@ -121,6 +127,10 @@ export function combineImportPreviews(
 
 export type ExportOptions = {
   sections?: BackupSection[];
+  workspaceScope?: BackupWorkspaceScope;
+  onProgress?: (items: ExportItemStatus[]) => void;
+  startDate?: string;
+  endDate?: string;
   separateFiles?: boolean;
   scope?: ExportScope;
   month?: string;
@@ -228,8 +238,9 @@ export function useImportExport(
   ) => {
     if (appBackup) {
       const { restoreAppBackup } = await import("@/modules/Backup/service");
-      await restoreAppBackup(appBackup);
-      toast.success(
+      const warnings = await restoreAppBackup(appBackup);
+      if (warnings.length) Alert.alert("Backup restored with exceptions", warnings.join("\n\n"));
+      else toast.success(
         Object.keys(appBackup.preferences).length
           ? "Backup restored. Reopen Tally to apply restored preferences."
           : "Backup restored",
@@ -290,59 +301,41 @@ export function useImportExport(
     if (!assetUri) return { error: "No file was selected." };
 
     try {
-      const jsonStr = await FileSystem.readAsStringAsync(assetUri);
-      const sanitized = sanitizeJsonText(jsonStr);
-      if (!sanitized) return { error: "The selected file is empty." };
-
-      let rawData: any;
-      try {
-        rawData = JSON.parse(sanitized);
-      } catch {
-        return { error: "The file does not contain valid JSON." };
-      }
-
-      // ── Decrypt if needed ──────────────────────────────────────────────
-      let dataToValidate = rawData;
+      const file = new File(assetUri);
+      if ((asset.size ?? file.size) > MAX_BACKUP_BYTES) throw Error("The backup file exceeds 64 MB.");
+      const isZip = asset.name.toLowerCase().endsWith(".zip") || asset.mimeType === "application/zip" || asset.mimeType === "application/x-zip-compressed";
+      const texts = isZip
+        ? Array.from(readBackupArchive(await file.bytes()).values())
+        : [await FileSystem.readAsStringAsync(assetUri)];
       let wasEncrypted = false;
-
-      if (isEncryptedEnvelope(rawData)) {
-        wasEncrypted = true;
-
-        let decrypted = "";
-        let attemptCount = 0;
-        let cancelled = false;
-
-        while (true) {
-          const promptMsg =
-            attemptCount > 0
-              ? "Incorrect password. Please try again."
-              : "Enter the password you used when exporting this file.";
-
-          const titleMsg =
-            attemptCount > 0 ? "Wrong Password" : "File is Encrypted";
-
-          const entered = await requestPassword(titleMsg, promptMsg);
-          if (!entered) {
-            cancelled = true;
+      let password: string | null = null;
+      const payloads = [];
+      for (const text of texts) {
+        const sanitized = sanitizeJsonText(text);
+        if (!sanitized) throw Error("The selected file contains an empty JSON payload.");
+        let payload = JSON.parse(sanitized);
+        if (isEncryptedEnvelope(payload)) {
+          wasEncrypted = true;
+          let wrong = false;
+          for (;;) {
+            password ||= await requestPassword(wrong ? "Wrong Password" : "File is Encrypted",
+              wrong ? "Incorrect password. Please try again." : "Enter the password you used when exporting this file.");
+            if (!password) return { canceled: true };
+            let plain: string;
+            try {
+              plain = await decryptEnvelope(payload, password);
+            } catch {
+              wrong = true;
+              password = null;
+              continue;
+            }
+            payload = JSON.parse(plain);
             break;
           }
-
-          try {
-            decrypted = await decryptEnvelope(rawData, entered);
-            break; // Decryption succeeded!
-          } catch (decryptErr) {
-            console.error(
-              "Decryption failed on attempt:",
-              attemptCount,
-              decryptErr,
-            );
-            attemptCount++;
-          }
         }
-
-        if (cancelled) return { canceled: true };
-        dataToValidate = JSON.parse(decrypted);
+        payloads.push(isZip ? validateBackup(payload) : payload);
       }
+      let dataToValidate = isZip ? mergeBackups(payloads) : payloads[0];
 
       if (
         !dataToValidate?.format &&
@@ -448,7 +441,7 @@ export function useImportExport(
 
   const buildImportPreview = async (): Promise<ImportPreviewResult> => {
     const result = await DocumentPicker.getDocumentAsync({
-      type: ["application/json"],
+      type: ["application/json", "application/zip", "application/x-zip-compressed", "application/octet-stream"],
       copyToCacheDirectory: true,
       multiple: true,
     });
@@ -576,77 +569,80 @@ export function useImportExport(
           throw Error("Choose at least one backup section");
         const { collectAppBackup } = await import("@/modules/Backup/service");
         const source = await collectAppBackup();
-        if (exportOptions.scope && exportOptions.scope !== "all")
-          source.database.transactions = filterTransactionsForExport(
-            (source.database.transactions || []) as Transaction[],
-            exportOptions,
-          );
-        const payloads = exportOptions.separateFiles
-          ? exportOptions.sections.map((section) =>
-              selectBackupSections(source, [section]),
-            )
-          : [selectBackupSections(source, exportOptions.sections)];
+        const workspaceScope = exportOptions.workspaceScope ?? "current";
+        const isZip = workspaceScope === "all" || Boolean(exportOptions.separateFiles);
+        const payloads = prepareBackupFiles(source, {
+          workspaceScope,
+          sections: exportOptions.sections,
+          split: Boolean(exportOptions.separateFiles),
+          includeDate: date => {
+            if (exportOptions.scope === "month" && exportOptions.month) return date.startsWith(exportOptions.month);
+            if (exportOptions.scope === "range" && exportOptions.startDate && exportOptions.endDate)
+              return date >= exportOptions.startDate && date <= exportOptions.endDate;
+            if (exportOptions.scope === "range" && exportOptions.startMonth && exportOptions.endMonth)
+              return date.slice(0, 7) >= exportOptions.startMonth && date.slice(0, 7) <= exportOptions.endMonth;
+            return true;
+          },
+        });
+        if (!payloads.length) throw Error("The selected workspaces have no data in those sections.");
         const password = exportOptions.encrypt
           ? exportOptions.exportPassword?.trim() ||
-            (await requestPassword(
-              "Set backup password",
-              "Enter a password to encrypt these files",
-            ))
+            await requestPassword("Set backup password", "Enter a password to encrypt the JSON payloads.")
           : undefined;
         if (exportOptions.encrypt && !password) return false;
-        const files: NonNullable<ExportResult["files"]> = [];
-        let directory: string | undefined;
-        if (Platform.OS === "android") {
-          const permission =
-            await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
-          if (!permission.granted) return false;
-          directory = permission.directoryUri;
-        }
-        let count = 0;
-        for (const payload of payloads) {
-          validateBackup(payload);
-          let content = JSON.stringify(payload, null, 2);
-          if (password)
-            content = JSON.stringify(
-              await encryptJson(content, password),
-              null,
-              2,
-            );
-          const suffix = exportOptions.separateFiles
-            ? `-${payload.sections[0]}`
-            : "";
-          const fileName = normalizeExportFileName(
-            `${(exportOptions.fileName || "tally-backup").replace(/\.json$/i, "")}${suffix}${password ? "-encrypted" : ""}`,
-          );
-          const shareUri = await writeExportCacheFile(content, fileName);
-          let savedUri: string | undefined;
-          if (directory) {
-            savedUri = await FileSystem.StorageAccessFramework.createFileAsync(
-              directory,
-              fileName,
-              "application/json",
-            );
-            await FileSystem.writeAsStringAsync(savedUri, content);
+        const outputName = (exportOptions.fileName ? backupFileStem(exportOptions.fileName.replace(/\.(json|zip)$/i, ""))
+          : workspaceScope === "all" ? "Tally-workspaces-" + source.exportedAt.slice(0, 10)
+          : payloads[0].name.replace(/(?:-transactions|-catalogs|-budgets|-goals|-recurring|-workspaces|-preferences|-drafts)?\.json$/, ""))
+          + (password ? "-encrypted" : "") + (isZip ? ".zip" : ".json");
+        const mimeType = isZip ? "application/zip" : "application/json";
+        const batch = createExportBatch(payloads, async backup => {
+          const text = JSON.stringify(validateBackup(backup), null, 2);
+          return password ? JSON.stringify(await encryptJson(text, password), null, 2) : text;
+        }, outputName, async files => {
+          const bytes = isZip ? writeBackupArchive(files) : undefined;
+          const json = isZip ? undefined : files.values().next().value;
+          const local = new File(FileSystem.cacheDirectory!, outputName);
+          if (bytes) {
+            local.write(bytes);
+          } else {
+            if (!json || json.length > MAX_BACKUP_BYTES) throw Error("The backup JSON is empty or too large.");
+            local.write(json);
+            if (local.size > MAX_BACKUP_BYTES) {
+              local.delete();
+              throw Error("The backup JSON exceeds 64 MB. Choose fewer sections or a shorter date range.");
+            }
           }
-          files.push({ fileName, shareUri, savedUri });
-          count += backupItemCount(payload);
-        }
-        toast.success(
-          `Saved ${files.length} backup ${files.length === 1 ? "file" : "files"}`,
-        );
-        return {
-          fileName:
-            files.length > 1
-              ? `${files.length} separate JSON files`
-              : files[0].fileName,
-          exportedItemCount: count,
-          shareUri: files[0].shareUri,
-          savedUri: files[0].savedUri,
-          successMessage: "Backup saved",
-          includeDatabaseBackup: true,
-          encrypted: Boolean(password),
-          files,
+          if (Platform.OS !== "android") return { shareUri: local.uri };
+          const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+          if (!permission.granted) throw Error("Folder access was declined. Choose a writable folder to retry.");
+          const savedUri = await FileSystem.StorageAccessFramework.createFileAsync(permission.directoryUri, outputName, mimeType);
+          try {
+            await FileSystem.writeAsStringAsync(savedUri, bytes ? await local.base64() : json!, {
+              encoding: bytes ? FileSystem.EncodingType.Base64 : FileSystem.EncodingType.UTF8,
+            });
+          } catch (error) {
+            await FileSystem.deleteAsync(savedUri, { idempotent: true }).catch(() => {});
+            throw error;
+          }
+          return { shareUri: local.uri, savedUri };
+        });
+        const asResult = async (name?: string): Promise<ExportResult> => {
+          const result = await batch.run(name, exportOptions.onProgress);
+          return {
+            fileName: outputName,
+            exportedItemCount: payloads.reduce((sum, entry) => sum + backupItemCount(entry.backup), 0),
+            shareUri: result.output?.shareUri ?? "",
+            savedUri: result.output?.savedUri,
+            successMessage: result.output ? "Backup saved" : "",
+            includeDatabaseBackup: true,
+            encrypted: Boolean(password),
+            mimeType,
+            items: result.items,
+            retry: result.output ? undefined : asResult,
+            workspaceIds: [...new Set(payloads.flatMap(entry => entry.backup.database.workspaces?.map(workspace => workspace.id) ?? []))],
+          };
         };
+        return await asResult();
       }
       let transactionsToExport = nonDeletedTransactions;
       let exportData: unknown;

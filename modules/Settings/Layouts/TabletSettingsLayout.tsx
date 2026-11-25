@@ -19,11 +19,12 @@ import { GoalsScreen } from "@/modules/Goals/GoalsScreen";
 import { RecurringScreen } from "@/modules/Recurring/RecurringScreen";
 import { WorkspaceModal } from "../Modals/WorkspaceModal";
 import { AppearanceModal } from "../Modals/AppearanceModal";
+import { DesignModal } from "../Modals/DesignModal";
 import { InterfaceModal } from "../Modals/InterfaceModal";
 import { NotificationsModal } from "../Modals/NotificationsModal";
 import { SecurityModal } from "../Modals/SecurityModal";
 import { AboutModal } from "../Modals/AboutModal";
-import { BetaContactModal } from "../Modals/BetaContactModal";
+import { destinationModals, type InformationDestination } from "../Modals/destinationModals";
 import { InlineSettingsModalContext, SettingsDetailContext } from "./SettingsDetailContext";
 import { SettingsDetailView } from "../Views/SettingsDetailView";
 import { SettingsLayoutView } from "../Components/SettingsLayoutView";
@@ -34,7 +35,7 @@ const pages = { Categories: CategoriesScreen, Accounts: AccountsScreen, Budget: 
   Goals: GoalsScreen, Recurring: RecurringScreen, Defaults: DefaultsScreen, Data: DataScreen };
 const modals = { Workspaces: WorkspaceModal, Appearance: AppearanceModal, Interface: InterfaceModal,
   Notifications: NotificationsModal, Security: SecurityModal, About: AboutModal };
-type Destination = keyof typeof pages | keyof typeof modals | "Support" | "Report" | "Suggest";
+type Destination = keyof typeof pages | keyof typeof modals | "Design" | "Support" | "Report" | "Suggest";
 const descriptions: Record<Destination, string> = {
   Workspaces: "Track personal, family, or project budgets",
   Categories: "Personalize your transaction categories",
@@ -45,26 +46,27 @@ const descriptions: Record<Destination, string> = {
   Defaults: "Currency, account, and category defaults",
   Data: "Back up or restore your Tally data",
   Appearance: "Personalize the look and feel of Tally",
+  Design: "Home, Transactions, and Insights layouts. Ledger, Modern, Simple, Detailed.",
   Interface: "Navigation and visual interface options",
   Notifications: "Reminders and insight prompts",
   Security: "Biometric lock options",
   Support: "Help fund future updates",
   Report: "Help improve Tally",
   Suggest: "Share your ideas with us",
-  About: "Version information, credits, and policies",
+  About: "Version information, developer, privacy policy, and open source licenses",
 };
-const groups: { title: string; items: [Destination, string, string][] }[] = [
-  { title: "Current workspace", items: [["Workspaces", "Workspaces", "briefcase-outline"]] },
-  { title: "Management", items: [["Categories", "Categories", "tag-multiple-outline"],
-    ["Recurring", "Recurring", "calendar-refresh-outline"], ["Accounts", "Accounts", "wallet-outline"],
+const groups: { title: string; index: number; items: [Destination, string, string][] }[] = [
+  { title: "Current workspace", index: 0, items: [["Workspaces", "Workspaces", "briefcase-outline"]] },
+  { title: "Management", index: 3, items: [["Categories", "Categories", "tag-multiple-outline"],
+    ["Accounts", "Accounts", "wallet-outline"], ["Recurring", "Recurring", "calendar-refresh-outline"],
     ["Budget", "Budget", "wallet-plus-outline"], ["Goals", "Goals", "target"],
     ["Defaults", "Defaults", "tune-variant"], ["Data", "Data", "database-outline"]] },
-  { title: "Preferences", items: [["Appearance", "Appearance", "palette-outline"],
-    ["Interface", "Interface", "view-dashboard-outline"], ["Notifications", "Notifications", "bell-outline"],
+  { title: "Preferences", index: 12, items: [["Appearance", "Appearance", "palette-outline"],
+    ["Design", "Design", "shape-outline"], ["Interface", "Interface", "view-dashboard-outline"], ["Notifications", "Notifications", "bell-outline"],
     ["Security", "Security", "shield-lock-outline"]] },
-  { title: "Support", items: [["Support", "Support Development", "heart-outline"],
-    ["Report", "Report an Issue", "message-alert-outline"], ["Suggest", "Suggest a Feature", "lightbulb-outline"],
-    ["About", "About", "information-outline"]] },
+  { title: "Support", index: 19, items: [["Support", "Support Development", "heart-outline"],
+    ["Report", "Report an Issue", "message-alert-outline"], ["Suggest", "Suggest a Feature", "lightbulb-outline"]] },
+  { title: "Others", index: 24, items: [["About", "About", "information-outline"]] },
 ];
 const DetailStack = createNativeStackNavigator();
 
@@ -72,9 +74,7 @@ function ModalDetail({ destination, onDismiss }: { destination: Destination; onD
   const dismiss = onDismiss;
   const Modal = modals[destination as keyof typeof modals];
   return <InlineSettingsModalContext.Provider value={Boolean(Modal)}>
-    {Modal ? <Modal visible onDismiss={dismiss} /> : <BetaContactModal visible
-      scenario={destination === "Report" ? "report" : destination === "Suggest" ? "request" : "support"}
-      onDismiss={dismiss} />}
+    {Modal ? <Modal visible onDismiss={dismiss} /> : null}
   </InlineSettingsModalContext.Provider>;
 }
 
@@ -102,7 +102,8 @@ export function TabletSettingsLayout({ initialPage = "Workspaces" }: { initialPa
   const menuItemRadius = (settingsShape(theme, "group")?.borderRadius ?? 20) - menuPadding;
   const [query, setQuery] = React.useState("");
   const [searchOpen, setSearchOpen] = React.useState(false);
-  const [betaScenario, setBetaScenario] = React.useState<"support" | "report" | "request" | null>(null);
+  const [designOpen, setDesignOpen] = React.useState(false);
+  const [informationDestination, setInformationDestination] = React.useState<InformationDestination | null>(null);
   const [selected, setSelected] = React.useState<Destination>(
     initialPage in pages ? initialPage as Destination : "Workspaces");
   const filteredGroups = groups.map(group => ({ ...group, items: group.items.filter(([id, label]) =>
@@ -118,14 +119,16 @@ export function TabletSettingsLayout({ initialPage = "Workspaces" }: { initialPa
         {filteredGroups.length === 0 ? <Text accessibilityRole="alert"
           style={{ padding: 20, color: theme.colors.onSurfaceVariant }}>No settings found. Try budget, backup, or reminders.</Text> : null}
         {filteredGroups.map(group => <View key={group.title}>
-          <SectionLabel label={group.title} />
-          <SheetCard theme={theme} style={{ marginHorizontal: 12, padding: menuPadding }}>
+          <SectionLabel label={group.title} entranceIndex={group.index} />
+          <SheetCard theme={theme} entranceIndex={group.index + 1} style={{ marginHorizontal: 12, padding: menuPadding }}>
             {group.items.map(([id, label, icon]) => <View key={id}
               style={{ borderRadius: menuItemRadius, overflow: "hidden",
                 ...(selected === id ? { backgroundColor: theme.colors.secondaryContainer } : {}) }}>
               <ActionRow label={label} description={descriptions[id]} icon={icon} theme={theme} onPress={() => {
-                if (id === "Support" || id === "Report" || id === "Suggest") {
-                  setBetaScenario(id === "Support" ? "support" : id === "Report" ? "report" : "request");
+                if (id === "Design") {
+                  setDesignOpen(true);
+                } else if (id === "Support" || id === "Report" || id === "Suggest") {
+                  setInformationDestination(id === "Support" ? "support" : id === "Report" ? "report" : "request");
                 } else setSelected(id);
               }}
                 style={{ minHeight: 72 }} />
@@ -138,7 +141,7 @@ export function TabletSettingsLayout({ initialPage = "Workspaces" }: { initialPa
         <SettingsDetailContext.Provider value={true}>
           <DetailStack.Navigator initialRouteName={selected}
             screenOptions={{ headerShown: false, animation: "none", contentStyle: { backgroundColor: theme.colors.background } }}>
-            {([...Object.keys(pages), ...Object.keys(modals), "Support", "Report", "Suggest"] as Destination[]).map(name =>
+            {([...Object.keys(pages), ...Object.keys(modals)] as Destination[]).map(name =>
               <DetailStack.Screen key={name} name={name}>{() =>
                 <DetailRoute selected={selected} destination={name} onSelect={setSelected} />
               }</DetailStack.Screen>)}
@@ -146,8 +149,11 @@ export function TabletSettingsLayout({ initialPage = "Workspaces" }: { initialPa
         </SettingsDetailContext.Provider>
       </SettingsLayoutView>
     </View>
-    <BetaContactModal visible={betaScenario !== null} scenario={betaScenario ?? "support"}
-      onDismiss={() => setBetaScenario(null)} />
+    <DesignModal visible={designOpen} onDismiss={() => setDesignOpen(false)} />
+    {(["support", "report", "request"] as const).map(key => {
+      const Modal = destinationModals[key];
+      return <Modal key={key} visible={informationDestination === key} onDismiss={() => setInformationDestination(null)} />;
+    })}
   </SettingsPage>;
 }
 

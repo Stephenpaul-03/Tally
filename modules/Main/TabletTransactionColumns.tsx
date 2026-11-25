@@ -4,7 +4,6 @@ import { useTheme } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { DesignText as Text } from "@/components/DesignText";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { typography } from "@/theme/typography";
 import { tabletTransactionSections } from "./tabletTransactionSections";
 
 type Section = Parameters<typeof tabletTransactionSections>[0][number];
@@ -24,9 +23,9 @@ export function TabletTransactionColumns<S extends Section>({ sections, renderSe
       const color = theme.semantic[type];
       return <View key={type} style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12,
-          borderBottomWidth: theme.expressive ? 0 : 0.5, borderColor: theme.colors.outlineVariant }}>
+          borderBottomWidth: 0, borderColor: theme.colors.outlineVariant }}>
           <MaterialCommunityIcons name={type === "income" ? "arrow-bottom-left" : "arrow-top-right"} size={20} color={color} />
-          <Text accessibilityRole="header" style={{ ...(theme.expressive ? { fontSize: 20, fontWeight: "700" } as const : typography.editorial.sectionLabel), color }}>
+          <Text accessibilityRole="header" style={{ ...({ fontSize: 20, fontWeight: "700" } as const), color }}>
             {type === "income" ? "Income" : "Expenses"}
           </Text>
           <View style={{ marginLeft: "auto", alignItems: "flex-end", gap: 2, flexShrink: 1 }}>

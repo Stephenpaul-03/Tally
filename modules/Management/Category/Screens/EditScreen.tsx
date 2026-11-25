@@ -1,4 +1,3 @@
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { EntityEditLayout, type IconGrid } from "@/components/EntityEditLayout";
 import { useCategoryManagement } from "@/hooks/use-category-manamgement";
 import { formatActivityLabel } from "@/modules/Management/Category/Components/CategoryTile";
@@ -52,7 +51,7 @@ function CategoryEditContent({
   visible = true,
 }: Props) {
   const c = theme.colors;
-  const expressive = Boolean((theme as ExtendedMD3Theme).expressive);
+
   const wasEditingRef = React.useRef(false);
   const lastEditTypeRef = React.useRef(management.selectedType);
   const lastActivityCountRef = React.useRef(0);
@@ -97,19 +96,19 @@ function CategoryEditContent({
         management.handleRequestDeleteCategory(management.editingCategory!.name)
       }
       style={{
-        width: expressive ? 44 : 36,
-        height: expressive ? 44 : 36,
-        borderRadius: expressive ? 22 : 10,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: c.errorContainer,
-        borderWidth: expressive ? 0 : 0.5,
+        borderWidth: 0,
         borderColor: `${c.error}55`,
       }}
     >
       <MaterialCommunityIcons
         name="delete-outline"
-        size={expressive ? 21 : 18}
+        size={21}
         color={c.error}
       />
     </TouchableRipple>

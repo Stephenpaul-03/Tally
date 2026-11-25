@@ -1,7 +1,6 @@
 import { AlertModal } from "@/components/alert/AlertModal";
 import { toast } from "@/components/toast/ToastProvider";
 import { clearBudgetsAsync, selectCategoryBudgets, selectOverallBudget } from "@/modules/Core/Slices/TransactionSlice";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { settingsShape } from "@/theme/settingsShape";
 import { typography } from "@/theme/typography";
@@ -9,7 +8,6 @@ import { useManagementEntrance } from "@/components/animations/UseManagementEntr
 import { SettingsPage } from "@/modules/Settings/Components/SettingsPage";
 import { Disclosure } from "@/components/animations/Motion";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
-import { categoryTone } from "@/theme/sage";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 
 import { SortOptionSheet } from "@/components/SortOptionSheet";
@@ -119,15 +117,6 @@ const BUDGET_STATUS_GROUPS: {
   },
 ];
 
-function darkenHex(hex: string, amount = 0.18) {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return hex;
-  const num = parseInt(clean, 16);
-  const r = Math.max(0, Math.round(((num >> 16) & 0xff) * (1 - amount)));
-  const g = Math.max(0, Math.round(((num >> 8) & 0xff) * (1 - amount)));
-  const b = Math.max(0, Math.round((num & 0xff) * (1 - amount)));
-  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-}
 
 export function BudgetScreen() {
   const dispatch = useAppDispatch();
@@ -142,7 +131,7 @@ export function BudgetScreen() {
     useNavigation<NativeStackNavigationProp<SettingsStackParamList>>();
   const activeWorkspace = useAppSelector(selectActiveWorkspace);
   const { getWorkspaceDefaults } = useWorkspaceDefaults();
-  const { categoryEntries, minimalIconsEnabled, saveCategory, clearCategory } =
+  const { categoryEntries, saveCategory, clearCategory } =
     useBudgetManagement();
 
   const [selectedCategoryName, setSelectedCategoryName] = React.useState<
@@ -302,13 +291,13 @@ export function BudgetScreen() {
       style={({ pressed }) => [
         budgetStyles.headerIconButton,
         {
-          width: theme.expressive ? 44 : 32,
-          height: theme.expressive ? 44 : 32,
+          width: 44,
+          height: 44,
           borderRadius: 99,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: theme.expressive ? tonalButtonSurface(theme) : c.surface,
-          borderWidth: theme.expressive ? 0 : 1,
+          backgroundColor: tonalButtonSurface(theme),
+          borderWidth: 0,
           borderColor: c.outlineVariant,
         },
       ]}
@@ -317,7 +306,7 @@ export function BudgetScreen() {
     >
       <MaterialCommunityIcons
         name="sort"
-        size={theme.expressive ? 21 : 20}
+        size={21}
         color={c.onSurfaceVariant}
       />
     </Pressable>
@@ -362,7 +351,6 @@ export function BudgetScreen() {
               indexByName={animationIndexByName}
               onOpenCategory={handleOpenCategory}
               onToggle={() => toggleSection(group.id)}
-              minimalIconsEnabled={minimalIconsEnabled}
               theme={theme}
               title={group.title}
             />
@@ -447,7 +435,6 @@ function BudgetStatusSection({
   indexByName,
   onOpenCategory,
   onToggle,
-  minimalIconsEnabled,
   theme,
   title,
 }: {
@@ -460,7 +447,6 @@ function BudgetStatusSection({
   indexByName: Record<string, number>;
   onOpenCategory: (category: BudgetCategoryEntry) => void;
   onToggle: () => void;
-  minimalIconsEnabled: boolean;
   theme: ExtendedMD3Theme;
   title: string;
 }) {
@@ -487,11 +473,7 @@ function BudgetStatusSection({
           style={[
             budgetStyles.budgetSectionIcon,
             {
-              backgroundColor: minimalIconsEnabled
-                ? "transparent"
-                : theme.expressive
-                  ? categoryTone("", theme.dark, color)[0]
-                  : darkenHex(color, 0.08),
+              backgroundColor: "transparent",
               borderColor: "transparent",
               borderWidth: 0,
             },
@@ -501,11 +483,7 @@ function BudgetStatusSection({
             name={icon as any}
             size={15}
             color={
-              minimalIconsEnabled
-                ? color
-                : theme.expressive
-                  ? categoryTone("", theme.dark, color)[1]
-                  : "#FFFFFF"
+              color
             }
           />
         </View>
@@ -513,7 +491,7 @@ function BudgetStatusSection({
           style={[
             budgetStyles.budgetSectionTitle,
             {
-              color: minimalIconsEnabled ? theme.colors.onSurface : color,
+              color: theme.colors.onSurface,
             },
           ]}
         >
@@ -547,7 +525,6 @@ function BudgetStatusSection({
                 >
                   <BudgetCategoryRow
                     category={category}
-                    minimalIconsEnabled={minimalIconsEnabled}
                     theme={theme}
                     onPress={() => onOpenCategory(category)}
                     expanded={expanded}
@@ -567,7 +544,6 @@ function BudgetStatusSection({
 
 function BudgetCategoryRow({
   category,
-  minimalIconsEnabled,
   theme,
   onPress,
   expanded,
@@ -580,12 +556,10 @@ function BudgetCategoryRow({
     icon: string;
     color: string;
   };
-  minimalIconsEnabled: boolean;
   theme: ExtendedMD3Theme;
   onPress: () => void;
   expanded: boolean;
 }) {
-  const { tonalSettingsCardsEnabled } = useAddonPrefs();
   const hasBudget = category.budget > 0;
   const rawPercent = hasBudget
     ? Math.round((category.spent / category.budget) * 100)
@@ -598,7 +572,6 @@ function BudgetCategoryRow({
   const statusColor = isOverBudget ? theme.colors.error : category.color;
   const subtitle = `${formatInr(category.spent)} / ${formatInr(category.budget)}`;
 
-  const [cardBackground, cardForeground] = categoryTone(category.name, theme.dark, category.color);
   return (
     <Pressable
       accessibilityLabel={`${category.name} budget ${formatInr(
@@ -611,38 +584,19 @@ function BudgetCategoryRow({
         settingsShape(theme),
         !expanded && budgetStyles.accountLikeTileCompact,
         {
-          backgroundColor: theme.expressive && tonalSettingsCardsEnabled ? cardBackground : theme.colors.surface,
+          backgroundColor: theme.colors.surface,
           opacity: pressed ? 0.75 : 1,
         },
       ]}
     >
       <View style={budgetStyles.accountLikeTopRow}>
         <View style={budgetStyles.accountLikeLeading}>
-          {theme.expressive ? (
+          {(
             <CategoryIconBadge
               icon={category.icon as any}
               color={category.color}
               categoryName={category.name}
             />
-          ) : (
-            <View
-              style={[
-                budgetStyles.accountLikeIconBadge,
-                {
-                  backgroundColor: minimalIconsEnabled
-                    ? "transparent"
-                    : darkenHex(statusColor),
-                  borderColor: "transparent",
-                  borderWidth: 0,
-                },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name={category.icon as any}
-                size={20}
-                color={minimalIconsEnabled ? category.color : "#FFFFFF"}
-              />
-            </View>
           )}
           <View style={budgetStyles.accountLikeText}>
             <Text
@@ -650,8 +604,8 @@ function BudgetCategoryRow({
                 budgetStyles.accountLikeTitle,
                 typography.bodyBold,
                 {
-                  color: theme.expressive && tonalSettingsCardsEnabled ? cardForeground : theme.colors.onSurface,
-                  fontSize: theme.expressive ? 14 : 12,
+                  color: theme.colors.onSurface,
+                  fontSize: 14,
                 },
               ]}
               numberOfLines={1}

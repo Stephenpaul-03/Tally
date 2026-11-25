@@ -1,5 +1,4 @@
 import { SettingsSheetHandle } from "../Components/SettingsSheetHandle";
-import { SettingsDetailContext } from "../Layouts/SettingsDetailContext";
 import { useOnboardingTour } from "@/modules/Onboarding/SpotlightTour";
 import { navigationRef } from "@/navigation/RootNavigation";
 import { ActionRow } from "@/components/ActionRow";
@@ -7,13 +6,10 @@ import { AnimatedPaperModal } from "@/components/modal/modal";
 import { SheetCard } from "@/components/SheetCard";
 import Constants from "expo-constants";
 import React from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView } from "react-native";
 import { useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
-import {
-  BetaContactModal,
-  type BetaContactScenario,
-} from "./BetaContactModal";
+import { destinationModals, type InformationDestination } from "./destinationModals";
 import { SectionLabel } from "../Components/SectionLabel";
 import { SettingsHeader } from "../Components/SettingsHeader";
 import { SettingsStyles } from "../Styles";
@@ -25,7 +21,6 @@ type Props = {
 };
 
 export function AboutModal({ visible, onDismiss }: Props) {
-  const embedded = React.useContext(SettingsDetailContext);
   const theme = useTheme();
   const { start: startTour } = useOnboardingTour();
   const versionTaps = React.useRef(0);
@@ -45,15 +40,8 @@ export function AboutModal({ visible, onDismiss }: Props) {
     }
   };
   const appVersion = Constants.expoConfig?.version ?? "0.1.0";
-  const [betaContactScenario, setBetaContactScenario] =
-    React.useState<BetaContactScenario | null>(null);
-  const openAboutBetaContactModal = React.useCallback(() => {
-    if (!embedded) onDismiss();
-    setBetaContactScenario("about");
-  }, [onDismiss, embedded]);
-  const closeBetaContactModal = React.useCallback(() => {
-    setBetaContactScenario(null);
-  }, []);
+  const [destination, setDestination] = React.useState<InformationDestination | null>(null);
+  const closeDestination = () => setDestination(null);
 
   return (
     <>
@@ -61,8 +49,8 @@ export function AboutModal({ visible, onDismiss }: Props) {
         visible={visible}
         onDismiss={onDismiss}
         presentation="sheet"
-        dismissable={!developerVisible}
-        escapeEnabled={!developerVisible}
+        dismissable={!developerVisible && !destination}
+        escapeEnabled={!developerVisible && !destination}
         contentContainerStyle={{
           backgroundColor: theme.colors.background,
           borderTopLeftRadius: 40,
@@ -82,15 +70,15 @@ export function AboutModal({ visible, onDismiss }: Props) {
               icon="cellphone-information"
               label="About App"
               description="More details about Tally"
-              onPress={openAboutBetaContactModal}
+              onPress={() => setDestination("app")}
               theme={theme}
               showChevron
             />
             <ActionRow
               icon="account-hard-hat-outline"
-              label="About Dev"
+              label="About Developer"
               description="More details about the developer"
-              onPress={openAboutBetaContactModal}
+              onPress={() => setDestination("developer")}
               theme={theme}
               showChevron
             />
@@ -102,7 +90,7 @@ export function AboutModal({ visible, onDismiss }: Props) {
               icon="shield-check-outline"
               label="Privacy Policy"
               description="How your data is handled"
-              onPress={openAboutBetaContactModal}
+              onPress={() => setDestination("privacy")}
               theme={theme}
               showChevron
             />
@@ -110,7 +98,7 @@ export function AboutModal({ visible, onDismiss }: Props) {
               icon="file-document-outline"
               label="Open Source Licenses"
               description="Third-party acknowledgements"
-              onPress={openAboutBetaContactModal}
+              onPress={() => setDestination("licenses")}
               theme={theme}
               showChevron
             />
@@ -157,23 +145,10 @@ export function AboutModal({ visible, onDismiss }: Props) {
         }}
       />
 
-      <BetaContactModal
-        visible={betaContactScenario !== null}
-        scenario={betaContactScenario ?? "about"}
-        onDismiss={closeBetaContactModal}
-      />
+      {(["app", "developer", "privacy", "licenses"] as const).map(key => {
+        const Modal = destinationModals[key];
+        return <Modal key={key} visible={destination === key} onDismiss={closeDestination} />;
+      })}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  handle: {
-    borderRadius: 999,
-    height: 4,
-    width: 42,
-  },
-  handleWrap: {
-    alignItems: "center",
-    paddingTop: 10,
-  },
-});

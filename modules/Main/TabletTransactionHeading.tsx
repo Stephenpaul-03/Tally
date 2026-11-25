@@ -8,7 +8,6 @@ import { DesignText as Text } from "@/components/DesignText";
 import { useTabletLandscape } from "@/hooks/use-tablet-landscape";
 import type { RootParamList } from "@/navigation/types";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { typography } from "@/theme/typography";
 import { TabletWorkspaceButton } from "./TabletDashboard";
 
 export function TabletTransactionHeading({ month, count, onMonth }: { month: string; count: number; onMonth: () => void }) {
@@ -17,10 +16,10 @@ export function TabletTransactionHeading({ month, count, onMonth }: { month: str
   const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
   return <View style={{ paddingHorizontal: 24, paddingTop: 16, paddingBottom: 8, gap: 6 }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <Text accessibilityRole="header" style={{ ...(theme.expressive ? { fontWeight: "800" } as const : typography.editorial.hero), fontSize: 28, lineHeight: 36, color: c.onSurface, flex: 1 }}>Transactions</Text>
+      <Text accessibilityRole="header" style={{ ...({ fontWeight: "800" } as const), fontSize: 28, lineHeight: 36, color: c.onSurface, flex: 1 }}>Transactions</Text>
       <TabletWorkspaceButton />
       <Pressable accessibilityRole="button" accessibilityLabel="Choose transaction month" onPress={onMonth}
-        style={{ minHeight: 44, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6, borderRadius: theme.expressive ? 22 : 12, backgroundColor: c.surface }}>
+        style={{ minHeight: 44, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 22, backgroundColor: c.surface }}>
         <Text style={{ fontSize: 13, fontWeight: "600", color: c.onSurface }}>{new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</Text>
         <Icon name="chevron-down" size={18} color={c.onSurfaceVariant} />
       </Pressable>

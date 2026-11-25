@@ -12,7 +12,7 @@ import { SettingsDetailContext } from "@/modules/Settings/Layouts/SettingsDetail
 import { useManagementEntranceReady } from "./UseManagementEntrance";
 
 /** One UI-thread timeline survives row rerenders, sorting and native completion. */
-export function useManagementEntranceProgress() {
+export function useManagementEntranceProgress(duration = 500) {
   const ready = useManagementEntranceReady();
   const enabled = useMotionEnabled();
   const started = React.useRef(false);
@@ -23,9 +23,9 @@ export function useManagementEntranceProgress() {
       progress.value = 1;
     } else if (ready && !started.current) {
       started.current = true;
-      progress.value = withTiming(1, { duration: 500, easing: Easing.linear });
+      progress.value = withTiming(1, { duration, easing: Easing.linear });
     }
-  }, [ready, enabled, progress]);
+  }, [ready, enabled, progress, duration]);
   return progress;
 }
 
@@ -36,10 +36,14 @@ export function ManagementEntranceItem({
   animate = true,
   index,
   style,
+  duration = 500,
+  animateLayout = true,
 }: {
   children: React.ReactNode;
   progress: SharedValue<number>;
   animate?: boolean;
+  duration?: number;
+  animateLayout?: boolean;
   index: number;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -49,7 +53,7 @@ export function ManagementEntranceItem({
     const phase = animate
       ? Math.max(
           0,
-          Math.min(1, (progress.value * 500 - Math.min(index, 8) * 30) / 260),
+          Math.min(1, (progress.value * duration - Math.min(index * 30, duration - 260)) / 260),
         )
       : 1;
     const shown = 1 - Math.pow(1 - phase, 3);
@@ -59,7 +63,7 @@ export function ManagementEntranceItem({
     };
   });
   return (
-    <Animated.View collapsable={false} layout={embedded && enabled ? motionLayout : undefined} style={[style, animatedStyle]}>
+    <Animated.View collapsable={false} layout={animateLayout && embedded && enabled ? motionLayout : undefined} style={[style, animatedStyle]}>
       {children}
     </Animated.View>
   );

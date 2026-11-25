@@ -270,7 +270,7 @@ export function GoalsScreen() {
             <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
               <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
                 <Text style={{ color: c.onSurface, fontWeight: "700", fontSize: 14 }}>Target amount</Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 48, paddingHorizontal: 14, borderRadius: theme.expressive ? 24 : 14, backgroundColor: tonalButtonSurface(theme) }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 48, paddingHorizontal: 14, borderRadius: 24, backgroundColor: tonalButtonSurface(theme) }}>
                   <Text style={{ color: c.onSurfaceVariant }}>{editing && editing !== "new" ? editing.currencySymbol : workspace?.currencySymbol || "₹"}</Text>
                   <NativeTextInput accessibilityLabel="Goal target amount" editable={!busy} value={amount} onChangeText={setAmount}
                     keyboardType="decimal-pad" placeholder="Amount" placeholderTextColor={c.onSurfaceVariant}
@@ -279,7 +279,7 @@ export function GoalsScreen() {
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
                 <Text style={{ color: c.onSurface, fontWeight: "700", fontSize: 14 }}>Target date</Text>
-                <View style={{ flexDirection: "row", alignItems: "center", height: 48, borderRadius: theme.expressive ? 24 : 14, backgroundColor: tonalButtonSurface(theme), overflow: "hidden" }}>
+                <View style={{ flexDirection: "row", alignItems: "center", height: 48, borderRadius: 24, backgroundColor: tonalButtonSurface(theme), overflow: "hidden" }}>
                   <Pressable accessibilityRole="button" accessibilityLabel={date ? `Change target date, ${date}` : "Choose optional target date"} disabled={busy} onPress={openCalendar}
                     style={({ pressed }) => ({ flex: 1, minWidth: 0, height: 48, flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 14, paddingRight: date ? 0 : 14, opacity: pressed ? 0.65 : 1 })}>
                     <Icon name="calendar-blank-outline" size={18} color={c.onSurfaceVariant} />
@@ -333,8 +333,8 @@ export function GoalsScreen() {
             onChangeText={value => { setAddition(value); setFormError(""); }}
             keyboardType="decimal-pad"
             mode="outlined"
-            style={[fieldStyle, { borderRadius: theme.expressive ? 28 : 24 }]}
-            outlineStyle={{ borderRadius: theme.expressive ? 28 : 24 }}
+            style={[fieldStyle, { borderRadius: 28 }]}
+            outlineStyle={{ borderRadius: 28 }}
             contentStyle={{ paddingHorizontal: 18 }}
           />
           {progress && projection.value !== null ? <View style={{ padding: 16, borderRadius: 16, backgroundColor: c.surface, gap: 4 }}>

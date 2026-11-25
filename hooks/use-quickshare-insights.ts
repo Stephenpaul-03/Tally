@@ -64,7 +64,7 @@ export function useQuickShareInsights(
   periodDescription?: string,
   details?: Pick<ReportOptions, "accounts" | "transactions" | "recordedPeriodDescription" | "reportTitle">,
 ) {
-  const { design } = useMainDesign();
+  const { layouts } = useMainDesign();
   const { themeId } = useAppTheme();
   const [isGenerating, setIsGenerating] = useState(false);
   const [activeMode, setActiveMode] = useState<QuickShareInsightsMode | null>(
@@ -79,7 +79,7 @@ export function useQuickShareInsights(
       setIsGenerating(true);
       setActiveMode(mode);
       try {
-        const layout = selection?.layout ?? design.layout;
+        const layout = selection?.layout ?? (layouts.insights === "simple" ? "sage" : "classic");
         const fonts = await reportFonts(layout);
         const colors = buildPaperTheme({ mode: "light", themeId }).colors;
         const html = buildInsightsHTML(
@@ -148,7 +148,7 @@ export function useQuickShareInsights(
       logoBase64,
       periodDescription,
       details,
-      design.layout,
+      layouts.insights,
       themeId,
     ],
   );

@@ -1,5 +1,4 @@
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { BackButton } from "@/components/backbutton/BackButton";
 import { CategoryManagementStyles } from "@/modules/Management/Category/Styles";
 import { typography } from "@/theme/typography";
@@ -36,7 +35,7 @@ export function AccountModalHeader({
   modal = false,
 }: AccountModalHeaderProps) {
   const c = theme.colors;
-  const expressive = (theme as ExtendedMD3Theme).expressive;
+
   const divider = c.outlineVariant;
 
   return (
@@ -51,18 +50,18 @@ export function AccountModalHeader({
             style={[
               CategoryManagementStyles.headerBtn,
               CategoryManagementStyles.headerBtnRound,
-              { backgroundColor: expressive ? tonalButtonSurface(theme) : tonalButtonSurface(theme, c.elevation.level1), borderColor: divider, ...(expressive ? { width: 44, height: 44, borderWidth: 0 } : {}) },
+              { backgroundColor: tonalButtonSurface(theme), borderColor: divider, ...({ width: 44, height: 44, borderWidth: 0 }) },
             ]}
             accessibilityLabel="Close"
           >
             <MaterialCommunityIcons
               name="close"
-              size={expressive ? 21 : 20}
+              size={21}
               color={c.onSurfaceVariant}
             />
           </TouchableRipple>
         ) : (
-          <BackButton onPress={onBack} theme={theme} size={expressive ? 44 : 34} />
+          <BackButton onPress={onBack} theme={theme} size={44} />
         )
       ) : (
         <View
@@ -75,7 +74,7 @@ export function AccountModalHeader({
         >
           <MaterialCommunityIcons
             name={(iconName || "wallet-outline") as any}
-            size={expressive ? 21 : 17}
+            size={21}
             color={accentColor || c.primary}
           />
         </View>
@@ -116,12 +115,12 @@ export function AccountModalHeader({
           style={[
             CategoryManagementStyles.headerBtn,
             CategoryManagementStyles.headerBtnRound,
-            { backgroundColor: expressive ? tonalButtonSurface(theme) : tonalButtonSurface(theme, c.elevation.level1), borderColor: divider, ...(expressive ? { width: 44, height: 44, borderWidth: 0 } : {}) },
+            { backgroundColor: tonalButtonSurface(theme), borderColor: divider, ...({ width: 44, height: 44, borderWidth: 0 }) },
           ]}
         >
           <MaterialCommunityIcons
             name="close"
-            size={expressive ? 21 : 17}
+            size={21}
             color={c.onSurfaceVariant}
           />
         </TouchableRipple>

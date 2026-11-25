@@ -13,7 +13,7 @@ function Cell({ children, grow = 1, stretch = false, column = false }: { childre
 export function TabletInsightsDashboard({ spending, income, activity, accounts, summary, year, monthly }: {
   landscape: boolean; spending?: React.ReactNode; income?: React.ReactNode; activity?: React.ReactNode;
   accounts?: React.ReactNode; summary: React.ReactNode; year?: React.ReactNode;
-  monthly?: React.ReactNode; expressive?: boolean;
+  monthly?: React.ReactNode;
 }) {
   return <View style={{ gap: 16 }}>
     <View style={{ flexDirection: "row", gap: 16, alignItems: "stretch" }}>

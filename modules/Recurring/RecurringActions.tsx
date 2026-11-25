@@ -44,9 +44,9 @@ export function RecurringActions({ selection,onClose,occurrences }: { selection:
   try{await task();toast.success(message);onClose();}catch(error){toast.error(error instanceof Error?error.message:String(error));}finally{setBusy(false);}
  };
  const closeChild=()=>{setQuick(false);if(selection?.quick)onClose();};
- const [tone,ink]=categoryTone("",theme.dark,template.color);
- const heroBackground=theme.expressive?tone:c.surface;
- const heroText=theme.expressive?ink:c.onSurface;
+ const [,ink]=categoryTone("",theme.dark,template.color);
+ const heroBackground=c.surface;
+ const heroText=c.onSurface;
  const history=occurrences.filter(item=>item.templateId===template.id).slice(0,12);
  const buttonStyle={borderRadius:24,borderColor:c.outlineVariant,flex:1};
  const controlIcon=(name:React.ComponentProps<typeof Icon>["name"],light:string,dark:string)=>function ControlIcon({size}:{size:number}) { return <Icon name={name} size={size} color={theme.dark?dark:light}/>; };
@@ -59,9 +59,9 @@ export function RecurringActions({ selection,onClose,occurrences }: { selection:
 
  return <>
   <ControlsSheet visible={Boolean(selection) && !selection?.quick} title="Recurring" displayTitle suspended={quick||editing||manual||deleting||busy} onClose={onClose}>
-   <View style={{padding:20,borderRadius:theme.expressive?30:20,backgroundColor:heroBackground,gap:16}}>
+   <View style={{padding:20,borderRadius:30,backgroundColor:heroBackground,gap:16}}>
     <View style={{flexDirection:"row",alignItems:"center",gap:12}}>
-     <Icon name={template.icon as React.ComponentProps<typeof Icon>["name"]} size={30} color={heroText}/>
+     <Icon name={template.icon as React.ComponentProps<typeof Icon>["name"]} size={30} color={ink}/>
      <View style={{flex:1,gap:3}}><Text style={{fontSize:19,fontWeight:"800",color:heroText}}>{template.form.title}</Text><Text style={{fontSize:13,color:heroText,opacity:0.8}}>{template.form.category}</Text></View>
     </View>
     <View style={{flexDirection:"row",alignItems:"flex-end",gap:12}}>
@@ -81,7 +81,7 @@ export function RecurringActions({ selection,onClose,occurrences }: { selection:
     {managementControl("Delete","delete-outline",c.error,()=>setDeleting(true))}
    </View>
    {!!history.length&&<View style={{gap:10,marginTop:12}}><Text style={{color:c.onSurfaceVariant,fontSize:13,fontWeight:"700"}}>History</Text>
-    <View style={{borderRadius:theme.expressive?24:16,overflow:"hidden",gap:2}}>{history.map(item=>{
+    <View style={{borderRadius:24,overflow:"hidden",gap:2}}>{history.map(item=>{
      const label={confirmed:"Recorded",pending:"Due",skipped:"Skipped",missed:"Missed"}[item.status];
      const icon=({confirmed:"check-circle-outline",pending:"clock-outline",skipped:"skip-next-circle-outline",missed:"calendar-alert"} as const)[item.status];
      const color=item.status==="missed"?c.error:c.onSurfaceVariant;

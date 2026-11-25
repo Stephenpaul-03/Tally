@@ -1,7 +1,6 @@
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { SettingsDetailContext, SettingsDetailWidthContext } from "@/modules/Settings/Layouts/SettingsDetailContext";
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { sortCategories } from "@/utils/category-order";
 import { CategoryBulkDeleteModal } from "../Components/BulkDeleteModal";
 import {
@@ -12,7 +11,6 @@ import { SectionLabel } from "@/components/SectionLabel";
 import { SortOptionSheet } from "@/components/SortOptionSheet";
 import { TypeToggle } from "@/components/TypeToggle";
 import { UniversalSearchBar } from "@/components/UniversalSearchBar";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { useWorkspaceDefaults } from "@/hooks/use-workspace-defaults";
 import { useAppSelector } from "@/hooks/Redux";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
@@ -91,7 +89,6 @@ function CategoryListContent({
   onSelectCategory,
   renderHeader,
 }: ListScreenProps) {
-  const { minimalIconsEnabled } = useAddonPrefs();
   const tabletPicker = useTabletLayout() && pickerMode;
   const embedded = React.useContext(SettingsDetailContext);
   const detailWidth = React.useContext(SettingsDetailWidthContext);
@@ -232,11 +229,9 @@ function CategoryListContent({
         onPress={() => setBulkDeleteOpen(true)}
         borderless
         style={{
-          backgroundColor: (theme as ExtendedMD3Theme).expressive
-            ? tonalButtonSurface(theme)
-            : undefined,
-          width: (theme as ExtendedMD3Theme).expressive ? 44 : 32,
-          height: (theme as ExtendedMD3Theme).expressive ? 44 : 32,
+          backgroundColor: tonalButtonSurface(theme),
+          width: 44,
+          height: 44,
           borderRadius: 99,
           alignItems: "center",
           justifyContent: "center",
@@ -252,22 +247,20 @@ function CategoryListContent({
         onPress={() => setSortOpen(true)}
         borderless
         style={{
-          width: (theme as ExtendedMD3Theme).expressive ? 44 : 32,
-          height: (theme as ExtendedMD3Theme).expressive ? 44 : 32,
+          width: 44,
+          height: 44,
           borderRadius: 99,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: (theme as ExtendedMD3Theme).expressive
-            ? tonalButtonSurface(theme)
-            : c.surface,
-          borderWidth: (theme as ExtendedMD3Theme).expressive ? 0 : 1,
+          backgroundColor: tonalButtonSurface(theme),
+          borderWidth: 0,
           borderColor: c.outlineVariant,
         }}
         accessibilityLabel="Sort categories"
       >
         <MaterialCommunityIcons
           name="sort"
-          size={(theme as ExtendedMD3Theme).expressive ? 21 : 18}
+          size={21}
           color={c.onSurfaceVariant}
         />
       </TouchableRipple>
@@ -344,7 +337,6 @@ function CategoryListContent({
             pickerMode
             onSelectCategory={onSelectCategory}
             management={management}
-            minimalIconsEnabled={minimalIconsEnabled}
             showTransactionLabels={categoryHasActivity}
             entranceProgress={entranceProgress}
             theme={theme}
@@ -386,7 +378,6 @@ function CategoryListContent({
               pickerMode={pickerMode}
               onSelectCategory={onSelectCategory}
               management={management}
-              minimalIconsEnabled={minimalIconsEnabled}
               showTransactionLabels={categoryHasActivity}
               entranceProgress={entranceProgress}
               animateEntrance={
@@ -406,7 +397,6 @@ function CategoryListContent({
               pickerMode={pickerMode}
               onSelectCategory={onSelectCategory}
               management={management}
-              minimalIconsEnabled={minimalIconsEnabled}
               showTransactionLabels={categoryHasActivity}
               entranceProgress={entranceProgress}
               animateEntrance={
@@ -428,7 +418,7 @@ function CategoryListContent({
             onChange={handleSelectType}
             progressAnim={pageProgress}
             borderWidth={0}
-            radius={embedded || (theme as ExtendedMD3Theme).expressive ? 24 : undefined}
+            radius={24}
             height={tabletPortrait ? 44 : undefined}
             trackBackgroundColor={c.elevation.level1}
           />
@@ -627,7 +617,6 @@ function CategoryPage({
   pickerMode,
   onSelectCategory,
   management,
-  minimalIconsEnabled,
   showTransactionLabels,
   entranceProgress,
   animateEntrance = true,
@@ -644,7 +633,6 @@ function CategoryPage({
   pickerMode: boolean;
   onSelectCategory?: (name: string) => void;
   management: ReturnType<typeof useCategoryManagement>;
-  minimalIconsEnabled: boolean;
   showTransactionLabels: boolean;
   entranceProgress: ReturnType<typeof useManagementEntranceProgress>;
   animateEntrance?: boolean;
@@ -715,20 +703,13 @@ function CategoryPage({
               </Text>
             </View>
           ) : (
-            rows.map((row, rowIdx) => (
-              <View key={rowIdx} style={{ flexDirection: "row", gap: 8 }}>
-                {row.map((name, itemIndex) => {
-                  const animatedIndex = rowIdx * 2 + itemIndex;
-                  return (
-                    <ManagementEntranceItem
-                      key={name}
-                      index={animatedIndex}
-                      progress={entranceProgress}
-                      animate={animateEntrance}
-                      style={{ flex: 1, maxWidth: "50%" }}
-                    >
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between" }}>
+              {rows.flat().map((name, index) => (
+                <ManagementEntranceItem key={name} index={index} progress={entranceProgress}
+                  animate={animateEntrance} animateLayout={false}
+                  style={{ flexBasis: "48.5%", flexGrow: 1, maxWidth: "49%" }}>
                       <CategoryTile
-                        categoryColorPreview={!pickerMode}
+
                         name={name}
                         icon={management.getCategoryIcon(name, type)}
                         color={management.getCategoryColor(name, type)}
@@ -736,9 +717,7 @@ function CategoryPage({
                           management.categoryStatsByType[type][name]?.count ?? 0
                         }
                         showTransactionLabel={showTransactionLabels}
-                        iconColorOverride={
-                          minimalIconsEnabled ? management.getCategoryColor(name, type) : undefined
-                        }
+
                         isSelected={pickerMode && (selectedValues ? selectedValues.includes(name) : selectedValue === name)}
                         multiSelect={Boolean(selectedValues)}
                         pickerMode={pickerMode}
@@ -749,14 +728,9 @@ function CategoryPage({
                         }
                         theme={theme}
                       />
-                    </ManagementEntranceItem>
-                  );
-                })}
-                {row.length === 1 && (
-                  <View style={{ flex: 1, maxWidth: "50%" }} />
-                )}
-              </View>
-            ))
+                </ManagementEntranceItem>
+              ))}
+            </View>
           )}
         </KeyboardAwareScrollView>
       </View>

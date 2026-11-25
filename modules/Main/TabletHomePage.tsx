@@ -23,7 +23,6 @@ import { monthLabel } from "@/modules/Insights/calculations";
 import type { Transaction } from "@/utils/Types";
 import type { RootParamList } from "@/navigation/types";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { typography } from "@/theme/typography";
 import { homeOverview } from "./homeOverview";
 import { ledgerMoney } from "./presentation";
 import { HomeWelcome } from "./HomeWelcome";
@@ -102,11 +101,11 @@ export function TabletHomePage({ active, raw, month, currency, symbol, onMonth, 
   const accountsCard = <TabletCard title="Accounts · Net this month">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
           {accounts.map(({ name, rows, net }) => {
-            const [background, foreground] = categoryTone("", theme.dark, getAccountColor(name, accountColors));
+            const [, foreground] = categoryTone("", theme.dark, getAccountColor(name, accountColors));
             return <Pressable key={name} accessibilityRole="button" accessibilityLabel={`View ${name} transactions`}
               onPress={() => setDetail({ title: name, description: monthLabel(month), transactions: rows, summary: { label: "Net", value: `${net < 0 ? "−" : ""}${money(net)}` } })}
-              style={{ width: "31%", flexGrow: 1, minWidth: 0, minHeight: 88, padding: 10, borderRadius: 16, backgroundColor: theme.expressive ? background : c.surfaceVariant, flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
-              <Icon name={getAccountIconName(name, accountIcons) as React.ComponentProps<typeof Icon>["name"]} size={22} color={theme.expressive ? foreground : c.primary} />
+              style={{ width: "31%", flexGrow: 1, minWidth: 0, minHeight: 88, padding: 10, borderRadius: 16, backgroundColor: c.surfaceVariant, flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
+              <Icon name={getAccountIconName(name, accountIcons) as React.ComponentProps<typeof Icon>["name"]} size={22} color={foreground} />
               <View style={{ flex: 1, gap: 3 }}><Text style={{ fontSize: 12, color: c.onSurfaceVariant }}>{name}</Text>
                 <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 16, fontWeight: "700", color: net < 0 ? theme.semantic.expense : c.onSurface }}>{net < 0 ? "−" : ""}{money(net)}</Text></View>
             </Pressable>;
@@ -136,7 +135,7 @@ export function TabletHomePage({ active, raw, month, currency, symbol, onMonth, 
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 24, gap: 16, paddingBottom: (landscape ? 24 : 112) + bottom }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text accessibilityRole="header" style={{ ...(theme.expressive ? { fontSize: 28, fontWeight: "800" } as const : typography.editorial.hero), color: c.onSurface }}>{theme.expressive ? "tally" : "TALLY"}</Text>
+          <Text accessibilityRole="header" style={{ ...({ fontSize: 28, fontWeight: "800" } as const), color: c.onSurface }}>{"tally"}</Text>
           <HomeWelcome active={active} hour={new Date().getHours()} compact />
         </View>
         <TabletWorkspaceButton />

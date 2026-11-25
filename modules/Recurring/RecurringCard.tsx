@@ -20,14 +20,14 @@ export function RecurringCard({ template, occurrence, compact = false, busy = fa
 }) {
   const theme = useTheme<ExtendedMD3Theme>(), c = theme.colors;
   const [tone, ink] = categoryTone("", theme.dark, template.color);
-  const foreground = theme.expressive ? ink : c.onSurface;
-  const secondary = theme.expressive ? ink : c.onSurfaceVariant;
+  const foreground = c.onSurface;
+  const secondary = c.onSurfaceVariant;
   const due = occurrence?.dueDate || template.nextDate;
-  return <View style={{ padding: 16, gap: 12, borderRadius: theme.expressive ? 28 : 18,
-    ...(theme.expressive ? { borderBottomLeftRadius: 12 } : {}), backgroundColor: theme.expressive ? tone : c.surface }}>
+  return <View style={{ padding: 16, gap: 12, borderRadius: 28,
+    borderBottomLeftRadius: 12, backgroundColor: c.surface }}>
     <Pressable accessibilityRole="button" accessibilityLabel={`View ${template.form.title} recurring schedule`} onPress={onPress} style={({ pressed }) => ({ gap: 12, opacity: pressed ? 0.7 : 1 })}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Icon name={template.icon as React.ComponentProps<typeof Icon>["name"]} size={24} color={theme.expressive ? ink : template.color} />
+        <Icon name={template.icon as React.ComponentProps<typeof Icon>["name"]} size={24} color={ink} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "800", color: foreground }}>{template.form.title}</Text>
           <Text numberOfLines={1} style={{ fontSize: 12, color: secondary, opacity: 0.8 }}>{template.form.category} · {frequencyLabel(template.frequency)}</Text>
@@ -42,9 +42,9 @@ export function RecurringCard({ template, occurrence, compact = false, busy = fa
     {onAdd && <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Quick add ${template.form.title}`} disabled={busy} onPress={onAdd}
         style={({ pressed }) => ({ flex: 1, minHeight: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6,
-          backgroundColor: theme.expressive ? ink : c.primaryContainer, opacity: busy ? 0.4 : pressed ? 0.7 : 1 })}>
-        <Icon name="plus" size={20} color={theme.expressive ? tone : c.onPrimaryContainer} />
-        <Text style={{ fontSize: 13, fontWeight: "800", color: theme.expressive ? tone : c.onPrimaryContainer }}>Quick Add</Text>
+          backgroundColor: ink, opacity: busy ? 0.4 : pressed ? 0.7 : 1 })}>
+        <Icon name="plus" size={20} color={tone} />
+        <Text style={{ fontSize: 13, fontWeight: "800", color: tone }}>Quick Add</Text>
       </Pressable>
       {onSkip && <Pressable accessibilityRole="button" accessibilityLabel={`Skip ${template.form.title} due ${due}`} disabled={busy} onPress={onSkip}
         style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", borderRadius: 22, opacity: busy ? 0.4 : pressed ? 0.7 : 1 })}>

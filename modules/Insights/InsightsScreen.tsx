@@ -47,7 +47,7 @@ import {
 } from "@/utils/Helpers";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import Animated, {
@@ -84,12 +84,12 @@ type InsightsProps = {
 };
 export function InsightsScreen(props: InsightsProps = {}) {
   const workspace = useAppSelector(selectActiveWorkspace);
-  const { design, insightsStyle } = useMainDesign();
-  const selectedStyle = insightsStyle ?? design.layout;
+  const { layouts } = useMainDesign();
+  const simple = layouts.insights === "simple";
   if (!workspace) return null;
-  return <InsightsLayoutContext.Provider value={selectedStyle === "sage"}>
+  return <InsightsLayoutContext.Provider value={simple}>
     <WorkspaceInsights key={workspace.id} workspaceCurrency={workspace.currencyCode}
-      {...props} standalone={props.standalone || selectedStyle === "classic"} expressive={selectedStyle === "sage"} />
+      {...props} standalone={props.standalone || !simple} expressive={simple} />
   </InsightsLayoutContext.Provider>;
 }
 
@@ -406,7 +406,7 @@ function WorkspaceInsights({
                         paddingVertical: 8,
                         paddingHorizontal: 8,
                         borderRadius: 12,
-                        backgroundColor: tablet && theme.expressive ? "transparent" : theme.colors.surfaceVariant,
+                        backgroundColor: tablet ? "transparent" : theme.colors.surfaceVariant,
                       }}
                     >
                       <CategoryIconBadge
@@ -509,26 +509,26 @@ function WorkspaceInsights({
       onTransaction={(id) => dispatch(openViewModal(id))}
     />
   );
-  const tabletDashboard = <TabletInsightsDashboard landscape={columns} expressive={theme.expressive}
+  const tabletDashboard = <TabletInsightsDashboard landscape={columns}
     monthly={hasEntries ? <TabletCard title="Month summary" headerAction={<Text style={{ fontSize: 13, fontWeight: "800", color: theme.colors.primary }}>{monthLabel(a.month)}</Text>}>
       <TabletMetrics compact income={a.data.income} spent={a.data.expense} balance={a.data.remaining} money={money}
         onIncome={showIncome} onSpent={showSpending} percent={a.data.usedPercent} />
     </TabletCard> : null}
-    spending={showExpenses ? <TabletCard title={theme.expressive ? "Expense" : "Spending"} action={theme.expressive ? "All" : undefined} onAction={() => setBrowse("expense")}>
+    spending={showExpenses ? <TabletCard title={"Expense"} action={"All"} onAction={() => setBrowse("expense")}>
       <ClassicSpending compact showChart={!expressive} groups={a.data.expenseCategories} total={a.data.expense} money={money}
         icons={a.icons} colors={a.colors} onSelect={group => showCategory(group, "expense")} onShowAll={() => setBrowse("expense")} />
     </TabletCard> : null}
-    income={showIncomeCard ? <TabletCard title="Income" action={theme.expressive ? "All" : undefined} onAction={() => setBrowse("income")}>
+    income={showIncomeCard ? <TabletCard title="Income" action={"All"} onAction={() => setBrowse("income")}>
       <ClassicSpending compact showChart={!expressive} type="income" groups={a.data.incomeCategories} total={a.data.income} money={money}
         icons={a.icons} colors={a.colors} onSelect={group => showCategory(group, "income")} onShowAll={() => setBrowse("income")} />
     </TabletCard> : null}
-    activity={hasEntries ? <TabletCard title={theme.expressive ? "Monthly" : "Activity"} headerAction={<View style={{ flexShrink: 0 }}>
+    activity={hasEntries ? <TabletCard title={"Monthly"} headerAction={<View style={{ flexShrink: 0 }}>
         <ActivityTypeToggle pagePan={pagePan} dragProgress={activityProgress} value={activityType} onChange={setActivityType} />
       </View>}>
       <ActivityHeatmap compact days={a.data.days} type={activityType} dragProgress={activityProgress} money={money}
         onDay={day => setDetail(dailyActivityDetail(day, activityType, money))} />
     </TabletCard> : null}
-    accounts={accounts.length ? <TabletCard title={theme.expressive ? "Accounts" : "Accounts · Spent"} action={theme.expressive ? "All" : undefined} onAction={() => setBrowse("accounts")}>{accountRows()}</TabletCard> : null}
+    accounts={accounts.length ? <TabletCard title={"Accounts"} action={"All"} onAction={() => setBrowse("accounts")}>{accountRows()}</TabletCard> : null}
     summary={<TabletCard title="Workspace summary" action="Explore" onAction={() => navigation.navigate("DatabaseSummary", { currency: a.currency })}>
 
       <WorkspaceSummaryCard snapshot={workspaceOverview} contained compact fill money={money} />
@@ -568,20 +568,18 @@ function WorkspaceInsights({
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 style={{
-                  ...(theme.expressive
-                    ? {
+                  ...({
                         fontSize: tablet ? 28 : 34,
                         fontWeight: "800" as const,
                         letterSpacing: -1,
-                      }
-                    : typography.editorial.hero),
+                      }),
                   color: theme.colors.onSurface,
                   flex: 1,
                 }}
               >
                 Insights
               </Text>
-              {tablet ? <TabletWorkspaceButton calendarStyle={!theme.expressive} /> : null}
+              {tablet ? <TabletWorkspaceButton calendarStyle={false} /> : null}
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Choose month, ${monthLabel(a.month)}`}
@@ -592,10 +590,8 @@ function WorkspaceInsights({
                   minHeight: 44,
                   paddingHorizontal: 12,
                   borderRadius: 24,
-                  backgroundColor: theme.expressive
-                    ? tonalButtonSurface(theme)
-                    : theme.colors.surface,
-                  borderWidth: theme.expressive ? 0 : StyleSheet.hairlineWidth,
+                  backgroundColor: tonalButtonSurface(theme),
+                  borderWidth: 0,
                   borderColor: theme.colors.outlineVariant,
                   flexDirection: "row",
                   alignItems: "center",
@@ -627,12 +623,10 @@ function WorkspaceInsights({
                 style={{
                   width: 44,
                   height: 44,
-                  borderRadius: tablet && !theme.expressive ? 24 : 22,
-                  borderWidth: tablet && !theme.expressive ? StyleSheet.hairlineWidth : 0,
+                  borderRadius: 22,
+                  borderWidth: 0,
                   borderColor: theme.colors.outlineVariant,
-                  backgroundColor: theme.expressive
-                    ? tonalButtonSurface(theme)
-                    : tablet ? theme.colors.surface : "transparent",
+                  backgroundColor: tonalButtonSurface(theme),
                   alignItems: "center",
                   justifyContent: "center",
                 }}
@@ -651,9 +645,7 @@ function WorkspaceInsights({
                   width: 44,
                   height: 44,
                   borderRadius: 22,
-                  backgroundColor: theme.expressive
-                    ? tonalButtonSurface(theme)
-                    : "transparent",
+                  backgroundColor: tonalButtonSurface(theme),
                   alignItems: "center",
                   justifyContent: "center",
                 }}

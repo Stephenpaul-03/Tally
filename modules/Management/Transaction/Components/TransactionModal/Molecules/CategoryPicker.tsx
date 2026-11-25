@@ -1,6 +1,4 @@
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { useCategoryManagement } from "@/hooks/use-category-manamgement";
 import { CategoryManagementModal } from "@/modules/Management/Category/Index";
 import { getCategoryColor, getCategoryIconName } from "@/utils/Helpers";
@@ -31,7 +29,6 @@ export function CategoryPicker({
   maxWidth,
 }: CategoryPickerProps) {
   const theme = useTheme<MD3Theme>();
-  const { minimalIconsEnabled } = useAddonPrefs();
   const [open, setOpen] = useState(false);
   const categoryManagement = useCategoryManagement(transactionType);
 
@@ -64,14 +61,12 @@ export function CategoryPicker({
             minWidth: 0,
           }}
         >
-          {(theme as ExtendedMD3Theme).expressive && selectedIconName ? <CategoryIconBadge categoryName={value} icon={selectedIconName} color={selectedColor ?? theme.colors.primary} style={{ width: 36, height: 36, borderRadius: 10 }} /> : (          <View
+          {selectedIconName ? <CategoryIconBadge categoryName={value} icon={selectedIconName} color={selectedColor ?? theme.colors.primary} style={{ width: 36, height: 36, borderRadius: 10 }} /> : (          <View
             style={{
               width: 36,
               height: 36,
               borderRadius: 10,
-              backgroundColor: minimalIconsEnabled ? "transparent" : selectedColor
-                ? `${selectedColor}22`
-                : theme.colors.elevation.level3,
+              backgroundColor: "transparent",
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -81,9 +76,7 @@ export function CategoryPicker({
                 name={selectedIconName}
                 size={16}
                 color={
-                  minimalIconsEnabled
-                    ? selectedColor ?? theme.colors.primary
-                    : (selectedColor ?? theme.colors.onSurfaceVariant)
+                  selectedColor ?? theme.colors.primary
                 }
               />
             ) : (

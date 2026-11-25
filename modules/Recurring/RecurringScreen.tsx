@@ -36,23 +36,22 @@ export function RecurringScreen() {
   const [skipping, setSkipping] = React.useState<string | null>(null);
   const [emptyIcon, setEmptyIcon] = React.useState(0);
   React.useEffect(() => {
-    if (!focused || !foreground || creating || data.templates.length || data.loading || data.error) return;
-    // Icon changes remain enabled even when entrance/transition animations are off.
+    if (!motion || !focused || !foreground || creating || data.templates.length || data.loading || data.error) return;
     const timer = setInterval(() => setEmptyIcon(value => (value + 1) % 3), 2800);
     return () => clearInterval(timer);
-  }, [focused, foreground, creating, data.templates.length, data.loading, data.error]);
+  }, [motion, focused, foreground, creating, data.templates.length, data.loading, data.error]);
   const templates = [...data.templates].sort((a, b) => Number(a.paused) - Number(b.paused) || a.nextDate.localeCompare(b.nextDate));
   const totals = monthlyEstimate(templates);
   return <SettingsPage style={{ backgroundColor: c.background }}>
     <SettingsHeader title="Recurring" onBack={() => navigation.goBack()} rightIcon="plus" rightAccessibilityLabel="Add recurring schedule" onRightPress={() => setCreating(true)} />
     <FlatList data={templates} keyExtractor={item => item.id} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: !templates.length && !data.error ? "center" : undefined, padding: 16, gap: 12, paddingBottom: 28 }}
-      ListHeaderComponent={data.error ? <View style={{ gap: 8 }}><Text style={{ color: c.error }}>{data.error}</Text><Button onPress={data.refresh}>Retry</Button></View> : Object.keys(totals).length ? <View style={{ padding: 16, borderRadius: theme.expressive ? 24 : 16, backgroundColor: c.surface, gap: 6 }}>
+      ListHeaderComponent={data.error ? <View style={{ gap: 8 }}><Text style={{ color: c.error }}>{data.error}</Text><Button onPress={data.refresh}>Retry</Button></View> : Object.keys(totals).length ? <View style={{ padding: 16, borderRadius: 24, backgroundColor: c.surface, gap: 6 }}>
         <Text style={{ fontSize: 12, color: c.onSurfaceVariant }}>Estimated monthly expenses</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>{Object.entries(totals).map(([code, amount]) => <Text key={code} style={{ fontSize: 24, fontWeight: "800", color: c.onSurface }}>{ledgerMoney(amount, code, templates.find(item => item.form.currencyCode === code)?.form.currencySymbol)}</Text>)}</View>
       </View> : null}
       ListEmptyComponent={data.loading ? <View style={{ flex: 1, justifyContent: "center" }}><ActivityIndicator accessibilityLabel="Loading recurring schedules" /></View> : !data.error ? <View style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 20 }}>
-        <View style={{ width: "100%", padding: 28, borderRadius: theme.expressive ? 36 : 20, alignItems: "center", gap: 16, backgroundColor: c.surface }}>
-          <View style={{ width: 72, height: 72, borderRadius: theme.expressive ? 24 : 36, backgroundColor: c.secondaryContainer, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: "100%", maxWidth: 380, padding: 16, alignItems: "center", gap: 16 }}>
+          <View style={{ width: 72, height: 72, borderRadius: 24, backgroundColor: c.secondaryContainer, alignItems: "center", justifyContent: "center" }}>
             <View style={{ width: 32, height: 32 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <Animated.View key={emptyIcon} style={{ position: "absolute" }} entering={FadeIn.duration(motion ? 220 : 0).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(motion ? 180 : 0).reduceMotion(ReduceMotion.System)}>
                 <Icon name={(["calendar-refresh-outline", "repeat", "calendar-clock-outline"] as const)[emptyIcon]} size={32} color={c.onSecondaryContainer} />

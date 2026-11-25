@@ -1,4 +1,3 @@
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { actionAccent, colorTreatment } from "@/theme/colorTreatment";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
@@ -39,12 +38,12 @@ export function ActionRow({
   labelColor,
   descriptionColor,
   style,
-  iconContainerSize = 36,
-  iconRadius = 10,
+  iconContainerSize = 44,
+  iconRadius = 16,
   iconSize = 20,
   disabled = false,
 }: ActionRowProps) {
-  const expressive = (theme as ExtendedMD3Theme).expressive;
+
   const color =
     iconColor ??
     (destructive
@@ -55,13 +54,15 @@ export function ActionRow({
     color,
     theme.dark,
     false,
-    theme.colors.elevation.level1,
+    theme.colors.surface,
   );
 
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={description}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -73,7 +74,7 @@ export function ActionRow({
           paddingHorizontal: 16,
           opacity: disabled ? 0.8 : pressed ? 0.65 : 1,
         },
-        expressive && {
+        {
           minHeight: 76,
           borderRadius: 24,
           paddingHorizontal: 12,
@@ -84,9 +85,9 @@ export function ActionRow({
       <View
         collapsable={false}
         style={{
-          width: expressive ? 44 : iconContainerSize,
-          height: expressive ? 44 : iconContainerSize,
-          borderRadius: expressive ? 16 : iconRadius,
+          width: iconContainerSize,
+          height: iconContainerSize,
+          borderRadius: iconRadius,
           overflow: "hidden",
           alignItems: "center",
           justifyContent: "center",
@@ -102,7 +103,7 @@ export function ActionRow({
       <View style={{ flex: 1, gap: 1 }}>
         <Text
           style={{
-            fontSize: expressive ? 16 : 14,
+            fontSize: 16,
             fontWeight: "700",
             color: labelColor ?? theme.colors.onSurface,
           }}

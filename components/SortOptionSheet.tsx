@@ -32,6 +32,7 @@ const SORT_OPTION_COLORS: Record<string, string> = {
   category: "#F97316",
   account: "#D97706",
   type: "#0891B2",
+  matching: "#8B509B",
   name: "#7C3AED",
   usage: "#059669",
   budget: "#0EA5E9",
@@ -181,9 +182,7 @@ export function SlidingPillToggle<T extends string>({
           style={[
             slidingStyles.track,
             {
-              backgroundColor: theme.expressive
-                ? tonalButtonSurface(theme)
-                : theme.colors.surface,
+              backgroundColor: tonalButtonSurface(theme),
               borderColor: theme.colors.outlineVariant,
               padding: trackPadding,
             },
@@ -199,11 +198,9 @@ export function SlidingPillToggle<T extends string>({
                   top: trackPadding,
                   bottom: trackPadding,
                   left: trackPadding,
-                  backgroundColor: theme.expressive
-                    ? theme.colors.secondaryContainer
-                    : neutralSlider
-                      ? theme.colors.elevation.level2
-                      : withOpacity(activeColor, 0.12),
+                  backgroundColor: neutralSlider
+                    ? theme.colors.elevation.level2
+                    : categoryTone("", theme.dark, activeColor)[0],
                   borderColor: neutralSlider
                     ? theme.colors.outlineVariant
                     : withOpacity(darkenHex(activeColor), 0.45),
@@ -226,7 +223,7 @@ export function SlidingPillToggle<T extends string>({
             const selected = option.key === value;
             const contentColor =
               colorizeActive && selected
-                ? option.color
+                ? categoryTone("", theme.dark, option.color)[1]
                 : theme.colors.onSurfaceVariant;
 
             return (
@@ -239,12 +236,12 @@ export function SlidingPillToggle<T extends string>({
                 onAccessibilityTap={() => onChange(option.key)}
                 style={[
                   slidingStyles.tab,
-                  theme.expressive && { minHeight: 44 },
+                  { minHeight: 44 },
                 ]}
               >
                 <MaterialCommunityIcons
                   name={option.icon}
-                  size={theme.expressive ? 20 : 15}
+                  size={20}
                   color={contentColor}
                 />
                 <Text
@@ -253,8 +250,8 @@ export function SlidingPillToggle<T extends string>({
                   minimumFontScale={0.78}
                   style={[
                     slidingStyles.label,
-                    { color: contentColor },
-                    theme.expressive && {
+                    { color: selected ? theme.colors.onSurface : theme.colors.onSurfaceVariant },
+                    {
                       fontSize: 14,
                       lineHeight: 20,
                       fontWeight: "700",
@@ -361,13 +358,13 @@ export function SortOptionSheet({
             onPress={onDismiss}
             style={({ pressed }) => [
               styles.headerButton,
-              theme.expressive && { width: 44, height: 44, borderRadius: 22 },
+              { width: 44, height: 44, borderRadius: 22 },
               { backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 },
             ]}
           >
             <MaterialCommunityIcons
               name="close"
-              size={theme.expressive ? 21 : 18}
+              size={21}
               color={c.onSurfaceVariant}
             />
           </Pressable>
@@ -377,7 +374,7 @@ export function SortOptionSheet({
               style={[
                 styles.title,
                 { color: c.onSurface },
-                theme.expressive && { fontSize: 28, letterSpacing: -0.8 },
+                { fontSize: 28, letterSpacing: -0.8 },
               ]}
             >
               {title}
@@ -387,7 +384,7 @@ export function SortOptionSheet({
               style={[
                 styles.subtitle,
                 { color: c.onSurfaceVariant },
-                theme.expressive && { fontSize: 14, lineHeight: 20 },
+                { fontSize: 14, lineHeight: 20 },
               ]}
             >
               {subtitle}
@@ -403,13 +400,13 @@ export function SortOptionSheet({
             }}
             style={({ pressed }) => [
               styles.headerButton,
-              theme.expressive && { width: 44, height: 44, borderRadius: 22 },
+              { width: 44, height: 44, borderRadius: 22 },
               { backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 },
             ]}
           >
             <MaterialCommunityIcons
               name="restore"
-              size={theme.expressive ? 21 : 18}
+              size={21}
               color={c.onSurfaceVariant}
             />
           </Pressable>
@@ -428,13 +425,13 @@ export function SortOptionSheet({
               key: "asc",
               label: "Ascending",
               icon: "sort-ascending",
-              color: theme.expressive ? c.primary : "#14B8A6",
+              color: "#087F70",
             },
             {
               key: "desc",
               label: "Descending",
               icon: "sort-descending",
-              color: theme.expressive ? c.primary : "#1D85E1",
+              color: "#3769BA",
             },
           ]}
         />
@@ -456,7 +453,7 @@ export function SortOptionSheet({
                 index={index}
                 active={visible}
                 style={{
-                  width: tablet ? "31%" : theme.expressive ? "48.5%" : "31.6%",
+                  width: tablet ? "31%" : "48.5%",
                   flexGrow: 1,
                 }}
               >
@@ -467,7 +464,7 @@ export function SortOptionSheet({
                   style={({ pressed }) => [
                     styles.option,
                     { width: "100%" },
-                    theme.expressive && {
+                    {
                       borderRadius: 28,
                       aspectRatio: undefined,
                       minHeight: 148,
@@ -476,14 +473,8 @@ export function SortOptionSheet({
                     },
                     tablet && { aspectRatio: undefined, height: 128, minHeight: 128, padding: 10 },
                     {
-                      backgroundColor:
-                        theme.expressive && selected
-                          ? c.primaryContainer
-                          : c.elevation.level1,
-                      borderColor:
-                        theme.expressive && selected
-                          ? c.primary
-                          : "transparent",
+                      backgroundColor: selected ? categoryTone("", theme.dark, optionColor)[0] : c.surface,
+                      borderColor: selected ? optionColor : c.outlineVariant,
                       opacity: pressed ? 0.72 : 1,
                     },
                   ]}
@@ -492,15 +483,13 @@ export function SortOptionSheet({
                     <View
                       style={[
                         styles.iconShell,
-                        theme.expressive && {
+                        {
                           width: 44,
                           height: 44,
                           borderRadius: 16,
                         },
                         {
-                          backgroundColor: theme.expressive
-                            ? categoryTone("", theme.dark, optionColor)[0]
-                            : optionColor,
+                          backgroundColor: categoryTone("", theme.dark, optionColor)[0],
                         },
                       ]}
                     >
@@ -508,9 +497,7 @@ export function SortOptionSheet({
                         name={icon as any}
                         size={22}
                         color={
-                          theme.expressive
-                            ? categoryTone("", theme.dark, optionColor)[1]
-                            : "#FFFFFF"
+                          categoryTone("", theme.dark, optionColor)[1]
                         }
                         style={styles.sortIcon}
                       />
@@ -523,7 +510,7 @@ export function SortOptionSheet({
                         style={[
                           styles.optionTitle,
                           { color: c.onSurface },
-                          theme.expressive && { fontSize: 16, lineHeight: 22 },
+                          { fontSize: 16, lineHeight: 22 },
                         ]}
                       >
                         {label}
@@ -532,7 +519,7 @@ export function SortOptionSheet({
                         numberOfLines={2}
                         style={[
                           styles.optionDescription,
-                          theme.expressive && { fontSize: 12, lineHeight: 16 },
+                          { fontSize: 12, lineHeight: 16 },
                           { color: c.onSurfaceVariant },
                         ]}
                       >
@@ -558,7 +545,7 @@ export function SortOptionSheet({
           onPress={handleApply}
           style={({ pressed }) => [
             styles.applyButton,
-            theme.expressive && { minHeight: 56, borderRadius: 24 },
+            { minHeight: 56, borderRadius: 24 },
             { backgroundColor: c.primary, opacity: pressed ? 0.82 : 1 },
           ]}
         >
@@ -567,7 +554,7 @@ export function SortOptionSheet({
             style={[
               styles.applyText,
               { color: c.onPrimary },
-              theme.expressive && { fontSize: 16 },
+              { fontSize: 16 },
             ]}
           >
             {applyLabel}

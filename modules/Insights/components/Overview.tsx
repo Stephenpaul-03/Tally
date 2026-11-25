@@ -16,7 +16,6 @@ type Icon = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
 export function InsightCard({
   title,
   icon = "chart-box-outline",
-  color,
   value,
   headerAction,
   children,
@@ -38,8 +37,7 @@ export function InsightCard({
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
   const layoutOverride = React.useContext(InsightsLayoutContext);
-  const expressiveLayout = layoutOverride ?? theme.expressive;
-  const accent = color ?? theme.colors.primary;
+  const expressiveLayout = layoutOverride ?? true;
   const header = title ? (
     <View
       style={{
@@ -53,7 +51,7 @@ export function InsightCard({
       <MaterialCommunityIcons
         name={icon}
         size={expressiveLayout ? 22 : 20}
-        color={theme.expressive ? theme.colors.onSurface : accent}
+        color={theme.colors.onSurface}
       />
       <Text
         accessibilityRole="header"

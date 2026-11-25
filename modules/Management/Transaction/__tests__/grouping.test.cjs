@@ -30,3 +30,14 @@ test('group keys cannot collide when field values contain separator characters',
     row('2', { title: 'A', category: 'B · C' })], 'matching', 'INR');
   assert.equal(groups.length, 2);
 });
+
+test("workspace defaults keep saved groupings and fall back to Date for old or invalid values", () => {
+  const { normalizeDefaults } = loader({
+    "react": { createContext: () => ({}) },
+    "@react-native-async-storage/async-storage": {},
+  })("hooks/use-workspace-defaults.tsx");
+  assert.equal(normalizeDefaults({}).transactionGrouping, "date");
+  assert.equal(normalizeDefaults({ transactionGrouping: "invalid" }).transactionGrouping, "date");
+  assert.equal(normalizeDefaults({ transactionGrouping: "matching" }).transactionGrouping, "matching");
+  assert.equal(normalizeDefaults({ transactionGrouping: "account" }).transactionGrouping, "account");
+});

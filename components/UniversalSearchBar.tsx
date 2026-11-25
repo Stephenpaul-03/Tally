@@ -145,7 +145,7 @@ export function UniversalSearchBar({
       <Animated.View
         style={[
           styles.searchIconSlot,
-          theme.expressive && {
+          {
             width: 44,
             height: 44,
             borderRadius: 22,
@@ -159,7 +159,7 @@ export function UniversalSearchBar({
       >
         <MaterialCommunityIcons
           name="magnify"
-          size={theme.expressive ? 21 : 18}
+          size={21}
           color={theme.colors.onSurfaceVariant}
         />
       </Animated.View>
@@ -189,7 +189,7 @@ export function UniversalSearchBar({
             placeholderTextColor={theme.colors.onSurfaceVariant}
             style={[
               styles.input,
-              theme.expressive && {
+              {
                 fontSize: 16,
                 fontFamily: "Figtree-600",
                 minHeight: 44,
@@ -210,7 +210,7 @@ export function UniversalSearchBar({
           placeholderTextColor={theme.colors.onSurfaceVariant}
           style={[
             styles.input,
-            theme.expressive && {
+            {
               fontSize: 16,
               fontFamily: "Figtree-600",
               minHeight: 44,
@@ -263,13 +263,13 @@ export function UniversalSearchBar({
           onPress={collapse}
           style={({ pressed }) => [
             styles.closeButton,
-            theme.expressive && { width: 44, height: 44, borderRadius: 22 },
+            { width: 44, height: 44, borderRadius: 22 },
             pressed && { opacity: 0.62 },
           ]}
         >
           <MaterialCommunityIcons
             name="close"
-            size={theme.expressive ? 21 : 18}
+            size={21}
             color={theme.colors.onSurfaceVariant}
           />
         </Pressable>

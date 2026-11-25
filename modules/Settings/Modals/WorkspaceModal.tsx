@@ -191,9 +191,7 @@ function WorkspaceEditor({
       style={[
         styles.editorDeleteButton,
         {
-          ...(theme.expressive
-            ? { width: 44, height: 44, borderRadius: 22, borderWidth: 0 }
-            : {}),
+          ...({ width: 44, height: 44, borderRadius: 22, borderWidth: 0 }),
           backgroundColor: theme.colors.errorContainer,
           borderColor: `${theme.colors.error}55`,
         },
@@ -201,7 +199,7 @@ function WorkspaceEditor({
     >
       <MaterialCommunityIcons
         name="delete-outline"
-        size={theme.expressive ? 21 : 18}
+        size={21}
         color={theme.colors.error}
       />
     </TouchableRipple>
@@ -270,7 +268,7 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
   const inline = React.useContext(InlineSettingsModalContext);
   const insets = useModalInsets();
   const dispatch = useAppDispatch();
-  const { interactionHintsEnabled, minimalIconsEnabled } = useAddonPrefs();
+  const { interactionHintsEnabled } = useAddonPrefs();
   const workspaces = useAppSelector(selectWorkspaces);
   const activeWorkspaceId = useAppSelector(selectActiveWorkspaceId);
   const workspacesLoading = useAppSelector(
@@ -494,16 +492,16 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
                 style={({ pressed }) => ({
                   alignItems: "center",
                   backgroundColor: theme.colors.primary,
-                  borderRadius: theme.expressive ? 22 : 16,
-                  height: theme.expressive ? 44 : 32,
+                  borderRadius: 22,
+                  height: 44,
                   justifyContent: "center",
                   opacity: pressed ? 0.72 : 1,
-                  width: theme.expressive ? 44 : 32,
+                  width: 44,
                 })}
               >
                 <MaterialCommunityIcons
                   name="plus"
-                  size={theme.expressive ? 21 : 18}
+                  size={21}
                   color={theme.colors.onPrimary}
                 />
               </Pressable>
@@ -602,13 +600,13 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
                                   <View
                                     style={[
                                       styles.workspaceIcon,
-                                      { backgroundColor: minimalIconsEnabled ? "transparent" : workspace.color },
+                                      { backgroundColor: "transparent" },
                                     ]}
                                   >
                                     <MaterialCommunityIcons
                                       name={workspace.icon as any}
                                       size={22}
-                                      color={minimalIconsEnabled ? workspace.color : "#fff"}
+                                      color={workspace.color}
                                     />
                                   </View>
 

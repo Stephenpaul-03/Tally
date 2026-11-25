@@ -145,7 +145,7 @@ export function CurrencyPickerModal({
                 gap: 12,
                 minHeight: 72,
                 padding: 12,
-                borderRadius: theme.expressive ? 24 : 16,
+                borderRadius: 24,
                 backgroundColor: selected
                   ? c.primaryContainer
                   : c.elevation.level1,

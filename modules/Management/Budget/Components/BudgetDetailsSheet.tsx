@@ -4,7 +4,6 @@ import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { DesignText as Text } from "@/components/DesignText";
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import { useAppSelector } from "@/hooks/Redux";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
@@ -49,7 +48,6 @@ export function BudgetDetailsSheet({
   muted,
 }: Props) {
   const theme = useTheme<ExtendedMD3Theme>();
-  const { minimalIconsEnabled } = useAddonPrefs();
   const activeWorkspace = useAppSelector(selectActiveWorkspace);
   const currencySymbol = activeWorkspace?.currencySymbol ?? "₹";
   const background = bg ?? theme.colors.background;
@@ -134,33 +132,12 @@ export function BudgetDetailsSheet({
               flex: 1,
             }}
           >
-            {theme.expressive ? (
+            {(
               <CategoryIconBadge
                 icon={icon as any}
                 color={color}
                 categoryName={name}
               />
-            ) : (
-              <View
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 14,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: minimalIconsEnabled
-                    ? "transparent"
-                    : `${color}22`,
-                  borderColor: "transparent",
-                  borderWidth: 0,
-                }}
-              >
-                <MaterialCommunityIcons
-                  name={icon as any}
-                  size={22}
-                  color={color}
-                />
-              </View>
             )}
             <View style={{ flex: 1, gap: 4 }}>
               <Text
@@ -190,14 +167,12 @@ export function BudgetDetailsSheet({
                 style={({ pressed }) => [
                   budgetStyles.sheetIconButton,
                   {
-                    ...(theme.expressive
-                      ? {
+                    ...({
                           width: 44,
                           height: 44,
                           borderRadius: 22,
                           borderWidth: 0,
-                        }
-                      : {}),
+                        }),
                     backgroundColor: tonalButtonSurface(theme, theme.colors.elevation.level1),
                     borderColor: border,
                     opacity: pressed || isRemoving ? 0.65 : 1,
@@ -206,7 +181,7 @@ export function BudgetDetailsSheet({
               >
                 <MaterialCommunityIcons
                   name="close-circle-outline"
-                  size={theme.expressive ? 21 : 18}
+                  size={21}
                   color={theme.colors.error}
                 />
               </Pressable>
@@ -220,14 +195,12 @@ export function BudgetDetailsSheet({
                 budgetStyles.sheetIconButton,
                 budgetStyles.sheetCloseButton,
                 {
-                  ...(theme.expressive
-                    ? {
+                  ...({
                         width: 44,
                         height: 44,
                         borderRadius: 22,
                         borderWidth: 0,
-                      }
-                    : {}),
+                      }),
                   backgroundColor: tonalButtonSurface(theme, theme.colors.elevation.level1),
                   borderColor: border,
                   opacity: pressed ? 0.65 : 1,
@@ -236,7 +209,7 @@ export function BudgetDetailsSheet({
             >
               <MaterialCommunityIcons
                 name="close"
-                size={theme.expressive ? 21 : 18}
+                size={21}
                 color={subdued}
               />
             </Pressable>

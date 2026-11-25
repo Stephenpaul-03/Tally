@@ -32,14 +32,14 @@ export function GoalsEmptyCard({ onCreate, compact = false, active = true }: { o
     return () => clearInterval(timer);
   }, [compact, active, focused, foreground, reducedMotion]);
   const icon = (["flag-checkered", "target", "piggy-bank-outline"] as const)[index];
-  return <View style={{ alignSelf: "center", width: "100%", maxWidth: compact ? undefined : 360, padding: compact ? 18 : 28, gap: 16, borderRadius: theme.expressive ? 30 : 18, backgroundColor: c.surface, alignItems: compact ? "flex-start" : "center" }}>
-    <View style={{ width: compact ? 44 : 76, height: compact ? 44 : 76, borderRadius: theme.expressive ? 26 : 16, backgroundColor: c.primaryContainer, alignItems: "center", justifyContent: "center" }}><View style={{ width: compact ? 24 : 36, height: compact ? 24 : 36 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+  return <View style={{ alignSelf: "center", width: "100%", maxWidth: compact ? undefined : 360, padding: compact ? 12 : 20, gap: 16, alignItems: compact ? "flex-start" : "center" }}>
+    <View style={{ width: compact ? 44 : 76, height: compact ? 44 : 76, borderRadius: 26, backgroundColor: c.primaryContainer, alignItems: "center", justifyContent: "center" }}><View style={{ width: compact ? 24 : 36, height: compact ? 24 : 36 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View key={icon} style={StyleSheet.absoluteFill} entering={FadeIn.duration(240).reduceMotion(ReduceMotion.System)} exiting={FadeOut.duration(180).reduceMotion(ReduceMotion.System)}><Icon name={icon} size={compact ? 24 : 36} color={c.onPrimaryContainer} /></Animated.View>
     </View></View>
     <View style={{ gap: 8 }}>
       <Text style={{ fontSize: compact ? 19 : 26, fontWeight: "800", color: c.onSurface, textAlign: compact ? "left" : "center" }}>Give your savings a purpose</Text>
       <Text style={{ color: c.onSurfaceVariant, textAlign: compact ? "left" : "center", lineHeight: 21 }}>A rainy-day fund or something to look forward to. Set a target and build it at your pace.</Text>
     </View>
-    <Button mode={theme.expressive ? "contained" : "outlined"} icon="plus" onPress={onCreate}>Create a goal</Button>
+    <Button mode={"contained"} icon="plus" onPress={onCreate}>Create a goal</Button>
   </View>;
 }

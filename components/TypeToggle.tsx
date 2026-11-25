@@ -1,6 +1,5 @@
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { categoryTone } from "@/theme/sage";
-import { palette } from "@/theme/color_palette";
 import { typography } from "@/theme/typography";
 import { withOpacity } from "@/utils/color-helpers";
 import { TransactionType } from "@/utils/Types";
@@ -123,18 +122,9 @@ export function TypeToggle({
     theme.dark,
     semanticColor,
   );
-  const activeBg = theme.expressive
-    ? tonalBackground
-    : withOpacity(
-        isExpense ? palette.status.danger : palette.status.success,
-        0.12,
-      );
+  const activeBg = tonalBackground;
   const activeBorder = withOpacity(
-    theme.expressive
-      ? semanticColor
-      : isExpense
-        ? palette.status.danger
-        : palette.status.success,
+    semanticColor,
     0.35,
   );
 
@@ -148,7 +138,7 @@ export function TypeToggle({
             {
               backgroundColor: trackBackgroundColor ?? c.surface,
               borderRadius: radius ?? (mini ? 12 : 14),
-              borderWidth: borderWidth ?? (theme.expressive ? 0 : 0.5),
+              borderWidth: borderWidth ?? (0),
               minHeight: height,
               padding: trackPadding,
             },
@@ -172,7 +162,7 @@ export function TypeToggle({
                     : mini
                       ? 9
                       : 10,
-                  borderWidth: borderWidth ?? (theme.expressive ? 0 : 0.5),
+                  borderWidth: borderWidth ?? (0),
                   transform: [
                     {
                       translateX: slideAnim.interpolate({
@@ -188,13 +178,8 @@ export function TypeToggle({
 
           {options.map((opt) => {
             const isActive = value === opt.key;
-            const isExp = opt.key === "expense";
             const color = isActive
-              ? theme.expressive
-                ? tonalForeground
-                : isExp
-                  ? palette.status.danger
-                  : palette.status.success
+              ? tonalForeground
               : c.onSurfaceVariant;
 
             return (
@@ -205,7 +190,7 @@ export function TypeToggle({
                   color={color}
                 />
                 <Text
-                  style={[styles.label, mini && styles.labelMini, { color }]}
+                  style={[styles.label, mini && styles.labelMini, { color: isActive ? c.onSurface : c.onSurfaceVariant }]}
                   numberOfLines={1}
                 >
                   {opt.label}

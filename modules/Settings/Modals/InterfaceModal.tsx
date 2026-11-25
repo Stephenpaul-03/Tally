@@ -1,8 +1,6 @@
+import { useTransactionUiPrefs } from "@/hooks/use-transaction-ui-prefs";
 import { SettingsSheetHandle } from "../Components/SettingsSheetHandle";
 import { useAddonPrefs } from "@/hooks/use-addon-prefs";
-import { ActivityTypeToggle } from "@/modules/Insights/components/ActivityTypeToggle";
-import { useMainDesign } from "@/hooks/use-main-design";
-import { DesignChoiceCards } from "../Components/DesignChoiceCards";
 import { ActionRow } from "@/components/ActionRow";
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import { SheetCard } from "@/components/SheetCard";
@@ -10,7 +8,6 @@ import { useTabBarModePreference } from "@/components/tabbar/TabBarModePreferenc
 import React from "react";
 import { ScrollView, Switch } from "react-native";
 import { SegmentedButtons, useTheme } from "react-native-paper";
-import { SectionLabel } from "../Components/SectionLabel";
 import { SettingsHeader } from "../Components/SettingsHeader";
 import { useSettings } from "../hooks";
 import { SettingsStyles } from "../Styles";
@@ -52,14 +49,12 @@ function SheetShell({
 function InterfaceContent({ onBack }: { onBack: () => void }) {
   const theme = useTheme();
   const embedded = React.useContext(SettingsDetailContext);
-  const { design, setDesign, insightsStyle, setInsightsStyle } = useMainDesign();
-  const { tonalSettingsCardsEnabled, setTonalSettingsCardsEnabled, insightsGroupingEnabled, setInsightsGroupingEnabled } = useAddonPrefs();
+  const { insightsGroupingEnabled, setInsightsGroupingEnabled } = useAddonPrefs();
+  const { datePickerCalendarMode, setDatePickerCalendarMode } = useTransactionUiPrefs();
   const { tabBarEnabled, setTabBarEnabled, hideLabels, setHideLabels,
     tabletNavigationSide, setTabletNavigationSide } =
     useTabBarModePreference();
   const {
-    minimalIconsEnabled,
-    handleMinimalIconsToggle,
     interactionHintsEnabled,
     handleInteractionHintsToggle,
   } = useSettings();
@@ -73,16 +68,6 @@ function InterfaceContent({ onBack }: { onBack: () => void }) {
         showsVerticalScrollIndicator={false}
       >
         <SettingsLayoutView>
-        <SettingsLayoutView>
-        <SectionLabel label="Style" />
-        <DesignChoiceCards
-          value={design.layout}
-          onChange={(layout) => setDesign({ layout })}
-          purpose="style"
-        />
-        </SettingsLayoutView>
-        <SettingsLayoutView>
-        <SectionLabel label="Interface" />
         <SheetCard theme={theme}>
           <ActionRow icon="dock-left" label="Tablet navigation"
             description="Choose the sidebar side in tablet landscape"
@@ -94,50 +79,18 @@ function InterfaceContent({ onBack }: { onBack: () => void }) {
               buttons={[{ value: "left", label: "Left", accessibilityLabel: "Navigation on the left" },
                 { value: "right", label: "Right", accessibilityLabel: "Navigation on the right" }]} />}
           />
+          <ActionRow icon="calendar-outline" label="Calendar date picker"
+            description="Start with a calendar when choosing a transaction date"
+            theme={theme} showChevron={false}
+            onPress={() => setDatePickerCalendarMode(!datePickerCalendarMode)}
+            rightElement={<Switch accessibilityLabel="Calendar date picker" value={datePickerCalendarMode}
+              onValueChange={setDatePickerCalendarMode} />}
+          />
           <ActionRow icon="layers-triple-outline" label="Group similar entries in Insights"
             description="Combine matching titles, categories and accounts into expandable groups. Only affects Insights."
             theme={theme} showChevron={false} onPress={() => setInsightsGroupingEnabled(!insightsGroupingEnabled)}
             rightElement={<Switch value={insightsGroupingEnabled} onValueChange={setInsightsGroupingEnabled}
               accessibilityLabel="Group similar entries in Insights" />} />
-          <ActionRow icon="chart-box-outline" label="Insights type"
-            description="Choose how Insights looks" theme={theme} showChevron={false}
-            onPress={() => setInsightsStyle((insightsStyle ?? design.layout) === "classic" ? "sage" : "classic")}
-            rightElement={<ActivityTypeToggle stylePicker value={(insightsStyle ?? design.layout) === "sage" ? "expense" : "income"}
-              onChange={(type) => setInsightsStyle(type === "expense" ? "sage" : "classic")} />}
-          />
-          {design.layout === "sage" ? <ActionRow
-            icon="palette-swatch-outline"
-            label="Tonal cards"
-            description="Use item colors in Categories, Accounts, Budgets, Goals and Defaults"
-            theme={theme} showChevron={false}
-            onPress={() => setTonalSettingsCardsEnabled(!tonalSettingsCardsEnabled)}
-            rightElement={<Switch accessibilityLabel="Tonal cards" value={tonalSettingsCardsEnabled} onValueChange={setTonalSettingsCardsEnabled}
-              trackColor={{ false: theme.colors.outlineVariant, true: theme.colors.primary }}
-              thumbColor={tonalSettingsCardsEnabled ? theme.colors.onPrimary : theme.colors.surface} />}
-          /> : null}
-          <ActionRow
-            icon="palette-outline"
-            label="Colored icons"
-            description="Show icons in their own colors without backgrounds"
-            onPress={() => handleMinimalIconsToggle(!minimalIconsEnabled)}
-            theme={theme}
-            showChevron={false}
-            rightElement={
-              <Switch
-                value={minimalIconsEnabled}
-                onValueChange={handleMinimalIconsToggle}
-                trackColor={{
-                  false: theme.colors.outlineVariant,
-                  true: theme.colors.primary,
-                }}
-                thumbColor={
-                  minimalIconsEnabled
-                    ? theme.colors.onPrimary
-                    : theme.colors.surface
-                }
-              />
-            }
-          />
           <ActionRow
             icon="gesture-swipe-horizontal"
             label="Interaction hints"
@@ -163,12 +116,10 @@ function InterfaceContent({ onBack }: { onBack: () => void }) {
               />
             }
           />
-          {design.layout === "classic" ? (
-            <>
               <ActionRow
                 icon="format-text"
                 label="Hide labels"
-                description="Use icons only for Home and Transactions controls and bottom navigation"
+                description="Use icons for bottom navigation and the Add button"
                 onPress={() => setHideLabels(!hideLabels)}
                 theme={theme}
                 showChevron={false}
@@ -210,10 +161,7 @@ function InterfaceContent({ onBack }: { onBack: () => void }) {
                   />
                 }
               />
-            </>
-          ) : null}
         </SheetCard>
-        </SettingsLayoutView>
         </SettingsLayoutView>
       </ScrollView>
     </>

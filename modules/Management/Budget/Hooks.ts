@@ -1,6 +1,5 @@
 import { toast } from "@/components/toast/ToastProvider";
 import { useAppDispatch, useAppSelector } from "@/hooks/Redux";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import {
   selectActiveExpenseCategories,
   selectBudgetSummary,
@@ -29,7 +28,6 @@ export function formatInr(value: number) {
 
 export function useBudgetManagement() {
   const dispatch = useAppDispatch();
-  const { minimalIconsEnabled } = useAddonPrefs();
   const categories = useAppSelector(selectActiveExpenseCategories);
   const categoryIcons = useAppSelector(selectCategoryIcons);
   const categoryColors = useAppSelector(selectCategoryColors);
@@ -118,7 +116,6 @@ export function useBudgetManagement() {
 
   return {
     categories,
-    minimalIconsEnabled,
     categoryIcons,
     categoryColors,
     overallBudget,

@@ -51,11 +51,9 @@ export function SettingsNavigator({
           statusBarStyle: theme.dark ? "light" : "dark",
           animation: !motionEnabled
             ? "none"
-            : theme.expressive
-              ? Platform.OS === "ios"
+            : Platform.OS === "ios"
                 ? "simple_push"
-                : "ios_from_right"
-              : "slide_from_right",
+                : "ios_from_right",
           freezeOnBlur: false,
         }}
       >

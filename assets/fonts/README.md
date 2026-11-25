@@ -1,8 +1,8 @@
 # App fonts
 
-The Expressive main screens use **Figtree**, bundled at weights 400, 600, 700, and 800. The variable source is retained for the six-screen design reference. The fonts are distributed under the [SIL Open Font License 1.1](Figtree-OFL.txt); the static weights were instantiated from the Google Fonts variable source.
+The shared rounded interface uses **Figtree**, bundled at weights 400, 600, 700, and 800. The variable source is retained for the six-screen design reference. The fonts are distributed under the [SIL Open Font License 1.1](Figtree-OFL.txt); the static weights were instantiated from the Google Fonts variable source.
 
-Settings and the classic interface use **Switzer** for body text, labels, titles, and amounts through `theme/typography.ts`. **Bebas Neue** supplies the display headings. `App.tsx` loads these fonts before rendering the app.
+The app loads **Switzer** and **Bebas Neue** alongside Figtree. The Detailed Insights PDF uses the Switzer and Bebas Neue families in its report layout.
 
 ## Install Switzer before building
 

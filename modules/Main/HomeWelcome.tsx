@@ -1,7 +1,3 @@
-import { homeCardTone } from "./homeCardAppearance";
-import Color from "color";
-import { useClassicHome } from "./HomeCardContext";
-import { typography } from "@/theme/typography";
 import { homeGreeting } from "./homeGreeting";
 import React from "react";
 import { Keyboard, Pressable, TextInput, View } from "react-native";
@@ -24,9 +20,7 @@ export function HomeWelcome({
 }) {
   const theme = useTheme();
   const { colors: c } = theme;
-  const classic = useClassicHome();
-  const [background, foreground] = homeCardTone("greeting", theme);
-  const nameColor = compact || classic ? c.onSurface : Color(c.onPrimaryContainer).contrast(Color(background)) >= 4.5 ? c.onPrimaryContainer : foreground;
+  const nameColor = c.onSurface;
   const [name, setName] = React.useState("");
   const [draft, setDraft] = React.useState("");
   const [editing, setEditing] = React.useState(false);
@@ -85,9 +79,7 @@ export function HomeWelcome({
               flex: 1,
               minHeight: 44,
               padding: 0,
-              fontFamily: classic
-                ? typography.bodyStrong.fontFamily
-                : "Figtree-800",
+              fontFamily: "Figtree-800",
               fontSize: 22,
               color: nameColor,
             }}
@@ -106,12 +98,12 @@ export function HomeWelcome({
               width: 44,
               height: 44,
               borderRadius: 22,
-              backgroundColor: classic ? c.secondaryContainer : c.primaryContainer,
+              backgroundColor: c.primaryContainer,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <Icon name="check" size={22} color={classic ? c.onSecondaryContainer : c.onPrimaryContainer} />
+            <Icon name="check" size={22} color={c.onPrimaryContainer} />
           </Pressable>
         </View>
       ) : (
@@ -141,9 +133,9 @@ export function HomeWelcome({
             adjustsFontSizeToFit
             minimumFontScale={0.2}
             style={{
-              fontSize: compact ? 16 : classic ? 23 : 28,
-              fontWeight: classic ? "700" : "800",
-              ...(classic ? typography.bodyStrong : {}),
+              fontSize: compact ? 16 : 28,
+              fontWeight: "800",
+              ...({}),
               color: nameColor,
               flexShrink: 1,
             }}

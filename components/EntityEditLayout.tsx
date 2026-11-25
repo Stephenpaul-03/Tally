@@ -1,7 +1,6 @@
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { categoryTone } from "@/theme/sage";
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { matchesIconSearch } from "@/utils/icon-search";
 import {
   CurrencyPickerField,
@@ -9,8 +8,6 @@ import {
 } from "@/components/CurrencyPickerField";
 import { MANAGEMENT_NAME_LIMIT } from "@/components/ManagementOptions";
 import { AnimatedPaperModal } from "@/components/modal/modal";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
-import { palette } from "@/theme/color_palette";
 import { typography } from "@/theme/typography";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
@@ -103,15 +100,6 @@ export type EntityEditLayoutProps = {
   colorPreviewCount?: number;
 };
 
-function darkenHex(hex: string, amount = 0.18) {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return hex;
-  const num = parseInt(clean, 16);
-  const r = Math.max(0, Math.round(((num >> 16) & 0xff) * (1 - amount)));
-  const g = Math.max(0, Math.round(((num >> 8) & 0xff) * (1 - amount)));
-  const b = Math.max(0, Math.round((num & 0xff) * (1 - amount)));
-  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-}
 
 export function EntityEditLayout({
   localName,
@@ -157,7 +145,6 @@ export function EntityEditLayout({
   nameLimit = MANAGEMENT_NAME_LIMIT,
   ownerNameLimit = MANAGEMENT_NAME_LIMIT,
 }: EntityEditLayoutProps) {
-  const { minimalIconsEnabled } = useAddonPrefs();
   const { bottom, top } = useModalInsets(presentation === "modal");
   const { width: windowWidth } = useWindowDimensions();
   const tablet = useTabletLayout();
@@ -166,7 +153,7 @@ export function EntityEditLayout({
   const c = theme.colors;
 
   const previewColor = localColor || c.primary;
-  const expressive = (theme as ExtendedMD3Theme).expressive;
+
   const [previewBackground, previewForeground] = categoryTone(
     iconPickerVariant === "category" ? localName : "",
     theme.dark,
@@ -271,13 +258,9 @@ export function EntityEditLayout({
       <View
         style={{
           alignItems: "center",
-          backgroundColor: minimalIconsEnabled
-            ? "transparent"
-            : expressive
-              ? previewBackground
-              : darkenHex(previewColor),
+          backgroundColor: "transparent",
           borderColor: "transparent",
-          borderRadius: expressive ? 16 : 12,
+          borderRadius: 16,
           borderWidth: 0,
           height: 54,
           justifyContent: "center",
@@ -289,11 +272,7 @@ export function EntityEditLayout({
           name={(localIcon || "tag-outline") as any}
           size={28}
           color={
-            minimalIconsEnabled
-              ? previewColor
-              : expressive
-                ? previewForeground
-                : "#FFFFFF"
+            previewColor
           }
         />
       </View>
@@ -340,19 +319,19 @@ export function EntityEditLayout({
         style={({ pressed }) => ({
           width: iconItemSize,
           height: iconItemSize,
-          borderRadius: expressive ? 16 : 12,
+          borderRadius: 16,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: selected && expressive ? previewBackground : c.background,
+          backgroundColor: selected ? previewBackground : c.background,
           borderWidth: selected ? 2 : 1,
-          borderColor: selected ? expressive ? previewForeground : previewColor : c.outlineVariant,
+          borderColor: selected ? previewForeground : c.outlineVariant,
           opacity: disabled ? 0.3 : pressed ? 0.7 : 1,
         })}
       >
         <MaterialCommunityIcons
           name={icon as any}
           size={iconSize}
-          color={selected ? expressive ? previewForeground : previewColor : c.onSurfaceVariant}
+          color={selected ? previewForeground : c.onSurfaceVariant}
         />
       </Pressable>
     );
@@ -373,23 +352,23 @@ export function EntityEditLayout({
                 justifyContent: "center",
                 gap: 8,
                 paddingVertical: 14,
-                borderRadius: expressive ? 24 : 14,
-                minHeight: expressive ? 56 : undefined,
-                backgroundColor: expressive ? c.primary : previewColor,
+                borderRadius: 24,
+                minHeight: 56,
+                backgroundColor: c.primary,
                 opacity: pressed ? 0.65 : !canSubmit ? 0.4 : 1,
               })}
             >
               <MaterialCommunityIcons
-                color={expressive ? c.onPrimary : palette.white}
+                color={c.onPrimary}
                 name={isEditing ? "content-save-outline" : "plus"}
                 size={18}
               />
               <Text
                 style={{
                   ...typography.editorial.sectionLabel,
-                  fontSize: expressive ? 16 : 14,
-                  color: expressive ? c.onPrimary : palette.white,
-                  textTransform: expressive ? "none" : undefined,
+                  fontSize: 16,
+                  color: c.onPrimary,
+                  textTransform: "none",
                 }}
               >
                 {isEditing ? submitLabelEdit : submitLabelCreate}
@@ -429,9 +408,9 @@ export function EntityEditLayout({
               hitSlop={12}
               onPress={onBack}
               style={({ pressed }) => ({
-                width: expressive ? 44 : 36,
-                height: expressive ? 44 : 36,
-                borderRadius: expressive ? 22 : 18,
+                width: 44,
+                height: 44,
+                borderRadius: 22,
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: tonalButtonSurface(theme),
@@ -440,7 +419,7 @@ export function EntityEditLayout({
             >
               <MaterialCommunityIcons
                 name={presentation === "modal" ? "close" : "chevron-left"}
-                size={expressive ? 21 : 24}
+                size={21}
                 color={c.onSurface}
               />
             </Pressable>
@@ -448,8 +427,8 @@ export function EntityEditLayout({
             {deleteAccessory ?? (
               <View
                 style={{
-                  width: expressive ? 44 : 36,
-                  height: expressive ? 44 : 36,
+                  width: 44,
+                  height: 44,
                 }}
               />
             )}
@@ -495,7 +474,7 @@ export function EntityEditLayout({
               alignItems: "center",
               justifyContent: "space-between",
               backgroundColor: tonalButtonSurface(theme),
-              borderRadius: expressive ? 24 : 14,
+              borderRadius: 24,
               paddingHorizontal: 14,
               paddingVertical: 12,
             }}
@@ -526,7 +505,7 @@ export function EntityEditLayout({
             </Text>
           </View>
 
-          {minimalIconsEnabled ? (
+          {(
             <View
               style={{
                 flexDirection: "row",
@@ -544,7 +523,7 @@ export function EntityEditLayout({
                 Colored icons are on.
               </Text>
             </View>
-          ) : null}
+          )}
         </View>
 
         {afterNameFields ? <View style={{ marginTop: 16 }}>{afterNameFields}</View> : null}
@@ -579,11 +558,11 @@ export function EntityEditLayout({
                 placeholderTextColor={c.onSurfaceVariant}
                 style={{
                   backgroundColor: tonalButtonSurface(theme),
-                  borderRadius: expressive ? 16 : 12,
+                  borderRadius: 16,
                   color: c.onSurface,
                   flex: 1,
                   fontSize: 14,
-                  height: expressive ? 44 : 32,
+                  height: 44,
                   marginLeft: 12,
                   marginRight: 8,
                   paddingHorizontal: 12,
@@ -606,12 +585,12 @@ export function EntityEditLayout({
               }}
               style={({ pressed }) => ({
                 alignItems: "center",
-                borderRadius: expressive ? 22 : 16,
-                backgroundColor: expressive ? tonalButtonSurface(theme) : "transparent",
-                height: expressive ? 44 : 32,
+                borderRadius: 22,
+                backgroundColor: tonalButtonSurface(theme),
+                height: 44,
                 justifyContent: "center",
                 opacity: pressed ? 0.6 : 1,
-                width: expressive ? 44 : 32,
+                width: 44,
               })}
             >
               <MaterialCommunityIcons
@@ -703,7 +682,7 @@ export function EntityEditLayout({
                 alignItems: "center",
                 opacity: pressed ? 0.55 : 1,
                 paddingTop: 4,
-                minHeight: expressive ? 44 : undefined,
+                minHeight: 44,
                 justifyContent: "center",
               })}
             >
@@ -799,7 +778,7 @@ export function EntityEditLayout({
                 alignItems: "center",
                 opacity: pressed ? 0.55 : 1,
                 paddingTop: 4,
-                minHeight: expressive ? 44 : undefined,
+                minHeight: 44,
                 justifyContent: "center",
               })}
             >
@@ -838,7 +817,7 @@ export function EntityEditLayout({
             <View
               style={{
                 backgroundColor: tonalButtonSurface(theme),
-                borderRadius: expressive ? 24 : 14,
+                borderRadius: 24,
                 overflow: "hidden",
               }}
             >

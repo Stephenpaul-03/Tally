@@ -46,7 +46,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { DesignText as Text } from "@/components/DesignText";
 import { useAppShell } from "@/components/AppShellContext";
-import { useSetTabBarHeight } from "@/components/tabbar/TabBarContext";
+import { useTabBarModePreference } from "@/components/tabbar/TabBarModePreference";
+import { useTabBarHidden, useSetTabBarHeight } from "@/components/tabbar/TabBarContext";
 import { InsightsScreen } from "@/modules/Insights/InsightsScreen";
 
 import { SpotlightTarget } from "@/modules/Onboarding/SpotlightTour";
@@ -69,6 +70,7 @@ type Section = {
 };
 type LedgerItem = PresenceRecord<Section> | "tools";
 type Props = {
+  ledgerPage?: React.ReactNode;
   sections: Section[];
   raw: Transaction[];
   month: string;
@@ -87,8 +89,9 @@ type Props = {
   onCollapse: (key: string) => void;
   onFold: () => void;
 };
-function LedgerPage(p: Props & { active: boolean }) {
+function ModernTransactionPage(p: Props & { active: boolean }) {
   const tablet = useTabletLayout();
+  const { hideLabels } = useTabBarModePreference();
   const columns = useTabletLandscape();
   const theme = useTheme<ExtendedMD3Theme>();
   const { colors: c } = theme;
@@ -135,7 +138,7 @@ function LedgerPage(p: Props & { active: boolean }) {
         {tablet ? <Pressable accessibilityRole="button" accessibilityLabel="Add transaction" onPress={() => { Keyboard.dismiss(); p.onAdd(); }}
           style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 16, borderRadius: 24, backgroundColor: c.primary,
             flexDirection: "row", alignItems: "center", gap: 6, opacity: pressed ? 0.7 : 1 })}>
-          <Icon name="plus" size={20} color={c.onPrimary} /><Text style={{ fontSize: 14, fontWeight: "700", color: c.onPrimary }}>Add</Text>
+          <Icon name="plus" size={20} color={c.onPrimary} />{!hideLabels ? <Text style={{ fontSize: 14, fontWeight: "700", color: c.onPrimary }}>Add</Text> : null}
         </Pressable> : null}
         <View
           style={{
@@ -381,6 +384,10 @@ export function SageMainScreen(p: Props) {
   const { activeTab, reportTab } = useAppShell();
   const { bottom } = useSafeAreaInsets();
   const reduceMotion = !useMotionEnabled();
+  const { tabBarEnabled, hideLabels } = useTabBarModePreference();
+  const tabBarHidden = useTabBarHidden();
+  const showBottomBar = !sidebar && (tablet || tabBarEnabled) && !tabBarHidden;
+
   const position = useSharedValue(EXPRESSIVE_TABS.indexOf(activeTab));
   const navigationTarget = useSharedValue(EXPRESSIVE_TABS.indexOf(activeTab));
   const driving = useSharedValue(false);
@@ -485,9 +492,9 @@ export function SageMainScreen(p: Props) {
   );
   const setTabBarHeight = useSetTabBarHeight();
   React.useLayoutEffect(() => {
-    setTabBarHeight(sidebar ? 0 : 76);
+    setTabBarHeight(showBottomBar ? 76 : 0);
     return () => setTabBarHeight(0);
-  }, [setTabBarHeight, sidebar]);
+  }, [setTabBarHeight, showBottomBar]);
   React.useLayoutEffect(() => {
     const target = EXPRESSIVE_TABS.indexOf(activeTab);
     if (navigationTarget.value !== target) selectTab(activeTab);
@@ -552,7 +559,7 @@ export function SageMainScreen(p: Props) {
                         />
                       ) : (
                         <MainEntrance style={{ flex: 1 }}>
-                          <LedgerPage {...p} active={tab === activeTab} />
+                          {p.ledgerPage ?? <ModernTransactionPage {...p} active={tab === activeTab} />}
                         </MainEntrance>
                       )}
                     </View>
@@ -568,7 +575,7 @@ export function SageMainScreen(p: Props) {
             !tablet && activeTab === "calendar" ? "auto" : "no-hide-descendants"
           }
           style={[
-            { position: "absolute", right: 16, bottom: (sidebar ? 24 : 92) + bottom },
+            { position: "absolute", right: 16, bottom: (showBottomBar ? 92 : 24) + bottom },
             fabMotion,
             tablet && { display: "none" },
           ]}
@@ -593,14 +600,10 @@ export function SageMainScreen(p: Props) {
             ]}
           >
             <Icon name="plus" size={24} color={c.onPrimary} />
-            <Text
-              style={{ fontSize: 16, fontWeight: "800", color: c.onPrimary }}
-            >
-              Add
-            </Text>
+            {!hideLabels ? <Text style={{ fontSize: 16, fontWeight: "800", color: c.onPrimary }}>Add</Text> : null}
           </Pressable>
         </Animated.View>
-        {!sidebar ? <MainEntrance
+        {showBottomBar ? <MainEntrance
           distance={32}
           index={1}
           style={[

@@ -60,10 +60,8 @@ export function SettingsHeader({
   const actionButtonStyle = [
     SettingsStyles.backButton,
     {
-      ...(theme.expressive ? { width: 44, height: 44, borderWidth: 0 } : {}),
-      backgroundColor: theme.expressive
-        ? tonalButtonSurface(theme)
-        : theme.colors.surface,
+      ...({ width: 44, height: 44, borderWidth: 0 }),
+      backgroundColor: tonalButtonSurface(theme),
       borderColor: theme.colors.outlineVariant,
     },
   ];
@@ -76,7 +74,7 @@ export function SettingsHeader({
     >
       <MaterialCommunityIcons
         name="magnify"
-        size={theme.expressive ? 21 : 18}
+        size={21}
         color={theme.colors.onSurface}
       />
     </TouchableRipple>
@@ -98,7 +96,7 @@ export function SettingsHeader({
       >
         <MaterialCommunityIcons
           name={rightIcon as any}
-          size={theme.expressive ? 21 : 18}
+          size={21}
           color={theme.colors.onSurface}
         />
       </TouchableRipple>
@@ -106,7 +104,7 @@ export function SettingsHeader({
       <View
         style={[
           SettingsStyles.headerActionPlaceholder,
-          theme.expressive && { width: 44, height: 44 },
+          { width: 44, height: 44 },
         ]}
       />
     ));
@@ -122,7 +120,7 @@ export function SettingsHeader({
             placeholder={searchPlaceholder ?? `Search ${title.toLowerCase()}`}
             autoFocus
             containerStyle={{
-              height: theme.expressive ? 44 : 34,
+              height: 44,
               borderRadius: 12,
               marginHorizontal: 0,
             }}
@@ -136,7 +134,7 @@ export function SettingsHeader({
         >
           <MaterialCommunityIcons
             name="close"
-            size={theme.expressive ? 21 : 18}
+            size={21}
             color={theme.colors.onSurface}
           />
         </TouchableRipple>
@@ -157,7 +155,7 @@ export function SettingsHeader({
           >
             <MaterialCommunityIcons
               name="close"
-              size={theme.expressive ? 21 : 18}
+              size={21}
               color={theme.colors.onSurface}
             />
           </TouchableRipple>
@@ -165,11 +163,9 @@ export function SettingsHeader({
           <BackButton
             onPress={onBack}
             theme={theme}
-            size={theme.expressive ? 44 : 34}
+            size={44}
             backgroundColor={
-              theme.expressive
-                ? tonalButtonSurface(theme)
-                : theme.colors.surface
+              tonalButtonSurface(theme)
             }
           />
         )
@@ -179,7 +175,7 @@ export function SettingsHeader({
             SettingsStyles.backButton,
             SettingsStyles.headerActionPlaceholder,
             { borderColor: "transparent", opacity: 0 },
-            theme.expressive && { width: 44, height: 44 },
+            { width: 44, height: 44 },
           ]}
         />
       )}
@@ -188,22 +184,20 @@ export function SettingsHeader({
           centerContent
         ) : (
           <Text
-            numberOfLines={theme.expressive ? 1 : undefined}
-            adjustsFontSizeToFit={!embedded && Boolean(theme.expressive)}
+            numberOfLines={1}
+            adjustsFontSizeToFit={!embedded && true}
             minimumFontScale={0.65}
             style={[
               SettingsStyles.headerTitle,
               {
                 ...typography.editorial.sectionLabel,
                 color: theme.colors.onSurface,
-                ...(theme.expressive
-                  ? {
+                ...({
                       fontFamily: "Figtree-800",
                       fontSize: embedded || !modal ? 36 : 24,
                       lineHeight: embedded || !modal ? 44 : 32,
                       letterSpacing: -1,
-                    }
-                  : {}),
+                    }),
               },
             ]}
           >

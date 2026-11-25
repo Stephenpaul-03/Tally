@@ -2,7 +2,7 @@ import { SettingsSheetHandle } from "../Components/SettingsSheetHandle";
 import { ActionRow } from "@/components/ActionRow";
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import React from "react";
-import { ScrollView, View } from "react-native";
+import { ScrollView } from "react-native";
 import { useTheme } from "react-native-paper";
 import { SampleDataControls } from "../Components/SampleDataControls";
 import { SettingsHeader } from "../Components/SettingsHeader";

@@ -28,8 +28,8 @@ export function HomeGoalsCard({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       style={({ pressed }) => ({
         padding: 16,
-        borderRadius: theme.expressive ? 28 : 20,
-        borderWidth: theme.expressive ? 0 : 0.5,
+        borderRadius: 28,
+        borderWidth: 0,
         borderColor: tone.border,
         backgroundColor: tone.background,
         gap: 10,

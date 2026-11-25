@@ -1,5 +1,4 @@
-import { sageTheme } from "@/theme/sage";
-import { useMainDesign, MainDesignProvider } from "@/hooks/use-main-design";
+import { MainDesignProvider } from "@/hooks/use-main-design";
 import { TabBarProvider } from "@/components/tabbar/TabBarContext";
 import { ToastProvider } from "@/components/toast/ToastProvider";
 import { AddonPrefsProvider } from "@/hooks/use-addon-prefs";
@@ -55,10 +54,7 @@ function AppInner() {
     };
   }, []);
 
-  const { design } = useMainDesign();
-  const baseTheme = getPaperTheme({ mode, themeId, trueBlack });
-  const paperTheme =
-    design.style === "sage" ? sageTheme(baseTheme, trueBlack) : baseTheme;
+  const paperTheme = React.useMemo(() => getPaperTheme({ mode, themeId, trueBlack }), [mode, themeId, trueBlack]);
   const navigationTheme = getNavigationTheme(paperTheme);
   useEffect(() => {
     if (Platform.OS !== "android") return;

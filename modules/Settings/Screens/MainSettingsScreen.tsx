@@ -1,5 +1,5 @@
 import { SettingsPage } from "@/modules/Settings/Components/SettingsPage";
-import { useMainDesign } from "@/hooks/use-main-design";
+import { DesignModal } from "../Modals/DesignModal";
 import { SpotlightTarget } from "@/modules/Onboarding/SpotlightTour";
 import { ActionRow } from "@/components/ActionRow";
 import { SheetCard } from "@/components/SheetCard";
@@ -16,10 +16,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
 import { ScrollView, View } from "react-native";
 import { useTheme } from "react-native-paper";
-import {
-  BetaContactModal,
-  type BetaContactScenario,
-} from "../Modals/BetaContactModal";
+import { destinationModals, type InformationDestination } from "../Modals/destinationModals";
 import { SectionLabel } from "../Components/SectionLabel";
 import { SettingsSearchHeader } from "../Components/SettingsSearchHeader";
 import { AppearanceModal } from "../Modals/AppearanceModal";
@@ -67,7 +64,7 @@ type SearchableSettingsScreen = Exclude<keyof SettingsStackParamList, never>;
 
 export function MainSettingsScreen() {
   const theme = useTheme();
-  const { design } = useMainDesign();
+  const [designOpen, setDesignOpen] = React.useState(false);
   const navigation =
     useNavigation<NativeStackNavigationProp<SettingsStackParamList>>();
   const activeWorkspace = useAppSelector(selectActiveWorkspace);
@@ -85,8 +82,8 @@ export function MainSettingsScreen() {
   const [backupImportOpen, setBackupImportOpen] = React.useState(false);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
   const [securityOpen, setSecurityOpen] = React.useState(false);
-  const [betaContactScenario, setBetaContactScenario] =
-    React.useState<BetaContactScenario | null>(null);
+  const [informationDestination, setInformationDestination] =
+    React.useState<InformationDestination | null>(null);
   const closeSearch = React.useCallback(() => {
     setQuery("");
     setSearchOpen(false);
@@ -98,15 +95,15 @@ export function MainSettingsScreen() {
     },
     [closeSearch, navigation],
   );
-  const openBetaContactModal = React.useCallback(
-    (scenario: BetaContactScenario) => {
+  const openInformation = React.useCallback(
+    (scenario: InformationDestination) => {
       closeSearch();
-      setBetaContactScenario(scenario);
+      setInformationDestination(scenario);
     },
     [closeSearch],
   );
-  const closeBetaContactModal = React.useCallback(() => {
-    setBetaContactScenario(null);
+  const closeInformation = React.useCallback(() => {
+    setInformationDestination(null);
   }, []);
   const openAboutModal = React.useCallback(() => {
     closeSearch();
@@ -115,6 +112,10 @@ export function MainSettingsScreen() {
   const openAppearanceModal = React.useCallback(() => {
     closeSearch();
     setAppearanceOpen(true);
+  }, [closeSearch]);
+  const openDesignModal = React.useCallback(() => {
+    closeSearch();
+    setDesignOpen(true);
   }, [closeSearch]);
   const openInterfaceModal = React.useCallback(() => {
     closeSearch();
@@ -145,6 +146,7 @@ export function MainSettingsScreen() {
   }, []);
   const settingsItems = React.useMemo<SettingsSearchItem[]>(
     () => [
+      { id: "design", icon: "shape-outline", label: "Design", description: "Home, Transactions and Insights layouts", keywords: ["ledger", "modern", "simple", "detailed", "layout"], onPress: openDesignModal },
       { id: "insights-grouping", icon: "layers-triple-outline", label: "Group similar entries in Insights",
         description: "Combine matching titles, categories and accounts in Insights",
         keywords: ["insights", "grouping", "similar", "matching", "entries"], onPress: openInterfaceModal },
@@ -323,14 +325,6 @@ export function MainSettingsScreen() {
         onPress: openInterfaceModal,
       },
       {
-        id: "minimal-icons",
-        icon: "palette-outline",
-        label: "Colored icons",
-        description: "Show icons in their own colors without backgrounds",
-        keywords: ["appearance", "icons", "colored", "minimal", "interface"],
-        onPress: openInterfaceModal,
-      },
-      {
         id: "bottom-bar",
         icon: "dock-bottom",
         label: "Bottom Bar",
@@ -377,15 +371,15 @@ export function MainSettingsScreen() {
         label: "About App",
         description: "More details about Tally",
         keywords: ["about", "app", "tally"],
-        onPress: () => openBetaContactModal("about"),
+        onPress: () => openInformation("app"),
       },
       {
         id: "about-dev",
         icon: "account-hard-hat-outline",
-        label: "About Dev",
+        label: "About Developer",
         description: "More details about the developer",
         keywords: ["about", "developer", "dev"],
-        onPress: () => openBetaContactModal("about"),
+        onPress: () => openInformation("developer"),
       },
       {
         id: "support-development",
@@ -393,7 +387,7 @@ export function MainSettingsScreen() {
         label: "Support Development",
         description: "Help fund future updates",
         keywords: ["about", "support", "donate", "development"],
-        onPress: () => openBetaContactModal("support"),
+        onPress: () => openInformation("support"),
       },
       {
         id: "report-issue",
@@ -401,7 +395,7 @@ export function MainSettingsScreen() {
         label: "Report an Issue",
         description: "Open support to report bugs or broken behavior",
         keywords: ["about", "support", "issue", "bug", "report"],
-        onPress: () => openBetaContactModal("report"),
+        onPress: () => openInformation("report"),
       },
       {
         id: "suggest-feature",
@@ -409,7 +403,7 @@ export function MainSettingsScreen() {
         label: "Suggest a Feature",
         description: "Share an idea for a future Tally improvement",
         keywords: ["about", "feature", "idea", "request", "feedback"],
-        onPress: () => openBetaContactModal("about"),
+        onPress: () => openInformation("request"),
       },
       {
         id: "privacy-policy",
@@ -417,7 +411,7 @@ export function MainSettingsScreen() {
         label: "Privacy Policy",
         description: "See how your data is handled",
         keywords: ["about", "legal", "privacy", "policy"],
-        onPress: () => openBetaContactModal("about"),
+        onPress: () => openInformation("privacy"),
       },
       {
         id: "open-source-licenses",
@@ -425,7 +419,7 @@ export function MainSettingsScreen() {
         label: "Open Source Licenses",
         description: "Review third-party acknowledgements",
         keywords: ["about", "legal", "licenses", "open source"],
-        onPress: () => openBetaContactModal("request"),
+        onPress: () => openInformation("licenses"),
       },
       {
         id: "version",
@@ -439,11 +433,12 @@ export function MainSettingsScreen() {
     [
       navigateToScreen,
       navigation,
-      openBetaContactModal,
+      openInformation,
       openAboutModal,
       openAppearanceModal,
       openBackupExportModal,
       openBackupImportModal,
+      openDesignModal,
       openInterfaceModal,
       openNotificationsModal,
       openSecurityModal,
@@ -462,15 +457,8 @@ export function MainSettingsScreen() {
     [],
   );
 
-  const visibleSettingsItems = React.useMemo(
-    () =>
-      settingsItems.filter(
-        (item) => design.layout === "classic" || item.id !== "bottom-bar",
-      ),
-    [settingsItems, design.layout],
-  );
   const filteredSettingsItems = useAbstractSearch(
-    visibleSettingsItems,
+    settingsItems,
     query,
     settingsSearchOptions,
   );
@@ -528,8 +516,8 @@ export function MainSettingsScreen() {
           </>
         ) : (
           <>
-            <SectionLabel label="Current workspace" />
-            <SheetCard theme={theme}>
+            <SectionLabel entranceIndex={0} label="Current workspace" />
+            <SheetCard theme={theme} entranceIndex={1}>
               <ActionRow
                 icon={activeWorkspace?.icon ?? "briefcase-outline"}
                 label={activeWorkspace?.name ?? "Workspace"}
@@ -541,8 +529,8 @@ export function MainSettingsScreen() {
             </SheetCard>
 
             <SpotlightTarget id="settings-management">
-              <SectionLabel label="Management" />
-              <SheetCard theme={theme}>
+              <SectionLabel entranceIndex={3} label="Management" />
+              <SheetCard theme={theme} entranceIndex={4}>
                 <ActionRow
                   icon="tag-multiple-outline"
                   label="Categories"
@@ -550,7 +538,6 @@ export function MainSettingsScreen() {
                   onPress={() => navigation.navigate("Categories")}
                   theme={theme}
                 />
-                <ActionRow icon="calendar-refresh-outline" label="Recurring" description="Payment reminders and recurring schedules" onPress={() => navigation.navigate("Recurring")} theme={theme} />
                 <ActionRow
                   icon="wallet-outline"
                   label="Accounts"
@@ -558,6 +545,7 @@ export function MainSettingsScreen() {
                   onPress={() => navigation.navigate("Accounts")}
                   theme={theme}
                 />
+                <ActionRow icon="calendar-refresh-outline" label="Recurring" description="Payment reminders and recurring schedules" onPress={() => navigation.navigate("Recurring")} theme={theme} />
                 <ActionRow
                   icon="wallet-plus-outline"
                   label="Budget"
@@ -588,8 +576,8 @@ export function MainSettingsScreen() {
                 />
               </SheetCard>
             </SpotlightTarget>
-            <SectionLabel label="Preferences" />
-            <SheetCard theme={theme}>
+            <SectionLabel entranceIndex={12} label="Preferences" />
+            <SheetCard theme={theme} entranceIndex={13}>
               <ActionRow
                 icon="palette-outline"
                 label="Appearance"
@@ -597,6 +585,7 @@ export function MainSettingsScreen() {
                 onPress={openAppearanceModal}
                 theme={theme}
               />
+              <ActionRow icon="shape-outline" label="Design" description="Choose page layouts" onPress={openDesignModal} theme={theme} />
               <ActionRow
                 icon="view-dashboard-outline"
                 label="Interface"
@@ -620,13 +609,13 @@ export function MainSettingsScreen() {
               />
             </SheetCard>
 
-            <SectionLabel label="Support" />
-            <SheetCard theme={theme}>
+            <SectionLabel entranceIndex={19} label="Support" />
+            <SheetCard theme={theme} entranceIndex={20}>
               <ActionRow
                 icon="heart-outline"
                 label="Support Development"
                 description="Help fund future updates"
-                onPress={() => openBetaContactModal("support")}
+                onPress={() => openInformation("support")}
                 theme={theme}
                 showChevron
               />
@@ -634,7 +623,7 @@ export function MainSettingsScreen() {
                 icon="message-alert-outline"
                 label="Report an Issue"
                 description="Help improve Tally"
-                onPress={() => openBetaContactModal("report")}
+                onPress={() => openInformation("report")}
                 theme={theme}
                 showChevron
               />
@@ -642,14 +631,14 @@ export function MainSettingsScreen() {
                 icon="lightbulb-outline"
                 label="Suggest a Feature"
                 description="Share your ideas with us"
-                onPress={() => openBetaContactModal("request")}
+                onPress={() => openInformation("request")}
                 theme={theme}
                 showChevron
               />
             </SheetCard>
 
-            <SectionLabel label="Others" />
-            <SheetCard theme={theme}>
+            <SectionLabel entranceIndex={24} label="Others" />
+            <SheetCard theme={theme} entranceIndex={25}>
               <ActionRow
                 icon="information-outline"
                 label="About"
@@ -682,6 +671,7 @@ export function MainSettingsScreen() {
         onDismiss={() => setAppearanceOpen(false)}
       />
 
+      <DesignModal visible={designOpen} onDismiss={() => setDesignOpen(false)} />
       <InterfaceModal
         visible={interfaceOpen}
         onDismiss={() => setInterfaceOpen(false)}
@@ -699,11 +689,10 @@ export function MainSettingsScreen() {
 
       <AboutModal visible={aboutOpen} onDismiss={closeAboutModal} />
 
-      <BetaContactModal
-        visible={betaContactScenario !== null}
-        scenario={betaContactScenario ?? "support"}
-        onDismiss={closeBetaContactModal}
-      />
+      {(Object.keys(destinationModals) as InformationDestination[]).map(key => {
+        const Modal = destinationModals[key];
+        return <Modal key={key} visible={informationDestination === key} onDismiss={closeInformation} />;
+      })}
     </SettingsPage>
   );
 }

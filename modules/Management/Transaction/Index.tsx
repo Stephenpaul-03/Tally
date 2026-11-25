@@ -1,3 +1,5 @@
+import { LazyModalContent } from "@/components/modal/LazyModalContent";
+import { firstFilterEndDate, validFilterDates } from "./filterDates";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { useTabletLandscape } from "@/hooks/use-tablet-landscape";
 import { TabletTransactionColumns } from "@/modules/Main/TabletTransactionColumns";
@@ -33,7 +35,6 @@ import {
   selectCategoryColors,
   selectCategoryIcons,
   selectTransactionDrafts,
-  selectTransactions,
 } from "@/modules/Core/Slices/TransactionSlice";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
 import { AccountManagementModal } from "@/modules/Management/Account/Index";
@@ -59,6 +60,7 @@ import React, { useCallback, useEffect, useMemo } from "react";
 import {
   FlatList,
   Pressable,
+  Alert,
   StyleSheet,
   TextInput,
   useWindowDimensions,
@@ -74,7 +76,7 @@ import { TransactionModal } from "./Components/TransactionModal/Index";
 import { TransactionRow } from "./Components/TransactionRow";
 import TimelineSectionHeader from "./Components/TransactionSectionHeader";
 import { useTransactionsPage } from "./Hooks";
-import { ClassicMainScreen } from "@/modules/Main/ClassicMainScreen";
+import { LedgerTransactionPage } from "@/modules/Main/LedgerTransactionPage";
 import { styles } from "./Styles";
 
 type TransactionsProps = {
@@ -130,7 +132,7 @@ type TransactionViewFilters = {
 
 const WHITE_ICON = "#FFFFFF";
 const OPTION_COLORS = {
-  all: "#2563EB",
+  all: "#747474",
   expense: "#DC2626",
   income: "#16A34A",
   date: "#0EA5E9",
@@ -200,19 +202,6 @@ const SORT_FIELD_OPTIONS: {
   },
 ];
 
-function darkenHex(hex: string, amount = 0.18) {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return hex;
-
-  const value = parseInt(clean, 16);
-  const r = Math.max(0, Math.round(((value >> 16) & 255) * (1 - amount)));
-  const g = Math.max(0, Math.round(((value >> 8) & 255) * (1 - amount)));
-  const b = Math.max(0, Math.round((value & 255) * (1 - amount)));
-
-  return `#${[r, g, b]
-    .map((part) => part.toString(16).padStart(2, "0"))
-    .join("")}`;
-}
 
 function getTodayKey() {
   const now = new Date();
@@ -370,7 +359,6 @@ function FilterChip({
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
   const resolvedIconColor = iconColor ?? theme.colors.primary;
-  const selectedBorderColor = darkenHex(resolvedIconColor);
   return (
     <Pressable
       accessibilityRole="button"
@@ -379,22 +367,18 @@ function FilterChip({
         local.filterChip,
         {
           backgroundColor:
-            theme.expressive && selected
+            selected
               ? theme.colors.primaryContainer
               : theme.colors.surface,
           borderColor: selected
-            ? theme.expressive
-              ? theme.colors.primary
-              : selectedBorderColor
+            ? theme.colors.primary
             : "transparent",
-          ...(theme.expressive
-            ? { minHeight: 48, borderRadius: 20, paddingHorizontal: 12 }
-            : {}),
+          ...({ minHeight: 48, borderRadius: 20, paddingHorizontal: 12 }),
           opacity: pressed ? 0.72 : 1,
         },
       ]}
     >
-      {icon && theme.expressive ? (
+      {icon ? (
         <CategoryIconBadge
           categoryName={categoryName}
           icon={icon}
@@ -449,7 +433,7 @@ function FilterInput({
         placeholderTextColor={theme.colors.onSurfaceVariant}
         style={[
           local.filterInput,
-          theme.expressive && {
+          {
             minHeight: 52,
             borderRadius: 18,
             fontSize: 16,
@@ -487,7 +471,7 @@ function FilterSelectCard({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Select ${label.toLowerCase()}`}
+      accessibilityLabel={label + ", " + (value || placeholder)}
       onPress={onPress}
       style={({ pressed }) => [
         local.filterSelectCard,
@@ -495,36 +479,25 @@ function FilterSelectCard({
           flexDirection: "column",
           alignItems: "stretch",
           backgroundColor: theme.colors.elevation.level1,
-          ...(theme.expressive
-            ? {
+          ...({
                 minHeight: 92,
                 borderRadius: 28,
                 padding: 10,
                 gap: 4,
-              }
-            : {}),
+              }),
           opacity: pressed ? 0.72 : 1,
         },
       ]}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      {theme.expressive ? (
+      {(
         <CategoryIconBadge icon={icon} color={resolvedIconColor} />
-      ) : (
-        <View
-          style={[
-            local.filterSelectIcon,
-            { backgroundColor: resolvedIconColor },
-          ]}
-        >
-          <MaterialCommunityIcons name={icon} size={18} color={WHITE_ICON} />
-        </View>
       )}
         <Text
           numberOfLines={1}
           style={[
             local.filterSelectLabel,
-            theme.expressive && { fontSize: 13, lineHeight: 18 },
+            { fontSize: 13, lineHeight: 18 },
             {
               color: theme.colors.onSurfaceVariant,
               flex: 1,
@@ -542,7 +515,7 @@ function FilterSelectCard({
           minimumFontScale={0.78}
           style={[
             local.filterSelectValue,
-            theme.expressive && { fontSize: 16, lineHeight: 22 },
+            { fontSize: 16, lineHeight: 22 },
             {
               color: theme.colors.onSurface,
             },
@@ -557,6 +530,7 @@ function FilterSelectCard({
 function TransactionBottomSheet({
   visible,
   title,
+  subtitle,
   onDismiss,
   onReset,
   children,
@@ -566,6 +540,7 @@ function TransactionBottomSheet({
 }: {
   visible: boolean;
   title: string;
+  subtitle?: string;
   onDismiss: () => void;
   onReset: () => void;
   children: React.ReactNode;
@@ -610,7 +585,7 @@ function TransactionBottomSheet({
             { backgroundColor: theme.colors.outlineVariant },
           ]}
         /> : null}
-        {theme.expressive ? (
+        {(
           <View style={{ gap: 4, paddingBottom: 6 }}>
             <SettingsHeader
               containerStyle={{
@@ -634,59 +609,8 @@ function TransactionBottomSheet({
                 paddingBottom: 0,
               }}
             >
-              Choose the entries you want to see.
+              {subtitle}
             </Text>
-          </View>
-        ) : (
-          <View style={local.sheetHeader}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Close ${title}`}
-              onPress={onDismiss}
-              style={({ pressed }) => [
-                local.filterCloseButton,
-                {
-                  backgroundColor: theme.colors.surface,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="close"
-                size={18}
-                color={theme.colors.onSurfaceVariant}
-              />
-            </Pressable>
-            <View style={local.sheetTitleWrap}>
-              <Text
-                numberOfLines={1}
-                style={[local.filterTitle, { color: theme.colors.onSurface }]}
-              >
-                {title}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Reset ${title}`}
-              onPress={onReset}
-              style={({ pressed }) => [
-                local.filterResetButton,
-                {
-                  borderColor: theme.colors.outlineVariant,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  local.filterResetText,
-                  { color: theme.colors.primary },
-                  theme.expressive && { fontSize: 14, textTransform: "none" },
-                ]}
-              >
-                Reset
-              </Text>
-            </Pressable>
           </View>
         )}
 
@@ -713,7 +637,7 @@ function SheetHeaderAction({
       onPress={onPress}
       style={({ pressed }) => [
         local.filterResetButton,
-        theme.expressive && {
+        {
           minHeight: 44,
           minWidth: 64,
           height: 44,
@@ -734,7 +658,7 @@ function SheetHeaderAction({
         style={[
           local.filterResetText,
           { color: theme.colors.primary },
-          theme.expressive && { fontSize: 14, textTransform: "none" },
+          { fontSize: 14, textTransform: "none" },
         ]}
       >
         {label}
@@ -871,7 +795,7 @@ function FilterOptionPickerSheet({
           onPress={onDismiss}
           style={({ pressed }) => [
             local.optionPickerDoneButton,
-            theme.expressive && { minHeight: 56, borderRadius: 24 },
+            { minHeight: 56, borderRadius: 24 },
             {
               backgroundColor: theme.colors.primary,
               opacity: pressed ? 0.82 : 1,
@@ -962,8 +886,8 @@ function TransactionFiltersModal({
       : draftFilters.accounts.length === 1
         ? draftFilters.accounts[0]
         : `${draftFilters.accounts.length} accounts`;
-  const firstCategory = draftFilters.categories[0] ?? "";
-  const firstAccount = draftFilters.accounts[0] ?? "";
+  const firstCategory = draftFilters.categories.length === 1 ? draftFilters.categories[0] : "";
+  const firstAccount = draftFilters.accounts.length === 1 ? draftFilters.accounts[0] : "";
   const categoryIcon = categoryMeta[firstCategory]?.icon ?? "tag-outline";
   const categoryIconColor =
     categoryMeta[firstCategory]?.color ?? OPTION_COLORS.category;
@@ -976,6 +900,7 @@ function TransactionFiltersModal({
       <TransactionBottomSheet
         visible={visible}
         title="Filter"
+        subtitle="Choose which transactions to show."
         onDismiss={onDismiss}
         onReset={onReset}
         fitContent
@@ -986,7 +911,7 @@ function TransactionFiltersModal({
             onPress={onApply}
             style={({ pressed }) => [
               local.applyFiltersButton,
-              theme.expressive && { minHeight: 56, borderRadius: 24 },
+              { minHeight: 56, borderRadius: 24 },
               {
                 backgroundColor: theme.colors.primary,
                 opacity: pressed ? 0.82 : 1,
@@ -1001,7 +926,7 @@ function TransactionFiltersModal({
             <Text
               style={[
                 local.applyFiltersText,
-                theme.expressive && { fontSize: 16, textTransform: "none" },
+                { fontSize: 16, textTransform: "none" },
                 { color: theme.colors.onPrimary },
               ]}
             >
@@ -1160,6 +1085,8 @@ function DateFilterSheet({
   const { bottom } = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const panelMaxHeight = useTabletLayout() ? undefined : Math.round(windowHeight * 0.66);
+  const today = getTodayKey();
+  const minDate = activeField === "endDate" ? firstFilterEndDate(startDate) : undefined;
   const activeDateValue =
     activeField === "startDate"
       ? startDate || getTodayKey()
@@ -1248,14 +1175,23 @@ function DateFilterSheet({
             })}
           </View>
 
+          {minDate && minDate > today ? (
+            <Text style={{ padding: 12, color: theme.colors.onSurfaceVariant }}>
+              To must be later than From. Choose an earlier From date to set an end date.
+            </Text>
+          ) : null}
           <InlineCalendar
             visible
+            key={activeField}
             selectedDate={activeDateValue}
+            markSelected={Boolean(activeField === "startDate" ? startDate : endDate)}
+            minDate={minDate}
+            maxDate={today}
             backgroundColor={theme.colors.background}
             onDateSelect={(date) =>
               onChange(
                 activeField === "startDate"
-                  ? { startDate: date }
+                  ? { startDate: date, endDate: endDate && endDate > date ? endDate : "" }
                   : { endDate: date },
               )
             }
@@ -1268,7 +1204,7 @@ function DateFilterSheet({
           onPress={onDismiss}
           style={({ pressed }) => [
             local.optionPickerDoneButton,
-            theme.expressive && { minHeight: 56, borderRadius: 24 },
+            { minHeight: 56, borderRadius: 24 },
             {
               backgroundColor: theme.colors.primary,
               opacity: pressed ? 0.82 : 1,
@@ -1376,7 +1312,7 @@ function AmountFilterSheet({
           onPress={onDismiss}
           style={({ pressed }) => [
             local.optionPickerDoneButton,
-            theme.expressive && { minHeight: 56, borderRadius: 24 },
+            { minHeight: 56, borderRadius: 24 },
             {
               backgroundColor: theme.colors.primary,
               opacity: pressed ? 0.82 : 1,
@@ -1452,7 +1388,6 @@ type TimelineDaySectionProps = {
 
 const TimelineDaySection = React.memo(function TimelineDaySection(props: TimelineDaySectionProps) {
   const { item, currencyCode, currencySymbol, onPressTransaction, collapsed, onToggleCollapsed } = props;
-  const theme = useTheme<ExtendedMD3Theme>();
   return (
     <TimelineSectionHeader
       title={item.title}
@@ -1469,12 +1404,7 @@ const TimelineDaySection = React.memo(function TimelineDaySection(props: Timelin
         return (
           <View
             style={
-              !theme.expressive && !isLast
-                ? {
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                    borderBottomColor: theme.colors.outlineVariant,
-                  }
-                : undefined
+              undefined
             }
           >
             <TransactionRow
@@ -1507,7 +1437,7 @@ function TransactionListFooter({ height }: { height: number }) {
 export default function Transactions({
   initialSelectedDate,
 }: TransactionsProps) {
-  const { design } = useMainDesign();
+  const { layouts } = useMainDesign();
   const theme = useTheme<ExtendedMD3Theme>();
   const { activeTab: shellActiveTab } = useAppShell();
   const activeWorkspace = useAppSelector(selectActiveWorkspace);
@@ -1532,7 +1462,16 @@ export default function Transactions({
   const [filtersVisible, setFiltersVisible] = React.useState(false);
   const [sortVisible, setSortVisible] = React.useState(false);
   const [groupingVisible, setGroupingVisible] = React.useState(false);
-  const [grouping, setGrouping] = React.useState<TransactionGrouping>("date");
+  const groupingDefault = workspaceDefaults.transactionGrouping;
+  const groupingWorkspace = activeWorkspace?.id ?? "personal";
+  const [groupingOverride, setGroupingOverride] = React.useState<{
+    workspace: string;
+    initialDefault: TransactionGrouping;
+    value: TransactionGrouping;
+  }>();
+  const grouping = groupingOverride?.workspace === groupingWorkspace &&
+    groupingOverride.initialDefault === groupingDefault ? groupingOverride.value : groupingDefault;
+  React.useEffect(() => { setGroupingOverride(undefined); }, [groupingWorkspace, groupingDefault]);
   const [appliedFilters, setAppliedFilters] =
     React.useState<TransactionViewFilters>(DEFAULT_VIEW_FILTERS);
   const [draftFilters, setDraftFilters] =
@@ -1572,7 +1511,6 @@ export default function Transactions({
     handleEdit,
     handleAddPress,
   } = useTransactionsPage();
-  const postedTransactions = useAppSelector(selectTransactions);
   const currencyCode = activeWorkspace?.currencyCode ?? "INR";
   const currencySymbol = activeWorkspace?.currencySymbol ?? "";
   const todayKey = useMemo(() => getTodayKey(), []);
@@ -1845,6 +1783,10 @@ export default function Transactions({
   }, []);
 
   const handleApplyFilters = useCallback(() => {
+    if (!validFilterDates(draftFilters.startDate, draftFilters.endDate, getTodayKey())) {
+      Alert.alert("Check your date range", "Choose dates up to today. To must be later than From.");
+      return;
+    }
     setAppliedFilters(draftFilters);
     setFiltersVisible(false);
   }, [draftFilters]);
@@ -1995,7 +1937,6 @@ export default function Transactions({
         ]}
       >
         <TransactionMutationScope>
-        {design.layout === "sage" ? (
           <SageMainScreen
             sections={monthSections}
             raw={[
@@ -2017,85 +1958,83 @@ export default function Transactions({
             collapsed={collapsedDaySections}
             onCollapse={handleToggleDaySection}
             onFold={handleToggleAllDaySections}
+            ledgerPage={layouts.transactions === "ledger" ? (
+              <LedgerTransactionPage
+                entryCount={monthSections.reduce((count, section) => count + section.transactions.filter(row => !("isDraft" in row)).length, 0)}
+                month={selectedMonthKey}
+                onMonth={(month) => setSelectedDateOverride(`${month}-01`)}
+                controlButtons={{
+                  group: {
+                    label: "Group", icon: "layers-triple-outline", iconColor: theme.colors.primary,
+                    accessibilityLabel: "Group transactions", onPress: () => setGroupingVisible(true),
+                  },
+                  left: {
+                    label: "Sort",
+                    icon: "sort-variant",
+                    iconColor: theme.colors.primary,
+                    badgeIcon: activeSortBadgeIcon,
+                    accessibilityLabel: "Sort transactions",
+                    onPress: handleOpenSort,
+                  },
+                  leftMiddle: {
+                    label: "Filter",
+                    icon: "filter-outline",
+                    iconColor: theme.colors.primary,
+                    badgeCount: activeFilterCount,
+                    accessibilityLabel: "Filter transactions",
+                    onPress: handleOpenFilters,
+                  },
+                  middle: {
+                    label: "Add",
+                    icon: "plus",
+                    iconColor: theme.colors.primary,
+                    featured: true,
+                    accessibilityLabel: "Add transaction",
+                    onPress: handleAddTransaction,
+                  },
+                  rightMiddle: {
+                    label: "Search",
+                    icon: "magnify",
+                    iconColor: theme.colors.primary,
+                    accessibilityLabel: "Search transactions",
+                    search: {
+                      value: transactionSearchQuery,
+                      onChangeText: setTransactionSearchQuery,
+                      placeholder: "Search transactions...",
+                    },
+                  },
+                  right: {
+                    label: allTransactionHeadersCollapsed ? "Expand" : "Collapse",
+                    icon: allTransactionHeadersCollapsed
+                      ? "arrow-expand-vertical"
+                      : "arrow-collapse-vertical",
+                    iconColor: theme.colors.primary,
+                    accessibilityLabel: allTransactionHeadersCollapsed
+                      ? "Expand all transaction headers"
+                      : "Collapse all transaction headers",
+                    disabled: monthSections.length === 0,
+                    onPress: handleToggleAllDaySections,
+                  },
+                }}
+              >
+                {transactionCard}
+              </LedgerTransactionPage>
+            ) : undefined}
           />
-        ) : (
-          <ClassicMainScreen
-            entryCount={monthSections.reduce((count, section) => count + section.transactions.filter(row => !("isDraft" in row)).length, 0)}
-            raw={postedTransactions}
-            month={selectedMonthKey}
-            currency={currencyCode}
-            symbol={currencySymbol}
-            onMonth={(month) => setSelectedDateOverride(`${month}-01`)}
-            onEdit={handleEdit}
-            controlButtons={{
-              group: {
-                label: "Group", icon: "layers-triple-outline", iconColor: theme.colors.primary,
-                accessibilityLabel: "Group transactions", onPress: () => setGroupingVisible(true),
-              },
-              left: {
-                label: "Sort",
-                icon: "sort-variant",
-                iconColor: theme.colors.primary,
-                badgeIcon: activeSortBadgeIcon,
-                accessibilityLabel: "Sort transactions",
-                onPress: handleOpenSort,
-              },
-              leftMiddle: {
-                label: "Filter",
-                icon: "filter-outline",
-                iconColor: theme.colors.primary,
-                badgeCount: activeFilterCount,
-                accessibilityLabel: "Filter transactions",
-                onPress: handleOpenFilters,
-              },
-              middle: {
-                label: "Add",
-                icon: "plus",
-                iconColor: theme.colors.primary,
-                featured: true,
-                accessibilityLabel: "Add transaction",
-                onPress: handleAddTransaction,
-              },
-              rightMiddle: {
-                label: "Search",
-                icon: "magnify",
-                iconColor: theme.colors.primary,
-                accessibilityLabel: "Search transactions",
-                search: {
-                  value: transactionSearchQuery,
-                  onChangeText: setTransactionSearchQuery,
-                  placeholder: "Search transactions...",
-                },
-              },
-              right: {
-                label: allTransactionHeadersCollapsed ? "Expand" : "Collapse",
-                icon: allTransactionHeadersCollapsed
-                  ? "arrow-expand-vertical"
-                  : "arrow-collapse-vertical",
-                iconColor: theme.colors.primary,
-                accessibilityLabel: allTransactionHeadersCollapsed
-                  ? "Expand all transaction headers"
-                  : "Collapse all transaction headers",
-                disabled: monthSections.length === 0,
-                onPress: handleToggleAllDaySections,
-              },
-            }}
-          >
-            {transactionCard}
-          </ClassicMainScreen>
-        )}
         </TransactionMutationScope>
       </View>
 
-      <TransactionModal
-        nested={shellActiveTab === "insights"}
-        isOpen={isModalOpen}
-        onClose={handleCloseModal}
-        defaultType={modalDefaultType}
-        initialDate={modalInitialDate}
-        onAddDateChange={handleAddDateChange}
-        onTransactionAdded={handleTransactionAdded}
-      />
+      <LazyModalContent visible={isModalOpen}>
+        <TransactionModal
+          nested={shellActiveTab === "insights"}
+          isOpen={isModalOpen}
+          onClose={handleCloseModal}
+          defaultType={modalDefaultType}
+          initialDate={modalInitialDate}
+          onAddDateChange={handleAddDateChange}
+          onTransactionAdded={handleTransactionAdded}
+        />
+      </LazyModalContent>
 
       <AlertModal
         isOpen={pendingDeleteId !== null}
@@ -2142,7 +2081,7 @@ export default function Transactions({
         onDismiss={() => setSortVisible(false)}
       />
       <TransactionGroupingSheet visible={groupingVisible} value={grouping}
-        onApply={value => { setGrouping(value); setCollapsedDaySections({}); }}
+        onApply={value => { setGroupingOverride({ workspace: groupingWorkspace, initialDefault: groupingDefault, value }); setCollapsedDaySections({}); }}
         onDismiss={() => setGroupingVisible(false)} />
     </SafeAreaView>
   );

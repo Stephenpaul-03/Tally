@@ -19,8 +19,8 @@ export function TabletTransactionSection({ item, currency, symbol, collapsed, on
   const date = new Date(`${item.key}T12:00:00`);
   const title = (!item.grouping || item.grouping === "date") && Number.isFinite(date.getTime())
     ? date.toLocaleDateString(undefined, { day: "numeric", month: "short", weekday: "short" }) : item.title;
-  return <View style={{ marginBottom: 12, padding: 8, borderRadius: theme.expressive ? 22 : 14,
-    backgroundColor: c.surface, borderWidth: theme.expressive ? 0 : 0.5, borderColor: c.outlineVariant }}>
+  return <View style={{ marginBottom: 12, padding: 8, borderRadius: 22,
+    backgroundColor: c.surface, borderWidth: 0, borderColor: c.outlineVariant }}>
     <Pressable accessibilityRole="button" accessibilityLabel={`${collapsed ? "Expand" : "Collapse"} ${title}`}
       accessibilityState={{ expanded: !collapsed }} onPress={() => onCollapse(item.key)}
       style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8 }}>

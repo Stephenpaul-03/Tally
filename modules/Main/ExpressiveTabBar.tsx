@@ -1,3 +1,4 @@
+import { useTabBarModePreference } from "@/components/tabbar/TabBarModePreference";
 import { MainEntrance } from "@/components/animations/MainEntrance";
 import React from "react";
 import { Pressable, View } from "react-native";
@@ -160,8 +161,9 @@ function TabItem({
   onPress: () => void;
 }) {
   const { colors: c } = useTheme();
+  const { hideLabels } = useTabBarModePreference();
   const slot = tabBarGeometry(width, 0).base;
-  const captionWidth = Math.max(
+  const captionWidth = hideLabels ? 0 : Math.max(
     0,
     Math.min(label === "Home" ? 38 : label === "Insights" ? 48 : 76, slot - 38),
   );
@@ -169,7 +171,7 @@ function TabItem({
     transform: [
       {
         translateX:
-          -((captionWidth + 6) / 2) * tabWeight(position.value, index),
+          -(captionWidth > 0 ? (captionWidth + 6) / 2 : 0) * tabWeight(position.value, index),
       },
     ],
   }));

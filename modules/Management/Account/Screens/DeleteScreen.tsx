@@ -3,7 +3,6 @@ import { useStagger } from "@/components/animations/UseStagger";
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import { SectionLabel } from "@/components/SectionLabel";
 import { useAccountManagement } from "@/hooks/use-account-manangement";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { CategoryTile } from "@/modules/Management/Category/Components/CategoryTile";
 import { SettingsHeader } from "@/modules/Settings/Components/SettingsHeader";
 import { typography } from "@/theme/typography";
@@ -52,7 +51,6 @@ function AccountDeleteContent({
   theme,
   modal = false,
 }: AccountDeleteContentProps) {
-  const { minimalIconsEnabled } = useAddonPrefs();
   const c = theme.colors;
   const divider = c.outlineVariant;
 
@@ -170,11 +168,7 @@ function AccountDeleteContent({
                           name={dest}
                           icon={management.getAccountIcon(dest)}
                           color={management.getAccountColor(dest)}
-                          iconColorOverride={
-                            minimalIconsEnabled
-                              ? management.getAccountColor(dest)
-                              : undefined
-                          }
+
                           transactionCount={
                             management.accountStats[dest]?.count ?? 0
                           }

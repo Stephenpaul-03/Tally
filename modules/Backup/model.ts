@@ -209,11 +209,14 @@ export function validateBackup(raw: unknown): AppBackup {
         LEGACY_MAIN_DESIGN_KEY,
         "tallyWorkspaceDefaults",
         "addonsInsightsCardOrder",
-            ].includes(key)
+      ].includes(key)
     ) {
       try {
         const parsed = JSON.parse(value);
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw Error();
+        const valid = key === "addonsInsightsCardOrder"
+          ? Array.isArray(parsed) && parsed.every((item: unknown) => typeof item === "string")
+          : parsed && typeof parsed === "object" && !Array.isArray(parsed);
+        if (!valid) throw Error();
       } catch {
         throw Error(`Invalid preference: ${key}`);
       }

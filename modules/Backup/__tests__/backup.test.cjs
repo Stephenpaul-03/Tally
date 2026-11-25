@@ -54,6 +54,15 @@ test("complete and separate backups validate and retain required workspace/categ
     }
   }
 });
+test("the stored Insights card order can round-trip in a preferences-only section", async () => {
+  const { backup } = await fixture();
+  const order = JSON.stringify(["monthlyOverview", "budgetHealth", "spendingByCategory", "spendingTrends"]);
+  backup.preferences.addonsInsightsCardOrder = order;
+  const section = selectBackupSections(backup, ["preferences"]);
+  assert.equal(validateBackup(JSON.parse(JSON.stringify(section))).preferences.addonsInsightsCardOrder, order);
+  section.preferences.addonsInsightsCardOrder = '{"order":[]}';
+  assert.throws(() => validateBackup(section), /Invalid preference: addonsInsightsCardOrder/);
+});
 test("backup validation rejects missing references, invalid transactions, unknown preferences and inconsistent sections before writing", async () => {
   const { backup } = await fixture();
   for (const change of [

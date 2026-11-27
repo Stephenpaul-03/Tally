@@ -7,14 +7,18 @@ import { clearAllTransactionsAsync } from "@/modules/Core/Slices/TransactionSlic
 import {
   DailyFinanceReminderFrequency,
   DailyFinanceReminderTone,
+  canScheduleReminders,
   MonthlyInsightTiming,
+  NotificationPermissionRequiredError,
   NotificationPermissionStatus,
   useNotifications,
 } from "@/src/services/notifications";
 import { THEME_PRESETS, type ThemeId } from "@/theme/presets";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import type { ModeOption } from "./Modals/AppearanceModal";
+
+type NotificationAction = "enable" | "permission";
 
 export function useSettings() {
   const dispatch = useAppDispatch();
@@ -34,8 +38,27 @@ export function useSettings() {
     setInsightsCardOrder,
   } = useAddonPrefs();
   const { mode, isFollowingSystem, setMode, resetToSystem } = useThemeMode();
-  const [notificationAccessPromptOpen, setNotificationAccessPromptOpen] =
-    useState(false);
+  const [notificationPrompt, setNotificationPrompt] = useState<NotificationAction | null>(null);
+  const resumeAfterPermission = useRef<NotificationAction | null>(null);
+  const [testingReminder, setTestingReminder] = useState(false);
+  const { permission, reminderReadiness, setDailyReminderEnabled, sendTestDailyFinanceReminder } = notifications;
+
+  useEffect(() => {
+    if (permission.status !== NotificationPermissionStatus.Granted || !resumeAfterPermission.current) return;
+    const action = resumeAfterPermission.current;
+    resumeAfterPermission.current = null;
+    const resume = async () => {
+      try {
+        if (action === "enable") {
+          await setDailyReminderEnabled(true);
+          toast.success("Daily reminder turned on");
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Couldn't finish reminder setup");
+      }
+    };
+    void resume();
+  }, [permission.status, setDailyReminderEnabled]);
 
   const activeModeId: ModeOption = isFollowingSystem ? "system" : mode;
   const dailyReminderConfig = notifications.dailyFinanceReminder.config;
@@ -99,15 +122,13 @@ export function useSettings() {
 
   const handleDailyReminderToggle = async (enabled: boolean) => {
     try {
-      const result = await notifications.setDailyReminderEnabled(enabled);
-      if (enabled && !result.config.enabled) {
-        setNotificationAccessPromptOpen(true);
-        return;
-      }
+      if (!enabled) resumeAfterPermission.current = null;
+      await setDailyReminderEnabled(enabled);
       toast.success(
         enabled ? "Daily reminder turned on" : "Daily reminder turned off",
       );
     } catch (error) {
+      if (error instanceof NotificationPermissionRequiredError) setNotificationPrompt("enable");
       toast.error(error instanceof Error ? error.message : "Couldn't update daily reminder");
     }
   };
@@ -257,39 +278,44 @@ export function useSettings() {
   };
 
   const handleTestDailyReminder = async () => {
+    if (testingReminder || !canScheduleReminders(reminderReadiness)) return;
+    setTestingReminder(true);
     try {
-      const notificationId = await notifications.sendTestDailyFinanceReminder();
+      const notificationId = await sendTestDailyFinanceReminder();
       if (!notificationId) {
-        setNotificationAccessPromptOpen(true);
+        toast.error("Notifications are off. Allow notifications for Tally in system settings.");
         return;
       }
-      toast.info("Test requested. Check your notification shade.");
+      toast.info("Test scheduled. Check your notification shade in a few seconds.");
     } catch (error) {
-      Alert.alert("Notification test failed", error instanceof Error ? error.message : "Couldn't send test notification");
+      toast.error(error instanceof Error ? error.message : "Couldn't schedule a test notification");
+    } finally {
+      setTestingReminder(false);
     }
   };
 
   const handleNotificationPermissionPress = async () => {
     try {
-      if (
-        notifications.permission.status === NotificationPermissionStatus.Granted
-      ) {
-        await notifications.refreshPermissionStatus();
-        toast.info("Notifications are allowed");
+      if (reminderReadiness.status === "checking") return;
+      if (reminderReadiness.status !== "ready" && reminderReadiness.status !== "permission") {
+        toast.info(reminderReadiness.message);
+        if (reminderReadiness.status !== "approximate") {
+          await notifications.openSystemSettings(reminderReadiness.status === "background" || reminderReadiness.status === "scheduler");
+        }
         return;
       }
-
       const permission = await notifications.ensurePermissions({
-        openSettingsOnDeny:
-          notifications.permission.status ===
-          NotificationPermissionStatus.Denied,
+        openSettingsOnDeny: false,
         promptIfNeeded: true,
       });
 
       if (permission.status === NotificationPermissionStatus.Granted) {
-        toast.success("Notifications allowed");
-      } else if (permission.status === NotificationPermissionStatus.Denied) {
-        toast.info("Enable notifications from system settings");
+        await notifications.refreshPermissionStatus();
+        if (notifications.permission.status === NotificationPermissionStatus.Granted) await notifications.openSystemSettings();
+        else toast.success("Notifications allowed");
+      } else {
+        toast.info("Notifications are off. Allow notifications for Tally in system settings.");
+        setNotificationPrompt("permission");
       }
     } catch {
       toast.error("Couldn't update notification permission");
@@ -297,26 +323,13 @@ export function useSettings() {
   };
 
   const handleRequestNotificationAccessAgain = async () => {
+    resumeAfterPermission.current = notificationPrompt;
+    setNotificationPrompt(null);
     try {
-      const permission = await notifications.ensurePermissions({
-        openSettingsOnDeny: true, // open system settings if denied
-        promptIfNeeded: true,
-      });
-
-      if (permission.status !== NotificationPermissionStatus.Granted) {
-        setNotificationAccessPromptOpen(false); // close modal even on deny
-        toast.info(
-          "Permission not granted. You can enable notifications from system settings.",
-        );
-        return;
-      }
-
-      setNotificationAccessPromptOpen(false);
-      await notifications.setDailyReminderEnabled(true);
-      toast.success("Daily reminder turned on");
+      await notifications.openSystemSettings();
     } catch {
-      setNotificationAccessPromptOpen(false);
-      toast.error("Couldn't request notification access");
+      resumeAfterPermission.current = null;
+      toast.error("Couldn't open notification settings");
     }
   };
 
@@ -368,9 +381,10 @@ export function useSettings() {
     handleMonthlyInsightTimingChange,
     handleAddDailyReminderTime,
     handleRemoveDailyReminderTime,
-    notificationAccessPromptOpen,
-    notificationPermission: notifications.permission,
-    setNotificationAccessPromptOpen,
+    notificationAccessPromptOpen: notificationPrompt !== null,
+    reminderReadiness,
+    testingReminder,
+    dismissNotificationAccessPrompt: () => setNotificationPrompt(null),
     handleRequestNotificationAccessAgain,
     guidedChatEnabled,
     handleGuidedChatToggle,

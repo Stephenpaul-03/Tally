@@ -1,4 +1,5 @@
-import { Linking } from "react-native";
+import { applicationId } from "expo-application";
+import { Linking, Platform } from "react-native";
 import reminderCopyCatalog from "./daily-reminder-copy.json";
 
 import {
@@ -9,6 +10,7 @@ import {
   getAllScheduledNotificationIdsAsync,
   getLastNotificationResponseEnvelopeAsync,
   getPermissionsSnapshotAsync,
+  getReminderSchedulingReadiness,
   requestPermissionsAsync,
   scheduleNotificationAsync,
   subscribeToNotificationReceipts,
@@ -20,6 +22,7 @@ import {
   DailyFinanceReminderFrequency,
   DailyFinanceReminderTone,
   DEFAULT_DAILY_FINANCE_REMINDER,
+  canScheduleReminders,
   MonthlyInsightTiming,
   NotificationChannelId,
   NotificationPermissionStatus,
@@ -34,6 +37,7 @@ import {
   type NotificationsStateSnapshot,
   type NotificationScheduleRecord,
   type QuietHoursConfig,
+  type ReminderReadiness,
   type ReminderTime,
   type SchedulerNotificationContent,
   type StoredNotificationPreference,
@@ -59,11 +63,12 @@ const DAILY_REMINDER_COPY = reminderCopyCatalog as Record<
   readonly { title: string; body: string }[]
 >;
 
-function createSnapshot(): NotificationsStateSnapshot {
+function createSnapshot(reminderReadiness: ReminderReadiness): NotificationsStateSnapshot {
   return {
     dailyFinanceReminder: notificationStorage.getDailyFinanceReminder(),
     monthlyInsightPrompt: notificationStorage.getMonthlyInsightPrompt(),
     permission: notificationStorage.getPermissionSnapshot(),
+    reminderReadiness,
   };
 }
 
@@ -229,6 +234,11 @@ function buildUpcomingMonthlyDates(
 }
 
 const PERMISSION_ERROR = "Notification permission is off. Allow notifications for Tally in system settings and try again.";
+export class NotificationPermissionRequiredError extends Error {
+  constructor() {
+    super(PERMISSION_ERROR);
+  }
+}
 
 type ScheduleOptions = { openSettingsOnDeny?: boolean; promptIfNeeded?: boolean };
 
@@ -244,7 +254,9 @@ class NotificationService {
   private handledResponseKeys = new Set<string>();
   private initialization: Promise<void> | null = null;
   private readonly listeners = new Set<() => void>();
-  private state = createSnapshot();
+  private reminderReadiness: ReminderReadiness = { status: "checking", message: "Checking reminder readiness…" };
+  private schedulingFailure: ReminderReadiness | null = null;
+  private state = createSnapshot(this.reminderReadiness);
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -261,8 +273,39 @@ class NotificationService {
   }
 
   private refreshStateFromStorage() {
-    this.state = createSnapshot();
+    this.state = createSnapshot(this.reminderReadiness);
     this.emit();
+  }
+
+  private setReminderReadiness(readiness: ReminderReadiness) {
+    if (this.reminderReadiness.status === readiness.status && this.reminderReadiness.message === readiness.message) return;
+    this.reminderReadiness = readiness;
+    this.refreshStateFromStorage();
+  }
+
+  private async checkReminderReadiness(permission: NotificationPermissionResult): Promise<ReminderReadiness> {
+    let readiness: ReminderReadiness;
+    if (Platform.OS === "web") {
+      readiness = { status: "scheduler", message: "Scheduled reminders are available in the mobile app." };
+    } else if (permission.status !== NotificationPermissionStatus.Granted) {
+      readiness = { status: "permission", message: PERMISSION_ERROR };
+    } else {
+      try {
+        readiness = await getReminderSchedulingReadiness();
+      } catch {
+        readiness = { status: "scheduler", message: "Tally couldn't verify the device's reminder scheduler." };
+      }
+    }
+    if (readiness.status === "permission" || readiness.status === "channel" || readiness.status === "background") {
+      this.schedulingFailure = null;
+    }
+    this.setReminderReadiness(canScheduleReminders(readiness) ? this.schedulingFailure ?? readiness : readiness);
+    return readiness;
+  }
+
+  private recordSchedulingFailure() {
+    this.schedulingFailure = { status: "scheduler", message: "The device couldn't schedule a reminder. Check Tally's notification and battery settings, then try again." };
+    this.setReminderReadiness(this.schedulingFailure);
   }
 
   private async cancelExistingSchedule(
@@ -371,7 +414,7 @@ class NotificationService {
       configureForegroundPresentation();
       await configureNotificationChannelsAsync();
       await configureNotificationCategoriesAsync();
-      await this.syncPermissionSnapshot();
+      await this.refreshPermissionStatusAsync();
       await this.reconcileScheduledNotificationsAsync();
     })().catch(error => {
       console.warn("Notifications could not initialize", error);
@@ -379,7 +422,15 @@ class NotificationService {
     return this.initialization;
   }
 
-  async openSystemSettingsAsync() {
+  async openSystemSettingsAsync(background = false) {
+    if (!background && Platform.OS === "android" && Number(Platform.Version) >= 26 && applicationId) {
+      try {
+        await Linking.sendIntent("android.settings.APP_NOTIFICATION_SETTINGS", [
+          { key: "android.provider.extra.APP_PACKAGE", value: applicationId },
+        ]);
+        return;
+      } catch { /* Fall back to the app's general settings on customized Android builds. */ }
+    }
     await Linking.openSettings();
   }
 
@@ -395,7 +446,8 @@ class NotificationService {
     const monthly = notificationStorage.getMonthlyInsightPrompt();
 
     if (
-      allowed && daily.config.enabled &&
+      (canScheduleReminders(this.reminderReadiness) || (this.schedulingFailure !== null && this.reminderReadiness.message === this.schedulingFailure.message))
+      && daily.config.enabled &&
       (!daily.schedule ||
         daily.schedule.ids.some((id) => !scheduledIds.has(id)))
     ) {
@@ -421,26 +473,27 @@ class NotificationService {
   }
 
   async refreshPermissionStatusAsync() {
-    return this.syncPermissionSnapshot();
+    const permission = await this.syncPermissionSnapshot();
+    await this.checkReminderReadiness(permission);
+    return permission;
   }
 
-  async sendTestDailyFinanceReminderAsync() {
-    const permission = await this.ensurePermissionsAsync({
-      openSettingsOnDeny: true,
-      promptIfNeeded: true,
+  sendTestDailyFinanceReminderAsync() {
+    return this.enqueue(async () => {
+      const permission = await this.ensurePermissionsAsync({ openSettingsOnDeny: false, promptIfNeeded: false });
+      const readiness = await this.checkReminderReadiness(permission);
+      if (readiness.status === "permission") return null;
+      if (!canScheduleReminders(this.reminderReadiness)) throw new Error(this.reminderReadiness.message);
+      try {
+        return await scheduleNotificationAsync(
+          buildDailyReminderContent(notificationStorage.getDailyFinanceReminder().config),
+          { channelId: NotificationChannelId.Reminders, kind: "seconds", seconds: 5 },
+        );
+      } catch (error) {
+        this.recordSchedulingFailure();
+        throw error;
+      }
     });
-
-    if (permission.status !== NotificationPermissionStatus.Granted) {
-      return null;
-    }
-
-    return scheduleNotificationAsync(
-      buildDailyReminderContent(DEFAULT_DAILY_FINANCE_REMINDER),
-      {
-        channelId: NotificationChannelId.Reminders,
-        kind: "immediate",
-      },
-    );
   }
 
   scheduleDailyFinanceReminder(config: DailyFinanceReminderConfig, options?: ScheduleOptions) {
@@ -472,9 +525,11 @@ class NotificationService {
       promptIfNeeded: options?.promptIfNeeded ?? true,
     });
 
-    if (permission.status !== NotificationPermissionStatus.Granted) {
-      throw Error(PERMISSION_ERROR);
+    const readiness = await this.checkReminderReadiness(permission);
+    if (readiness.status === "permission") {
+      throw new NotificationPermissionRequiredError();
     }
+    if (!canScheduleReminders(readiness)) throw new Error(readiness.message);
 
     const nextPreference: StoredNotificationPreference<DailyFinanceReminderConfig> =
       {
@@ -520,8 +575,11 @@ class NotificationService {
       await this.cancelExistingSchedule(previous);
     } catch (error) {
       await cancelScheduledNotificationIdsAsync(ids).catch(() => {});
+      this.recordSchedulingFailure();
       throw error;
     }
+    this.schedulingFailure = null;
+    this.setReminderReadiness(readiness);
     nextPreference.schedule = buildScheduleRecord(ids);
     notificationStorage.setDailyFinanceReminder(nextPreference);
     this.refreshStateFromStorage();

@@ -49,8 +49,8 @@ if (System.getProperty("os.name").toLowerCase().contains("windows")) {
 `;
 
 function updateProguardRules(source) {
-  if (source.includes("# Tally: Expo record reflection")) return source;
-  return source + `
+  let result = source;
+  if (!result.includes("# Tally: Expo record reflection")) result += `
 # Tally: Expo record reflection must retain converter/allocator implementations.
 # Otherwise R8 class merging breaks SQLite OpenDatabaseOptions at startup.
 -keep class expo.modules.kotlin.records.** { *; }
@@ -58,6 +58,12 @@ function updateProguardRules(source) {
 -keep class expo.modules.kotlin.types.** { *; }
 -keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*
 `;
+  if (!result.includes("# Tally: Expo notification serialization")) result += `
+# Tally: Expo notification serialization uses private ObjectStream hooks and stable class names.
+-keep class expo.modules.notifications.notifications.model.** implements java.io.Serializable { *; }
+-keep class expo.modules.notifications.notifications.triggers.** implements java.io.Serializable { *; }
+`;
+  return result;
 }
 
 function updateAppBuildGradle(source) {

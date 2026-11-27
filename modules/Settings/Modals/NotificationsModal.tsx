@@ -6,8 +6,9 @@ import { PermissionRequestModal } from "@/components/alert/PermissionRequestModa
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import { SheetCard } from "@/components/SheetCard";
 import {
+  canScheduleReminders,
   DailyFinanceReminderTone,
-  NotificationPermissionStatus,
+  type ReminderReadiness,
 } from "@/src/services/notifications";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import DateTimePicker, {
@@ -22,9 +23,11 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { Switch, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import { SectionLabel } from "../Components/SectionLabel";
+import { SettingsSwitch } from "../Components/SettingsSwitch";
+import { SettingsSearchHighlight } from "../Components/SettingsSearchHighlight";
 import { SettingsHeader } from "../Components/SettingsHeader";
 import { useSettings } from "../hooks";
 import { SettingsStyles } from "../Styles";
@@ -77,10 +80,14 @@ function NotificationsContent({
     handleTestDailyReminder,
     handleNotificationPermissionPress,
     notificationAccessPromptOpen,
-    notificationPermission,
-    setNotificationAccessPromptOpen,
+    reminderReadiness,
+    testingReminder,
+    dismissNotificationAccessPrompt,
     handleRequestNotificationAccessAgain,
   } = useSettings();
+  const scrollRef = React.useRef<ScrollView>(null);
+  const canSchedule = canScheduleReminders(reminderReadiness);
+  const canEditSchedule = dailyReminderEnabled && canSchedule;
   const [isPickerVisible, setIsPickerVisible] = useState(false);
   const [activeReminderIndex, setActiveReminderIndex] = useState(0);
   const activeReminder =
@@ -136,17 +143,28 @@ function NotificationsContent({
         modal={modal}
         rightAccessory={
           <HeaderNotificationActions
-            status={notificationPermission.status}
+            readiness={reminderReadiness}
+            testing={testingReminder}
             onStatusPress={handleNotificationPermissionPress}
             onTestPress={handleTestDailyReminder}
           />
         }
       />
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={SettingsStyles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {reminderReadiness.status !== "ready" && reminderReadiness.status !== "checking" ? (
+          <SheetCard theme={theme}>
+            <ActionRow icon={canSchedule ? "clock-alert-outline" : "bell-off-outline"}
+              label={canSchedule ? "Reminder timing" : reminderReadiness.status === "permission" ? "Allow notifications" : "Reminders unavailable"}
+              description={reminderReadiness.message}
+              onPress={handleNotificationPermissionPress} theme={theme} showChevron={!canSchedule} />
+          </SheetCard>
+        ) : null}
         <SheetCard theme={theme}>
+          <SettingsSearchHighlight target="Daily Reminders" scrollRef={scrollRef}>
           <ActionRow
             icon="bell-outline"
             label="Reminders"
@@ -157,57 +175,59 @@ function NotificationsContent({
             theme={theme}
             showChevron={false}
             rightElement={
-              <Switch
+              <SettingsSwitch
+                accessibilityLabel="Daily reminder"
                 value={dailyReminderEnabled}
                 onValueChange={handleDailyReminderToggle}
               />
             }
           />
+          </SettingsSearchHighlight>
         </SheetCard>
 
-        <View style={{ opacity: dailyReminderEnabled ? 1 : 0.45 }}>
+        <View style={{ opacity: canEditSchedule ? 1 : 0.45 }}>
           <SectionLabel label="Days" />
         </View>
         <SheetCard
           theme={theme}
-          style={{ opacity: dailyReminderEnabled ? 1 : 0.45 }}
+          style={{ opacity: canEditSchedule ? 1 : 0.45 }}
         >
           <OptionBlock>
             <ConnectedDayGroup
-              disabled={!dailyReminderEnabled}
+              disabled={!canEditSchedule}
               selectedIds={dailyReminderWeekdays}
               onChange={(next) => void handleDailyReminderWeekdaysChange(next)}
             />
           </OptionBlock>
         </SheetCard>
 
-        <View style={{ opacity: dailyReminderEnabled ? 1 : 0.45 }}>
+        <View style={{ opacity: canEditSchedule ? 1 : 0.45 }}>
           <SectionLabel label="Tone" />
         </View>
         <SheetCard
           theme={theme}
-          style={{ opacity: dailyReminderEnabled ? 1 : 0.45 }}
+          style={{ opacity: canEditSchedule ? 1 : 0.45 }}
         >
           <OptionBlock>
             <ToneRadioGrid
-              disabled={!dailyReminderEnabled}
+              disabled={!canEditSchedule}
               selectedId={dailyReminderTone}
               onSelect={(value) => void handleDailyReminderToneChange(value)}
             />
           </OptionBlock>
         </SheetCard>
 
-        <View style={{ opacity: dailyReminderEnabled ? 1 : 0.45 }}>
+        <View style={{ opacity: canEditSchedule ? 1 : 0.45 }}>
           <SectionLabel label="Frequency" />
         </View>
         <SheetCard
           theme={theme}
-          style={{ opacity: dailyReminderEnabled ? 1 : 0.45 }}
+          style={{ opacity: canEditSchedule ? 1 : 0.45 }}
         >
           {dailyReminderTimes.slice(0, MAX_REMINDERS).map((reminder, index) => (
             <TimeRow
               key={`${reminder.formattedTime}-${index}`}
-              disabled={!dailyReminderEnabled}
+              disabled={!canEditSchedule}
               icon={dailyReminderTimes.length > 1 ? "minus" : "clock-outline"}
               iconColor={
                 dailyReminderTimes.length > 1
@@ -226,7 +246,7 @@ function NotificationsContent({
           ))}
           {dailyReminderTimes.length < MAX_REMINDERS ? (
             <Pressable
-              disabled={!dailyReminderEnabled}
+              disabled={!canEditSchedule}
               onPress={() => void handleAddDailyReminderTime()}
               style={({ pressed }) => [
                 SettingsStyles.row,
@@ -262,11 +282,11 @@ function NotificationsContent({
       <PermissionRequestModal
         isOpen={notificationAccessPromptOpen}
         title="Allow Notifications"
-        message="Tally needs notification access to schedule reminders."
+        message="Turn on Tally notifications in system settings, then return here."
         primaryLabel="Open Settings"
         secondaryLabel="Not Now"
         onPrimary={handleRequestNotificationAccessAgain}
-        onSecondary={() => setNotificationAccessPromptOpen(false)}
+        onSecondary={dismissNotificationAccessPrompt}
       />
       {Platform.OS !== "android" && isPickerVisible && activeReminder ? (
         <DateTimePicker
@@ -315,34 +335,26 @@ function OptionBlock({ children }: { children: React.ReactNode }) {
 function HeaderNotificationActions({
   onStatusPress,
   onTestPress,
-  status,
+  readiness,
+  testing,
 }: {
   onStatusPress: () => void;
   onTestPress: () => void;
-  status: NotificationPermissionStatus;
+  readiness: ReminderReadiness;
+  testing: boolean;
 }) {
   const theme = useTheme();
-  const statusMeta =
-    status === NotificationPermissionStatus.Granted
-      ? {
-          color: "#22c55e",
-          label: "Notifications allowed",
-        }
-      : status === NotificationPermissionStatus.Denied
-        ? {
-            color: theme.colors.error,
-            label: "Notifications blocked. Tap to open settings.",
-          }
-        : {
-            color: theme.colors.tertiary,
-            label: "Notifications not set. Tap to allow.",
-          };
+  const canTest = canScheduleReminders(readiness) && !testing;
+  const statusColor = readiness.status === "ready" ? "#22c55e" :
+    readiness.status === "approximate" ? theme.colors.tertiary :
+    readiness.status === "checking" ? theme.colors.outlineVariant : theme.colors.error;
 
   return (
     <View style={styles.headerActions}>
       <Pressable
-        accessibilityLabel={statusMeta.label}
+        accessibilityLabel={readiness.message}
         accessibilityRole="button"
+        disabled={readiness.status === "checking"}
         hitSlop={8}
         onPress={onStatusPress}
         style={({ pressed }) => [
@@ -355,19 +367,22 @@ function HeaderNotificationActions({
         ]}
       >
         <View
-          style={[styles.permissionDot, { backgroundColor: statusMeta.color }]}
+          style={[styles.permissionDot, { backgroundColor: statusColor }]}
         />
       </Pressable>
       <Pressable
         accessibilityLabel="Send test notification"
+        accessibilityHint={canTest ? "Schedules a test reminder" : readiness.message}
         accessibilityRole="button"
+        accessibilityState={{ disabled: !canTest, busy: testing }}
+        disabled={!canTest}
         onPress={onTestPress}
         style={({ pressed }) => [
           styles.testNotificationPill,
           {
             backgroundColor: theme.colors.surface,
             borderColor: theme.colors.outlineVariant,
-            opacity: pressed ? 0.65 : 1,
+            opacity: !canTest ? 0.42 : pressed ? 0.65 : 1,
           },
         ]}
       >

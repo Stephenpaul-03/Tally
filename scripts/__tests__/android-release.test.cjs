@@ -55,3 +55,12 @@ test("reflection rules protect Expo bridge conversion and survive repeated prebu
   assert.match(result, /-keep class expo.modules.kotlin.types.\*\*/);
   assert.equal(updateProguardRules(result), result);
 });
+
+test("release rules preserve Expo's serialized notification models and upgrade existing projects", () => {
+  const previous = "# Tally: Expo record reflection\n-keep class expo.modules.kotlin.records.** { *; }\n";
+  const result = updateProguardRules(previous);
+  assert.ok(result.startsWith(previous));
+  assert.match(result, /-keep class expo\.modules\.notifications\.notifications\.model\.\*\* implements java\.io\.Serializable/);
+  assert.match(result, /-keep class expo\.modules\.notifications\.notifications\.triggers\.\*\* implements java\.io\.Serializable/);
+  assert.equal(updateProguardRules(result), result);
+});

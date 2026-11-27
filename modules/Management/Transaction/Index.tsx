@@ -26,7 +26,6 @@ import {
   useSetTabBarHidden,
   useTabBarHeight,
 } from "@/components/tabbar/TabBarContext";
-import { useTabBarModePreference } from "@/components/tabbar/TabBarModePreference";
 import { useAppSelector } from "@/hooks/Redux";
 import { useWorkspaceDefaults } from "@/hooks/use-workspace-defaults";
 import {
@@ -151,11 +150,6 @@ const DEFAULT_VIEW_FILTERS: TransactionViewFilters = {
   endDate: "",
   minAmount: "",
   maxAmount: "",
-};
-
-const DEFAULT_SORT_CONFIG: TransactionSortConfig = {
-  field: "date",
-  direction: "desc",
 };
 
 const SORT_FIELD_OPTIONS: {
@@ -480,10 +474,11 @@ function FilterSelectCard({
           alignItems: "stretch",
           backgroundColor: theme.colors.elevation.level1,
           ...({
-                minHeight: 92,
-                borderRadius: 28,
-                padding: 10,
-                gap: 4,
+                aspectRatio: 1,
+                borderRadius: 16,
+                justifyContent: "space-between",
+                padding: 12,
+                gap: 8,
               }),
           opacity: pressed ? 0.72 : 1,
         },
@@ -823,7 +818,6 @@ function TransactionFiltersModal({
   onChange,
   onReset,
   onApply,
-  onDismiss,
 }: {
   visible: boolean;
   draftFilters: TransactionViewFilters;
@@ -834,9 +828,7 @@ function TransactionFiltersModal({
   onChange: (filters: TransactionViewFilters) => void;
   onReset: () => void;
   onApply: () => void;
-  onDismiss: () => void;
 }) {
-  const theme = useTheme<ExtendedMD3Theme>();
   const [activeDateField, setActiveDateField] = React.useState<
     "startDate" | "endDate"
   >("startDate");
@@ -901,39 +893,9 @@ function TransactionFiltersModal({
         visible={visible}
         title="Filter"
         subtitle="Choose which transactions to show."
-        onDismiss={onDismiss}
+        onDismiss={onApply}
         onReset={onReset}
         fitContent
-        footer={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Apply transaction filters"
-            onPress={onApply}
-            style={({ pressed }) => [
-              local.applyFiltersButton,
-              { minHeight: 56, borderRadius: 24 },
-              {
-                backgroundColor: theme.colors.primary,
-                opacity: pressed ? 0.82 : 1,
-              },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="check"
-              size={18}
-              color={theme.colors.onPrimary}
-            />
-            <Text
-              style={[
-                local.applyFiltersText,
-                { fontSize: 16, textTransform: "none" },
-                { color: theme.colors.onPrimary },
-              ]}
-            >
-              Apply filters
-            </Text>
-          </Pressable>
-        }
       >
         <KeyboardAwareScrollView
           style={local.filterScrollFrame}
@@ -1334,13 +1296,11 @@ export function TransactionSortModal({
   visible,
   sortConfig,
   onChange,
-  onReset,
   onDismiss,
 }: {
   visible: boolean;
   sortConfig: TransactionSortConfig;
   onChange: (sortConfig: TransactionSortConfig) => void;
-  onReset: () => void;
   onDismiss: () => void;
 }) {
   return (
@@ -1369,9 +1329,7 @@ export function TransactionSortModal({
           direction,
         })
       }
-      onReset={onReset}
       onDismiss={onDismiss}
-      applyLabel="Apply sort"
     />
   );
 }
@@ -1399,33 +1357,16 @@ const TimelineDaySection = React.memo(function TimelineDaySection(props: Timelin
       collapsed={collapsed}
       onToggleCollapsed={() => onToggleCollapsed(item.key)}
     >
-      <TransactionRowsPresence rows={item.transactions} renderRow={(transaction, index, count) => {
-        const isLast = index === count - 1;
-        return (
-          <View
-            style={
-              undefined
-            }
-          >
-            <TransactionRow
-              transaction={transaction}
-              secondaryLabelMode={item.grouping && item.grouping !== "date" ? "date" : "time"}
-              onPressTransaction={onPressTransaction}
-              grouped
-              groupPosition={
-                count === 1
-                  ? "single"
-                  : index === 0
-                    ? "first"
-                    : isLast
-                      ? "last"
-                      : "middle"
-              }
-              showDivider={!isLast}
-            />
-          </View>
-        );
-      }} />
+      <TransactionRowsPresence rows={item.transactions} renderRow={(transaction, index) => (
+        <View style={{ marginTop: index > 0 ? 8 : 0 }}>
+          <TransactionRow
+            transaction={transaction}
+            secondaryLabelMode={item.grouping && item.grouping !== "date" ? "date" : "time"}
+            onPressTransaction={onPressTransaction}
+            ledgerDetails
+          />
+        </View>
+      )} />
     </TimelineSectionHeader>
   );
 });
@@ -1454,7 +1395,6 @@ export default function Transactions({
   const setTabBarEdgeButton = useSetTabBarEdgeButton();
   const setTabBarHidden = useSetTabBarHidden();
   const tabBarHeight = useTabBarHeight();
-  const { tabBarEnabled } = useTabBarModePreference();
   const tabletLandscape = useTabletLandscape();
   const { bottom } = useSafeAreaInsets();
   const [transactionSearchQuery, setTransactionSearchQuery] =
@@ -1779,7 +1719,6 @@ export default function Transactions({
 
   const handleResetFilters = useCallback(() => {
     setDraftFilters(DEFAULT_VIEW_FILTERS);
-    setAppliedFilters(DEFAULT_VIEW_FILTERS);
   }, []);
 
   const handleApplyFilters = useCallback(() => {
@@ -1793,10 +1732,6 @@ export default function Transactions({
 
   const handleOpenSort = useCallback(() => {
     setSortVisible(true);
-  }, []);
-
-  const handleResetSort = useCallback(() => {
-    setAppliedSort(DEFAULT_SORT_CONFIG);
   }, []);
 
   useEffect(() => {
@@ -1819,9 +1754,9 @@ export default function Transactions({
     return () => setTabBarEdgeButton(null);
   }, [handleAddTransaction, isFocused, setTabBarEdgeButton, shellActiveTab]);
 
-  const transactionListBottomPadding = tabletLandscape ? bottom + NO_TAB_BAR_TRANSACTION_LIST_CLEARANCE : (tabBarEnabled || tabBarHeight > 0)
-    ? Math.max(69, tabBarHeight) + bottom + TAB_BAR_TRANSACTION_LIST_CLEARANCE
-    : bottom + NO_TAB_BAR_TRANSACTION_LIST_CLEARANCE;
+  const transactionListBottomPadding = tabletLandscape
+    ? bottom + NO_TAB_BAR_TRANSACTION_LIST_CLEARANCE
+    : Math.max(69, tabBarHeight) + bottom + TAB_BAR_TRANSACTION_LIST_CLEARANCE;
   // Each day already contributes 18 points after its final row, even when folded.
   const transactionListFooterHeight = Math.max(
     0,
@@ -2070,14 +2005,12 @@ export default function Transactions({
         onChange={setDraftFilters}
         onReset={handleResetFilters}
         onApply={handleApplyFilters}
-        onDismiss={() => setFiltersVisible(false)}
       />
 
       <TransactionSortModal
         visible={sortVisible}
         sortConfig={appliedSort}
         onChange={setAppliedSort}
-        onReset={handleResetSort}
         onDismiss={() => setSortVisible(false)}
       />
       <TransactionGroupingSheet visible={groupingVisible} value={grouping}
@@ -2301,6 +2234,11 @@ const local = StyleSheet.create({
     paddingBottom: 2,
     paddingHorizontal: 20,
   },
+  applyFiltersText: {
+    fontSize: 14,
+    fontWeight: "700",
+    textTransform: "uppercase",
+  },
   filterInputRow: {
     flexDirection: "row",
     gap: 10,
@@ -2348,18 +2286,5 @@ const local = StyleSheet.create({
     minHeight: 46,
     paddingHorizontal: 12,
     paddingVertical: 8,
-  },
-  applyFiltersButton: {
-    alignItems: "center",
-    borderRadius: 18,
-    flexDirection: "row",
-    gap: 8,
-    justifyContent: "center",
-    minHeight: 52,
-  },
-  applyFiltersText: {
-    fontSize: 14,
-    fontWeight: "700",
-    textTransform: "uppercase",
   },
 });

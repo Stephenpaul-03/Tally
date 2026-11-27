@@ -1,3 +1,5 @@
+import { HOME_CARD_PREFS_KEY } from "@/hooks/home-card-preferences";
+import { frequencies } from "@/modules/Recurring/model";
 import {
   LEGACY_INSIGHTS_STYLE_KEY, LEGACY_MAIN_DESIGN_KEY, PAGE_LAYOUTS_KEY, readPageLayouts,
 } from "@/hooks/main-design-preference";
@@ -36,8 +38,8 @@ export const PREFERENCE_KEYS = [
   "appThemeTrueBlack",
   "themeModePreference",
   PAGE_LAYOUTS_KEY,
+  HOME_CARD_PREFS_KEY,
   "appTabBarMode",
-  "appTabBarEnabled",
   "appHideControlLabels",
   "tabletNavigationSide",
   "addonsGuidedChatEnabled",
@@ -48,7 +50,6 @@ export const PREFERENCE_KEYS = [
   "addonsInsightsCardOrder",
   "addonsLabsNoticeDismissed",
   "tally.homeWelcomeName.v1",
-  "transactionsDatePickerCalendarMode",
   "biometricLockTimeoutMs",
   "biometricLockEnabled",
 ];
@@ -97,7 +98,7 @@ export function validateBackup(raw: unknown): AppBackup {
   const preferences: Record<string, string> = Object.fromEntries(
     Object.entries(b.preferences).filter(([key]) => ![
       "addonsMinimalIconsEnabled", "addonsTonalSettingsCardsEnabled",
-      "tallyNotificationPreferences",
+      "tallyNotificationPreferences", "appTabBarEnabled", "transactionsDatePickerCalendarMode",
     ].includes(key)),
   );
   const db = b.database;
@@ -284,7 +285,7 @@ export function validateBackup(raw: unknown): AppBackup {
       b.drafts.entries.some(
         (d) =>
           !str(d.id) ||
-          (d.recurring !== undefined && (typeof d.recurring.enabled !== "boolean" || !["weekly","monthly","yearly"].includes(d.recurring.frequency))) ||
+          (d.recurring !== undefined && (typeof d.recurring.enabled !== "boolean" || !frequencies.includes(d.recurring.frequency))) ||
           d.isDraft !== true ||
           typeof d.amountInput !== "string" ||
           !numeric(d.amount) ||

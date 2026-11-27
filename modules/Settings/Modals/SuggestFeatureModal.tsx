@@ -1,13 +1,11 @@
 import React from "react";
-import { InformationModal, InformationText, type InformationModalProps } from "./InformationModal";
-import { supportLinks } from "../supportLinks";
+import { InformationModal, type InformationModalProps } from "./InformationModal";
+import { SupportMailForm } from "../Components/SupportMailForm";
 
 export function SuggestFeatureModal(props: InformationModalProps) {
-  const link = supportLinks.suggestFeature;
   return (
-    <InformationModal {...props} title="Suggest a Feature" link={link} action="Suggest a feature">
-      <InformationText>Describe the task you’re trying to do and how the change would help.</InformationText>
-      {!link ? <InformationText>Feature suggestions are coming soon.</InformationText> : null}
+    <InformationModal {...props} title="Suggest a Feature" artwork="feature" accent="#89651F">
+      <SupportMailForm kind="feature" />
     </InformationModal>
   );
 }

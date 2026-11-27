@@ -1,5 +1,6 @@
 import type { RawTemplate, RawOccurrence } from "@/modules/Recurring/repository";
-import { recurringSchema } from "@/modules/Recurring/schema";
+import { recurringFrequencyMigration, recurringSchema } from "@/modules/Recurring/schema";
+import { PROTECTED_ACCOUNTS } from "@/modules/Management/Account/Constants";
 import { sortCategories } from "@/utils/category-order";
 import { validateImport, needsReview, type ImportRow } from "@/modules/Core/import/validation";
 import { initializeOnboarding, isOnboardingComplete, resetOnboarding, saveOnboarding, getTourProgress, saveTourProgress, type OnboardingSetup } from "../../Onboarding/storage";
@@ -898,7 +899,25 @@ migrateWorkspaceUniqueConstraints();
 
 try {
   db.execSync(schema);
-  db.execSync(recurringSchema);
+  const recurringTable = db.getFirstSync<{ sql: string }>(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'recurring_transactions'",
+  );
+  if (recurringTable && !recurringTable.sql.includes("'daily'")) {
+    db.execSync("PRAGMA foreign_keys = OFF;");
+    try {
+      db.execSync("BEGIN IMMEDIATE;");
+      db.execSync(recurringFrequencyMigration);
+      db.execSync(recurringSchema);
+      db.execSync("COMMIT;");
+    } catch (error) {
+      db.execSync("ROLLBACK;");
+      throw error;
+    } finally {
+      db.execSync("PRAGMA foreign_keys = ON;");
+    }
+  } else {
+    db.execSync(recurringSchema);
+  }
 } catch (error) {
   console.error("Failed to finalize database schema:", error);
   throw error;
@@ -1377,6 +1396,44 @@ export class SQLiteFinanceRepository implements FinanceRepository {
       "UPDATE categories SET is_deleted = 1 WHERE id = ? AND workspace_id = ?",
       [id, this.workspaceId],
     );
+  }
+
+  async getAccountUsage(): Promise<{ name: string; count: number; schedules: number }[]> {
+    return db.getAllAsync(`SELECT a.name,
+      (SELECT COUNT(*) FROM transactions t WHERE t.workspace_id = a.workspace_id AND t.account = a.name) AS count,
+      (SELECT COUNT(*) FROM recurring_transactions r WHERE r.workspace_id = a.workspace_id AND r.deleted = 0
+        AND (r.account_id = a.id OR (r.account_id IS NULL AND json_extract(r.data_json, '$.account') = a.name))) AS schedules
+      FROM accounts a WHERE a.workspace_id = ? AND a.is_deleted = 0 ORDER BY a.sort_order, a.id`, [this.workspaceId]);
+  }
+
+  async deleteAccounts(names: string[], destination?: string): Promise<void> {
+    const selected = new Set(names);
+    if (!selected.size) throw new Error("Select at least one account.");
+    if (names.some(name => PROTECTED_ACCOUNTS.has(name))) throw new Error("Cash and Card are kept as default accounts.");
+
+    await db.withExclusiveTransactionAsync(async transaction => {
+      const accounts = await transaction.getAllAsync<{ id: number; name: string }>(
+        "SELECT id, name FROM accounts WHERE workspace_id = ? AND is_deleted = 0", [this.workspaceId],
+      );
+      const deleting = accounts.filter(account => selected.has(account.name));
+      if (deleting.length !== selected.size) throw new Error("Some accounts changed. Refresh the list and try again.");
+      if (deleting.length === accounts.length) throw new Error("Keep at least one account.");
+      const target = accounts.find(account => account.name === destination && !selected.has(account.name));
+
+      for (const account of deleting) {
+        const recurringMatch = "workspace_id = ? AND deleted = 0 AND (account_id = ? OR (account_id IS NULL AND json_extract(data_json, '$.account') = ?))";
+        const recurringArgs = [this.workspaceId, account.id, account.name];
+        if (target) {
+          await transaction.runAsync("UPDATE transactions SET account = ? WHERE workspace_id = ? AND account = ?", [target.name, this.workspaceId, account.name]);
+          await transaction.runAsync(`UPDATE recurring_transactions SET account_id = ?, data_json = json_set(data_json, '$.account', ?) WHERE ${recurringMatch}`, [target.id, target.name, ...recurringArgs]);
+        } else {
+          const used = await transaction.getFirstAsync(`SELECT 1 FROM transactions WHERE workspace_id = ? AND account = ?
+            UNION ALL SELECT 1 FROM recurring_transactions WHERE ${recurringMatch} LIMIT 1`, [this.workspaceId, account.name, ...recurringArgs]);
+          if (used) throw new Error("Choose a remaining account for transactions and schedules. Nothing was deleted.");
+        }
+        await transaction.runAsync("UPDATE accounts SET is_deleted = 1 WHERE workspace_id = ? AND id = ?", [this.workspaceId, account.id]);
+      }
+    });
   }
 
   async getAccounts(): Promise<Account[]> {

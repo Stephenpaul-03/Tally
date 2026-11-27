@@ -1,6 +1,7 @@
 import type { RootParamList } from "@/navigation/types";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import React from "react";
+import { SettingsSearchFocusProvider } from "./Components/SettingsSearchFocus";
 import { SettingsNavigator } from "./Navigation";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { TabletSettingsLayout } from "./Layouts/TabletSettingsLayout";
@@ -19,14 +20,13 @@ export function SettingsScreen() {
           ? "Budget"
           : "SettingsHome";
 
-  if (tablet) {
-    return <TabletSettingsLayout initialPage={initialRouteName} />;
-  }
   return (
-    <SettingsNavigator
-      key={initialRouteName}
-      initialRouteName={initialRouteName}
-      openWorkspaces={route.params?.section === "workspaces"}
-    />
+    <SettingsSearchFocusProvider>
+      {tablet ? <TabletSettingsLayout initialPage={initialRouteName} /> : <SettingsNavigator
+        key={initialRouteName}
+        initialRouteName={initialRouteName}
+        openWorkspaces={route.params?.section === "workspaces"}
+      />}
+    </SettingsSearchFocusProvider>
   );
 }

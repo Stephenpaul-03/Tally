@@ -45,6 +45,8 @@ export const AmountKeypad = React.memo(function AmountKeypad({
                       : `Enter ${key}`
                 }
                 onPress={() => onKey(key)}
+                onLongPress={key === "0" ? () => onKey(".") : undefined}
+                accessibilityHint={key === "0" ? "Long press for a decimal point" : undefined}
                 style={({ pressed }) => [
                   styles.iosKey,
                   clear && styles.iosClearKey,

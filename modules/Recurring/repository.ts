@@ -1,3 +1,5 @@
+import { frequencies } from "./model";
+import { getCategoryColor, getCategoryIconName } from "@/utils/Helpers";
 import { financeDb as db, SQLiteFinanceRepository, mapTransactionRow, type FinanceExecutor, type TransactionRow } from "@/modules/Core/Repository/SQLiteRepo";
 import type { Transaction, TransactionFormData } from "@/utils/Types";
 import { notifyRecurring } from "./events";
@@ -13,10 +15,16 @@ export type RawTemplate = { id: string; workspace_id: string; source_transaction
 export type RawOccurrence = { template_id: string; due_date: string; status: RecurringOccurrence["status"]; transaction_id: string | null; resolved_at: string | null };
 const templateSelect = `SELECT r.*, c.name AS category_name, c.icon AS icon, c.color AS color, a.name AS account_name FROM recurring_transactions r JOIN categories c ON c.id=r.category_id AND c.workspace_id=r.workspace_id LEFT JOIN accounts a ON a.id=r.account_id AND a.workspace_id=r.workspace_id`;
 type TemplateRow = RawTemplate & { category_name: string; account_name: string | null; icon: string | null; color: string | null };
-const mapTemplate = (row: TemplateRow): RecurringTemplate => ({ id: row.id, workspaceId: row.workspace_id, sourceTransactionId: row.source_transaction_id,
-  form: { ...JSON.parse(row.data_json), category: row.category_name, ...(row.account_name ? { account: row.account_name } : {}) },
-  icon: row.icon || "repeat", color: row.color || "#006B5B", frequency: row.frequency, startDate: row.start_date, nextDate: row.next_date,
-  paused: Boolean(row.paused), deleted: Boolean(row.deleted), createdAt: row.created_at, updatedAt: row.updated_at });
+const mapTemplate = (row: TemplateRow): RecurringTemplate => {
+  const form: TransactionFormData = { ...JSON.parse(row.data_json), category: row.category_name, ...(row.account_name ? { account: row.account_name } : {}) };
+  return {
+    id: row.id, workspaceId: row.workspace_id, sourceTransactionId: row.source_transaction_id, form,
+    icon: row.icon || getCategoryIconName(form.category, form.type),
+    color: row.color || getCategoryColor(form.category, form.type),
+    frequency: row.frequency, startDate: row.start_date, nextDate: row.next_date,
+    paused: Boolean(row.paused), deleted: Boolean(row.deleted), createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+};
 const mapOccurrence = (row: RawOccurrence): RecurringOccurrence => ({ templateId: row.template_id, dueDate: row.due_date, status: row.status, transactionId: row.transaction_id, resolvedAt: row.resolved_at });
 async function templateFor(executor: FinanceExecutor, workspaceId: string, id: string) {
   const row = await executor.getFirstAsync<TemplateRow>(`${templateSelect} WHERE r.workspace_id=? AND r.id=? AND r.deleted=0`, [workspaceId, id]);
@@ -40,7 +48,7 @@ export async function recurringForTransaction(workspaceId: string, transactionId
   return row ? mapTemplate(row) : null;
 }
 async function writeTemplate(executor: FinanceExecutor, workspaceId: string, form: TransactionFormData, frequency: Frequency, sourceId: string, existing?: RecurringTemplate | null) {
-  if (!["weekly","monthly","yearly"].includes(frequency)) throw Error("Choose a supported frequency.");
+  if (!frequencies.includes(frequency)) throw Error("Choose a supported frequency.");
   const refs = await catalog(executor, workspaceId, form);
   const now = new Date().toISOString();
   if (existing) {
@@ -93,11 +101,18 @@ export async function editRecurringTemplate(workspaceId: string, id: string, for
   notifyRecurring();
 }
 const loading = new Map<string, Promise<{ templates: RecurringTemplate[]; occurrences: RecurringOccurrence[] }>>();
+const activeSchedulesQuery = "SELECT 1 FROM recurring_transactions WHERE workspace_id=? AND deleted=0 LIMIT 1";
+
+export function hasRecurringSchedules(workspaceId: string): boolean {
+  return Boolean(db.getFirstSync(activeSchedulesQuery, [workspaceId]));
+}
+
 export function loadRecurring(workspaceId: string, today = localDate()) {
   const key = `${workspaceId}:${today}`;
   const running = loading.get(key);
   if (running) return running;
   const task = (async () => {
+    if (!await db.getFirstAsync(activeSchedulesQuery, [workspaceId])) return { templates: [], occurrences: [] };
     await exclusive(async executor => {
       await executor.runAsync("UPDATE recurring_occurrences SET status='missed' WHERE status='pending' AND due_date < ? AND template_id IN (SELECT id FROM recurring_transactions WHERE workspace_id=? AND paused=0 AND deleted=0)", [shiftDays(today,-5),workspaceId]);
       const templates = await executor.getAllAsync<RawTemplate>("SELECT * FROM recurring_transactions WHERE workspace_id=? AND paused=0 AND deleted=0", [workspaceId]);

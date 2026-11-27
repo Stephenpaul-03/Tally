@@ -8,14 +8,18 @@ import { SortOptionSheet } from "@/components/SortOptionSheet";
 import { UniversalSearchBar } from "@/components/UniversalSearchBar";
 import { useAccountManagement } from "@/hooks/use-account-manangement";
 import { useWorkspaceDefaults } from "@/hooks/use-workspace-defaults";
-import { useAppSelector } from "@/hooks/Redux";
+import { useAppDispatch, useAppSelector } from "@/hooks/Redux";
+import { SQLiteFinanceRepository } from "@/modules/Core/Repository/SQLiteRepo";
+import { deleteAccountsAsync } from "@/modules/Core/Slices/TransactionSlice";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
 import { CategoryTile } from "@/modules/Management/Category/Components/CategoryTile";
+import { ManagementBulkDeleteModal } from "@/modules/Management/Components/ManagementBulkDeleteModal";
+import { ManagementSelectionFooter } from "@/modules/Management/Components/ManagementSelectionFooter";
 import { SettingsHeader } from "@/modules/Settings/Components/SettingsHeader";
 import { typography } from "@/theme/typography";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { useMemo, useState } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { Keyboard, Pressable, useWindowDimensions, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import type { MD3Theme } from "react-native-paper";
 import { Text, TouchableRipple } from "react-native-paper";
@@ -59,6 +63,8 @@ const ACCOUNT_SORT_OPTIONS: {
   },
 ];
 
+const loadAccountUsage = (workspaceId: string) => new SQLiteFinanceRepository(workspaceId).getAccountUsage();
+
 function AccountListContent({
   management,
   selectedAccount,
@@ -75,6 +81,7 @@ function AccountListContent({
   const embedded = React.useContext(SettingsDetailContext);
   const { getWorkspaceDefaults } = useWorkspaceDefaults();
   const activeWorkspace = useAppSelector(selectActiveWorkspace);
+  const dispatch = useAppDispatch();
   const c = theme.colors;
   const accounts = management.activeAccounts;
   const isPickerMode = Boolean(onSelectAccount);
@@ -84,6 +91,16 @@ function AccountListContent({
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  const [selection, setSelection] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const selecting = selection.length > 0;
+  React.useEffect(() => {
+    setSelection([]);
+    setBulkDeleteOpen(false);
+  }, [activeWorkspace?.id]);
+  const toggleSelection = (name: string) => {
+    setSelection(previous => previous.includes(name) ? previous.filter(item => item !== name) : [...previous, name]);
+  };
   const workspaceDefaults = getWorkspaceDefaults(activeWorkspace?.id ?? "personal");
   const [sortField, setSortField] = useState<AccountSortField>(
     workspaceDefaults.accountSortField,
@@ -278,7 +295,9 @@ function AccountListContent({
             </View>
           ) : (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between" }}>
-              {visibleAccounts.map((name, index) => (
+              {visibleAccounts.map((name, index) => {
+                const canSelect = !isPickerMode && !PROTECTED_ACCOUNTS.has(name);
+                return (
                 <ManagementEntranceItem key={name} progress={entranceProgress} index={index}
                   animateLayout={false} style={{ flexBasis: "48.5%", flexGrow: 1, maxWidth: "49%" }}>
                       <CategoryTile entityKind="account"
@@ -290,36 +309,41 @@ function AccountListContent({
                         }
                         showTransactionLabel={accountHasActivity}
 
-                        isSelected={isPickerMode && (selectedAccounts ? selectedAccounts.includes(name) : selectedAccount === name)}
-                        multiSelect={Boolean(selectedAccounts)}
+                        isSelected={isPickerMode ? (selectedAccounts?.includes(name) ?? selectedAccount === name) : selection.includes(name)}
+                        multiSelect={Boolean(selectedAccounts) || (selecting && canSelect)}
                         pickerMode={isPickerMode}
+                        outlined={!isPickerMode}
+                        compactIcon={!isPickerMode}
+                        disabled={selecting && !canSelect}
+                        onLongPress={canSelect ? () => {
+                          Keyboard.dismiss();
+                          toggleSelection(name);
+                        } : undefined}
                         onPress={() => {
                           if (onSelectAccount) {
                             onSelectAccount(name);
                             if (!selectedAccounts) onClose();
                             return;
                           }
-                          management.handleEditAccount(name);
+                          if (selecting) toggleSelection(name);
+                          else management.handleEditAccount(name);
                         }}
                         theme={theme}
                       />
                 </ManagementEntranceItem>
-              ))}
+                );
+              })}
             </View>
           )}
         </KeyboardAwareScrollView>
       </View>
 
       {!isPickerMode && (
-        <View
-          style={{
-            paddingHorizontal: 20,
-            paddingVertical: 12,
-            marginTop: "auto",
-            ...(embedded ? { alignSelf: "flex-end", maxWidth: 300, width: "100%" } : {}),
-          }}
-        >
+        <ManagementSelectionFooter count={selection.length} embedded={embedded}
+          onCancel={() => setSelection([])} onDelete={() => setBulkDeleteOpen(true)}>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add new account"
             onPress={management.handleAddNewAccount}
             disabled={management.iconOptions.length === 0}
             style={({ pressed }) => ({
@@ -330,6 +354,7 @@ function AccountListContent({
               paddingVertical: 14,
               paddingHorizontal: 20,
               borderRadius: embedded ? 28 : 14,
+              ...(embedded ? { marginLeft: "auto" } : {}),
               backgroundColor: c.primary,
               opacity: pressed
                 ? 0.75
@@ -349,8 +374,19 @@ function AccountListContent({
               Add new account
             </Text>
           </Pressable>
-        </View>
+        </ManagementSelectionFooter>
       )}
+      {!isPickerMode ? <ManagementBulkDeleteModal
+        entity="account"
+        visible={bulkDeleteOpen}
+        selected={selection}
+        onDismiss={() => setBulkDeleteOpen(false)}
+        onDeleted={() => setSelection([])}
+        getIcon={management.getAccountIcon}
+        getColor={management.getAccountColor}
+        loadUsage={loadAccountUsage}
+        deleteSelection={(workspaceId, names, destination) => dispatch(deleteAccountsAsync({ workspaceId, names, destination })).unwrap()}
+      /> : null}
       <SortOptionSheet
         visible={sortOpen}
         onDismiss={() => setSortOpen(false)}

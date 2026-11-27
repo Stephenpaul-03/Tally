@@ -145,13 +145,16 @@ test("older backups discard retired preferences and migrate page layouts implici
   Object.assign(backup.preferences, {
     addonsMinimalIconsEnabled: "false",
     addonsTonalSettingsCardsEnabled: "true",
+    appTabBarEnabled: "false",
+    transactionsDatePickerCalendarMode: "true",
     "tally.mainDesign.v1": '{"layout":"sage","style":"classic"}',
   });
   const validated = validateBackup(backup);
   assert.deepEqual(JSON.parse(validated.preferences["tally.pageLayouts.v1"]), {
     transactions: "modern", insights: "detailed",
   });
-  for (const key of ["addonsMinimalIconsEnabled", "addonsTonalSettingsCardsEnabled", "tally.mainDesign.v1", "tally.insightsStyle.v1"])
+  for (const key of ["addonsMinimalIconsEnabled", "addonsTonalSettingsCardsEnabled", "appTabBarEnabled",
+    "transactionsDatePickerCalendarMode", "tally.mainDesign.v1", "tally.insightsStyle.v1"])
     assert.equal(Object.hasOwn(validated.preferences, key), false);
   assert.equal(backup.preferences.addonsTonalSettingsCardsEnabled, "true");
 });

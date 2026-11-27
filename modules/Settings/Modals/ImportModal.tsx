@@ -1,3 +1,4 @@
+import { SettingsStaggerScrollView } from "@/components/animations/SettingsCardEntrance";
 import { SettingsSheetHandle } from "../Components/SettingsSheetHandle";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { backupFailure } from "@/modules/Backup/errors";
@@ -588,9 +589,9 @@ export function BackupImportModal({
       includeBottomInset={false}
     >
       <SettingsSheetHandle />
-      <SettingsHeader title="Import data" onBack={handleDismiss} modal />
+      <SettingsHeader title="Import data" searchTarget="Backup Import" onBack={handleDismiss} modal />
 
-      <ScrollView
+      <SettingsStaggerScrollView
         contentContainerStyle={[
           styles.scrollContent,
           { paddingBottom: 80 + insets.bottom },
@@ -851,7 +852,7 @@ export function BackupImportModal({
             ))}
           </View>
         )}
-      </ScrollView>
+      </SettingsStaggerScrollView>
 
       {/* ── Sticky CTA ── */}
       <View

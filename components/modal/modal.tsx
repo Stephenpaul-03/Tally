@@ -22,13 +22,15 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { InlineSettingsModalContext, SettingsDetailContext } from "@/modules/Settings/Layouts/SettingsDetailContext";
-import { SettingsCardEntranceProvider } from "@/components/animations/SettingsCardEntrance";
+import { SETTINGS_ENTRANCE_DURATION, SettingsCardEntranceProvider } from "@/components/animations/SettingsCardEntrance";
+import { SettingsSearchDestinationReady, SettingsSearchFocusContext, useSettingsSearchFocus } from "@/modules/Settings/Components/SettingsSearchFocus";
 
 type Presentation = "modal" | "sheet";
 type Props = {
@@ -65,7 +67,9 @@ export function AnimatedPaperModal(props: Props) {
   if (inline) {
     return props.visible ? (
       <InlineSettingsModalContext.Provider value={false}>
-        <View style={{ flex: 1, minHeight: 0 }}>{props.children}</View>
+        <SettingsCardEntranceProvider>
+          <View style={{ flex: 1, minHeight: 0 }}>{props.children}</View>
+        </SettingsCardEntranceProvider>
       </InlineSettingsModalContext.Provider>
     ) : null;
   }
@@ -128,6 +132,8 @@ function AnimatedPaperModalPresentation({
   const dismissRef = useRef(onDismiss);
   const hiddenRef = useRef(onHidden);
   const shownRef = useRef(onShown);
+  const searchFocus = useSettingsSearchFocus();
+  const [shown, setShown] = useState(false);
   const generation = useRef(0);
   const completedExit = useRef<number | null>(null);
   const processedVisibility = useRef<boolean | null>(null);
@@ -142,6 +148,9 @@ function AnimatedPaperModalPresentation({
   if (visible) lastChildren.current = children;
 
   const progress = useSharedValue(0);
+  const contentProgress = useSharedValue(reduceMotion ? 1 : 0);
+  const contentStarted = useRef(false);
+  useEffect(() => { if (reduceMotion) contentProgress.value = 1; }, [reduceMotion, contentProgress]);
   const panelHeight = useSharedValue(height);
   const travelDistance = useSharedValue(height);
   const exitHeight = useSharedValue(height);
@@ -175,7 +184,9 @@ function AnimatedPaperModalPresentation({
   }, [rendered]);
 
   const completeOpen = React.useCallback((token: number) => {
-    if (generation.current === token && visibleRef.current) shownRef.current?.();
+    if (generation.current !== token || !visibleRef.current) return;
+    setShown(true);
+    shownRef.current?.();
   }, []);
 
   const open = React.useCallback(() => {
@@ -183,18 +194,26 @@ function AnimatedPaperModalPresentation({
     openingPending.current = false;
     closing.value = false;
     const token = generation.current;
+    if (!contentStarted.current) {
+      contentStarted.current = true;
+      contentProgress.value = reduceMotion ? 1 : withDelay(65, withTiming(1, {
+        duration: SETTINGS_ENTRANCE_DURATION,
+        easing: Easing.linear,
+      }));
+    }
     progress.value = withTiming(1, {
       duration: reduceMotion ? 0 : animationDuration,
       easing: Easing.bezier(0.2, 0, 0, 1),
     }, (finished) => {
       if (finished) runOnJS(completeOpen)(token);
     });
-  }, [animationDuration, reduceMotion, progress, closing, completeOpen]);
+  }, [animationDuration, reduceMotion, progress, contentProgress, closing, completeOpen]);
 
   useEffect(() => {
     if (processedVisibility.current === visible) return;
     const previous = processedVisibility.current;
     processedVisibility.current = visible;
+    setShown(false);
     const token = ++generation.current;
     if (visible) {
       // A quick reopen continues from the current pixel offset.
@@ -211,6 +230,8 @@ function AnimatedPaperModalPresentation({
       closing.value = false;
       if (!renderedRef.current) {
         measured.current = 0;
+        contentStarted.current = false;
+        contentProgress.value = reduceMotion ? 1 : 0;
         openingPending.current = true;
         progress.value = 0;
         setRendered(true);
@@ -240,6 +261,7 @@ function AnimatedPaperModalPresentation({
     visible,
     height,
     travelDistance,
+    contentProgress,
     animationDuration,
     dismissDuration,
     reduceMotion,
@@ -373,9 +395,15 @@ function AnimatedPaperModalPresentation({
   );
 
   if (!rendered) return null;
-  const presentedChildren = <SettingsCardEntranceProvider>
-    {visible ? children : lastChildren.current}
-  </SettingsCardEntranceProvider>;
+  const presentedChildren = (
+    <SettingsSearchFocusContext.Provider value={searchFocus}>
+      <SettingsSearchDestinationReady.Provider value={visible && shown}>
+        <SettingsCardEntranceProvider modalProgress={contentProgress}>
+          {visible ? children : lastChildren.current}
+        </SettingsCardEntranceProvider>
+      </SettingsSearchDestinationReady.Provider>
+    </SettingsSearchFocusContext.Provider>
+  );
   return (
     <Portal>
       <View

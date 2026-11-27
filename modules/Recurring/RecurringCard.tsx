@@ -4,6 +4,7 @@ import { useTheme } from "react-native-paper";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import { DesignText as Text } from "@/components/DesignText";
 import { categoryTone } from "@/theme/sage";
+import { colorTreatment } from "@/theme/colorTreatment";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { ledgerMoney } from "@/modules/Main/presentation";
 import { frequencyLabel, localDate, type RecurringTemplate, type RecurringOccurrence } from "./model";
@@ -27,7 +28,8 @@ export function RecurringCard({ template, occurrence, compact = false, busy = fa
     borderBottomLeftRadius: 12, backgroundColor: c.surface }}>
     <Pressable accessibilityRole="button" accessibilityLabel={`View ${template.form.title} recurring schedule`} onPress={onPress} style={({ pressed }) => ({ gap: 12, opacity: pressed ? 0.7 : 1 })}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Icon name={template.icon as React.ComponentProps<typeof Icon>["name"]} size={24} color={ink} />
+        <Icon name={template.icon as React.ComponentProps<typeof Icon>["name"]} size={24}
+          color={colorTreatment(template.color, theme.dark, false, c.surface).foregroundColor} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "800", color: foreground }}>{template.form.title}</Text>
           <Text numberOfLines={1} style={{ fontSize: 12, color: secondary, opacity: 0.8 }}>{template.form.category} · {frequencyLabel(template.frequency)}</Text>

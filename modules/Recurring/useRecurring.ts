@@ -2,16 +2,23 @@ import React from "react";
 import { AppState } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
 import { useAppSelector } from "@/hooks/Redux";
-import { selectTransactions } from "@/modules/Core/Slices/TransactionSlice";
+import { selectCategoryColors, selectCategoryIcons, selectTransactions } from "@/modules/Core/Slices/TransactionSlice";
 import { subscribeRecurring } from "./events";
-import { loadRecurring } from "./repository";
+import { hasRecurringSchedules, loadRecurring } from "./repository";
 import { localDate, type RecurringOccurrence, type RecurringTemplate } from "./model";
 export function useRecurring(workspaceId: string, active = true) {
   const focused = useIsFocused();
   const transactions = useAppSelector(selectTransactions);
+  const categoryColors = useAppSelector(selectCategoryColors);
+  const categoryIcons = useAppSelector(selectCategoryIcons);
   const [revision, refresh] = React.useReducer(value => value + 1,0);
-  const [data,setData] = React.useState<{ workspaceId: string; templates: RecurringTemplate[]; occurrences: RecurringOccurrence[] }>({workspaceId,templates:[],occurrences:[]});
-  const [loading,setLoading] = React.useState(true), [error,setError] = React.useState("");
+  const [data,setData] = React.useState<{ workspaceId: string; templates: RecurringTemplate[]; occurrences: RecurringOccurrence[] } | null>(null);
+  const [error,setError] = React.useState("");
+  const loading = React.useMemo(() => {
+    if (!active || !workspaceId || data?.workspaceId === workspaceId || error) return false;
+    try { return hasRecurringSchedules(workspaceId); }
+    catch { return true; }
+  }, [active, workspaceId, data?.workspaceId, error]);
   React.useEffect(() => subscribeRecurring(refresh),[]);
   React.useEffect(() => {
     if (!active || !focused) return;
@@ -23,13 +30,11 @@ export function useRecurring(workspaceId: string, active = true) {
   React.useEffect(() => {
     if (!active || !focused || !workspaceId) return;
     let alive = true;
-    setLoading(true);
     void loadRecurring(workspaceId,localDate()).then(next => { if (alive) { setData({workspaceId,...next}); setError(""); } })
-      .catch(reason => { if (alive) setError(reason instanceof Error ? reason.message : "Could not load recurring transactions"); })
-      .finally(() => { if (alive) setLoading(false); });
+      .catch(reason => { if (alive) setError(reason instanceof Error ? reason.message : "Could not load recurring transactions"); });
     return () => { alive=false; };
-  },[workspaceId,active,focused,revision,transactions]);
-  const scoped = data.workspaceId === workspaceId ? data : { templates:[], occurrences:[] };
+  },[workspaceId,active,focused,revision,transactions,categoryColors,categoryIcons]);
+  const scoped = data?.workspaceId === workspaceId ? data : { templates:[], occurrences:[] };
   const actionable = scoped.occurrences.filter(occurrence => occurrence.status === "pending" && scoped.templates.some(template => template.id === occurrence.templateId && !template.paused));
   return { ...scoped, actionable, loading, error, refresh };
 }

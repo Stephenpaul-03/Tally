@@ -1,3 +1,4 @@
+import { useMainDesign } from "@/hooks/use-main-design";
 import { HomeRecurring } from "./HomeRecurring";
 import { HomeGoals } from "./HomeGoals";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
@@ -62,6 +63,7 @@ function HomePageContent({
   const tablet = useTabletLayout();
   const columns = useTabletLandscape();
   const homeCardShape = useHomeCardShape();
+  const { homePreferences: cards } = useMainDesign();
   const theme = useTheme<ExtendedMD3Theme>();
   const { colors: c } = theme;
   const { bottom } = useSafeAreaInsets();
@@ -141,19 +143,21 @@ function HomePageContent({
         </MainEntrance>
         <View style={{ flexDirection: columns ? "row" : "column", gap: 16, alignItems: "flex-start" }}>
         <View style={{ width: columns ? undefined : "100%", flex: columns ? 1 : undefined, minWidth: 0, gap: 14 }}>
-        <MainEntrance delay={110} duration={240} distance={8}>
+        {(!cards.welcome?.hidden || !cards.date?.hidden) && <MainEntrance key="greeting-row" delay={110} duration={240} distance={8}>
           <HomeGreetingCards
+            showGreeting={!cards.welcome?.hidden}
+            showDate={!cards.date?.hidden}
             active={active}
             onChooseMonth={() => setPicker(true)}
           />
-        </MainEntrance>
-        <MainEntrance delay={140} duration={240} distance={8}>
+        </MainEntrance>}
+        {!cards.balance?.hidden && <MainEntrance key="balance" delay={140} duration={240} distance={8}>
           <SpotlightTarget id="overview" enabled={active}>
               <View
                 style={[
                   s.hero,
                   homeCardShape("balance", 40),
-                  { backgroundColor: c.surface },
+                  { backgroundColor: c.surface, borderTopWidth: 2, borderTopColor: c.primaryContainer },
                 ]}
               >
                 <View style={s.between}>
@@ -274,19 +278,19 @@ function HomePageContent({
                 </View>
               </View>
           </SpotlightTarget>
-        </MainEntrance>
+        </MainEntrance>}
         </View>
         <View style={{ width: columns ? undefined : "100%", flex: columns ? 1 : undefined, minWidth: 0, gap: 14 }}>
-        <HomeGoals />
-        <HomeRecurring active={active} pagePan={pagePan} />
-        <MainEntrance delay={170} duration={240} distance={8}>
+        {!cards.goals?.hidden && <HomeGoals key="goals" compact={cards.goals?.compact} />}
+        {!cards.recurring?.hidden && <HomeRecurring key="recurring" active={active} pagePan={pagePan} compact={cards.recurring?.compact} />}
+        {!cards.recent?.hidden && <MainEntrance key="recent" delay={170} duration={240} distance={8}>
           <HomeAttention
             onTransaction={onEdit}
             raw={raw}
             month={month}
             currency={currency}
           />
-        </MainEntrance>
+        </MainEntrance>}
         </View>
         </View>
       </ScrollView>

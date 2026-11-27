@@ -37,6 +37,8 @@ export function HomeAttention({
             padding: 8,
             gap: 2,
             backgroundColor: tonalButtonSurface(theme),
+            borderTopWidth: 2,
+            borderTopColor: c.primaryContainer,
           }}
         >
           <Text

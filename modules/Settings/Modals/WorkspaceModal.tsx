@@ -1,6 +1,6 @@
 import { SettingsSheetHandle } from "../Components/SettingsSheetHandle";
 import { InlineSettingsModalContext } from "../Layouts/SettingsDetailContext";
-import { ManagementEntranceItem, useManagementEntranceProgress } from "@/components/animations/ManagementEntranceItem";
+import { SettingsStagger } from "@/components/animations/SettingsCardEntrance";
 import { settingsShape } from "@/theme/settingsShape";
 import { AlertModal } from "@/components/alert/AlertModal";
 import { EntityEditLayout, type IconGrid } from "@/components/EntityEditLayout";
@@ -23,8 +23,9 @@ import {
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Swipeable } from "react-native-gesture-handler";
+import { WORKSPACE_ACTION_WIDTH, WorkspaceSwipeRow, type WorkspaceSwipeRowHandle } from "../Components/WorkspaceSwipeRow";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { SettingsSearchHighlight } from "../Components/SettingsSearchHighlight";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import {
   ActivityIndicator,
@@ -286,7 +287,7 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [workspaceToEdit, setWorkspaceToEdit] = useState<Workspace>();
-  const firstSwipeableRef = React.useRef<any>(null);
+  const firstSwipeableRef = React.useRef<WorkspaceSwipeRowHandle>(null);
   const workspaceHintTimersRef = React.useRef<ReturnType<typeof setTimeout>[]>(
     [],
   );
@@ -307,6 +308,7 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
     : workspaces;
 
   const stopWorkspaceHint = React.useCallback(() => {
+    if (!workspaceHintTimersRef.current.length) return;
     workspaceHintTimersRef.current.forEach((timer) => clearTimeout(timer));
     workspaceHintTimersRef.current = [];
     firstSwipeableRef.current?.close();
@@ -326,7 +328,10 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
       setTimeout(() => firstSwipeableRef.current?.openRight(), 520),
       setTimeout(() => firstSwipeableRef.current?.close(), 1500),
       setTimeout(() => firstSwipeableRef.current?.openLeft(), 1950),
-      setTimeout(() => firstSwipeableRef.current?.close(), 2950),
+      setTimeout(() => {
+        firstSwipeableRef.current?.close();
+        workspaceHintTimersRef.current = [];
+      }, 2950),
     ];
     workspaceHintTimersRef.current = timers;
 
@@ -484,6 +489,7 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
             onSearchOpenChange={setSearchOpen}
             searchPlaceholder="Search workspaces"
             rightAccessoryBeforeSearch={
+              <SettingsSearchHighlight target="Add Workspace">
               <Pressable
                 accessibilityLabel="Add workspace"
                 accessibilityRole="button"
@@ -505,6 +511,7 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
                   color={theme.colors.onPrimary}
                 />
               </Pressable>
+              </SettingsSearchHighlight>
             }
             modal
           />
@@ -513,7 +520,7 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
               bottomOffset={96 + insets.bottom}
               contentContainerStyle={[
                 SettingsStyles.scrollContent,
-                { paddingBottom: 24 + insets.bottom },
+                { paddingBottom: 24 + insets.bottom, paddingHorizontal: 20, gap: 10 },
               ]}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
@@ -544,31 +551,20 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
                   </Text>
                 </View>
               ) : (
-                <WorkspaceListEntrance>
+                <SettingsStagger>
                   {visibleWorkspaces.map((workspace, workspaceIndex) => {
                     const active = activeWorkspaceId === workspace.id;
                     return (
-                      <View
+                      <WorkspaceSwipeRow
                         key={workspace.id}
+                        ref={workspaceIndex === 0 ? firstSwipeableRef : undefined}
                         onTouchStart={stopWorkspaceHint}
-                        style={[styles.swipeRowClip, settingsShape(theme)]}
+                        style={[settingsShape(theme), { backgroundColor: theme.colors.surface }]}
+                        leftColor={theme.colors.errorContainer}
+                        rightColor={theme.colors.primaryContainer}
+                        leftAction={renderDeleteAction(workspace)}
+                        rightAction={renderEditAction(workspace)}
                       >
-                        <Swipeable
-                          ref={
-                            workspaceIndex === 0
-                              ? (instance) => {
-                                  firstSwipeableRef.current = instance;
-                                }
-                              : undefined
-                          }
-                          animationOptions={{ speed: 5, bounciness: 0 }}
-                          overshootLeft={false}
-                          overshootRight={false}
-                          renderLeftActions={() =>
-                            renderDeleteAction(workspace)
-                          }
-                          renderRightActions={() => renderEditAction(workspace)}
-                        >
                           <Pressable
                             accessibilityRole="button"
                             accessibilityState={{ selected: active }}
@@ -578,7 +574,6 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
                                 : `Switch to ${workspace.name}`
                             }
                             disabled={active || Boolean(switchingWorkspaceId)}
-                            onPressIn={stopWorkspaceHint}
                             onPress={() =>
                               void finishWorkspaceSwitch(workspace)
                             }
@@ -586,8 +581,7 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
                               styles.workspaceRow,
                               settingsShape(theme),
                               {
-                                backgroundColor: theme.colors.surface,
-                                opacity: pressed ? 0.72 : 1,
+                                backgroundColor: pressed ? theme.colors.elevation.level1 : theme.colors.surface,
                               },
                             ]}
                           >
@@ -638,11 +632,10 @@ export function WorkspaceModal({ visible, onDismiss }: WorkspaceModalProps) {
                               </View>
                             </View>
                           </Pressable>
-                        </Swipeable>
-                      </View>
+                      </WorkspaceSwipeRow>
                     );
                   })}
-                </WorkspaceListEntrance>
+                </SettingsStagger>
               )}
               {!workspacesLoading && workspaces.length === 0 ? (
                 <View
@@ -813,17 +806,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     height: "100%",
     justifyContent: "center",
-    width: 80,
+    width: WORKSPACE_ACTION_WIDTH,
   },
   swipeActionLeft: {
     paddingRight: 16,
   },
   swipeActionRight: {
     paddingLeft: 16,
-  },
-  swipeRowClip: {
-    borderRadius: 16,
-    overflow: "hidden",
   },
   workspaceIcon: {
     alignItems: "center",
@@ -868,12 +857,3 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
 });
-
-function WorkspaceListEntrance({ children }: { children: React.ReactNode }) {
-  const progress = useManagementEntranceProgress();
-  return <View style={styles.workspaceList}>{React.Children.toArray(children).map((child, index) => (
-    <ManagementEntranceItem key={(child as React.ReactElement).key ?? index} progress={progress} index={index}>
-      {child}
-    </ManagementEntranceItem>
-  ))}</View>;
-}

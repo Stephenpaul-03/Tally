@@ -10,11 +10,13 @@ import { TouchableRipple, useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import { SettingsStyles } from "../Styles";
 import { SettingsDetailContext } from "../Layouts/SettingsDetailContext";
+import { SettingsSearchHighlight } from "./SettingsSearchHighlight";
 import { SettingsLayoutView } from "./SettingsLayoutView";
 
 type Props = {
   containerStyle?: StyleProp<ViewStyle>;
   title?: string;
+  searchTarget?: string;
   onBack?: () => void;
   centerContent?: React.ReactNode;
   rightAccessory?: React.ReactNode;
@@ -34,6 +36,7 @@ export function SettingsHeader({
   onBack,
   containerStyle,
   title = "Settings",
+  searchTarget = title,
   centerContent,
   rightAccessory,
   rightAccessoryBeforeSearch,
@@ -183,6 +186,7 @@ export function SettingsHeader({
         {centerContent ? (
           centerContent
         ) : (
+          <SettingsSearchHighlight target={searchTarget}>
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit={!embedded && true}
@@ -203,6 +207,7 @@ export function SettingsHeader({
           >
             {title}
           </Text>
+          </SettingsSearchHighlight>
         )}
       </View>
       {embedded ? <SettingsLayoutView style={{ flexShrink: 0, alignItems: "flex-start" }}>

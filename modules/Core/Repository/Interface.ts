@@ -69,6 +69,8 @@ export interface FinanceRepository {
   softDeleteCategory(id: number): Promise<void>;
 
   // Account methods
+  getAccountUsage(): Promise<{ name: string; count: number; schedules: number }[]>;
+  deleteAccounts(names: string[], destination?: string): Promise<void>;
   getAccounts(): Promise<Account[]>;
   getAccountByName(name: string): Promise<Account | null>;
   addAccount(name: string, icon?: string, color?: string): Promise<Account>;

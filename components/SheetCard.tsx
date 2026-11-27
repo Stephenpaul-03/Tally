@@ -35,7 +35,7 @@ function AnimatedSheetCard({ children, theme, style, progress, cardIndex, durati
   const childItems = flattenRows(children);
 
   return (
-    <ManagementEntranceItem progress={progress} index={cardIndex} duration={duration}
+    <ManagementEntranceItem progress={progress} index={cardIndex} duration={duration} animateLayout={false}
       style={[
         {
           marginHorizontal: 20,
@@ -63,6 +63,7 @@ function AnimatedSheetCard({ children, theme, style, progress, cardIndex, durati
           progress={progress}
           index={cardIndex + index + 1}
           duration={duration}
+          animateLayout={false}
         >
           {child}
         </ManagementEntranceItem>

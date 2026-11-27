@@ -1,6 +1,6 @@
 import { getAccountColor, getAccountIconName } from "@/utils/Helpers";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
-import { categoryTone } from "@/theme/sage";
+import { colorTreatment } from "@/theme/colorTreatment";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { recurringDate } from "./RecurringCard";
@@ -44,7 +44,7 @@ export function RecurringActions({ selection,onClose,occurrences }: { selection:
   try{await task();toast.success(message);onClose();}catch(error){toast.error(error instanceof Error?error.message:String(error));}finally{setBusy(false);}
  };
  const closeChild=()=>{setQuick(false);if(selection?.quick)onClose();};
- const [,ink]=categoryTone("",theme.dark,template.color);
+ const ink=colorTreatment(template.color,theme.dark,false,c.surface).foregroundColor;
  const heroBackground=c.surface;
  const heroText=c.onSurface;
  const history=occurrences.filter(item=>item.templateId===template.id).slice(0,12);

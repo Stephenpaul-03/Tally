@@ -124,9 +124,26 @@ function ModernTransactionPage(p: Props & { active: boolean }) {
       <Icon name={icon} size={21} color={c.onSurface} />
     </Pressable>
   );
+  const motionEnabled = useMotionEnabled();
+  const [searchFocused, setSearchFocused] = React.useState(false);
+  const [toolbarActionsWidth, setToolbarActionsWidth] = React.useState(0);
+  const searchFocus = useSharedValue(0);
+  React.useEffect(() => {
+    searchFocus.value = withTiming(searchFocused ? 1 : 0, { duration: motionEnabled ? 180 : 0 });
+  }, [motionEnabled, searchFocus, searchFocused]);
+  const toolbarActions = useAnimatedStyle(() => ({
+    width: toolbarActionsWidth ? toolbarActionsWidth * (1 - searchFocus.value) : undefined,
+    marginRight: 6 * (1 - searchFocus.value),
+    opacity: 1 - searchFocus.value,
+    transform: [{ translateY: -28 * searchFocus.value }],
+  }));
   const transactionTools = (
     <View style={[s.stickyTools, { backgroundColor: c.background }]}>
-      <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Animated.View style={[{ overflow: "hidden" }, toolbarActions]} pointerEvents={searchFocused ? "none" : "auto"}
+          accessibilityElementsHidden={searchFocused} importantForAccessibility={searchFocused ? "no-hide-descendants" : "auto"}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", width: toolbarActionsWidth || undefined }}
+          onLayout={event => { if (!toolbarActionsWidth) setToolbarActionsWidth(event.nativeEvent.layout.width); }}>
         {button("sort-variant", "Sort transactions", p.onSort)}
         {button("layers-triple-outline", "Group transactions", p.onGroup)}
         {button(
@@ -140,6 +157,8 @@ function ModernTransactionPage(p: Props & { active: boolean }) {
             flexDirection: "row", alignItems: "center", gap: 6, opacity: pressed ? 0.7 : 1 })}>
           <Icon name="plus" size={20} color={c.onPrimary} />{!hideLabels ? <Text style={{ fontSize: 14, fontWeight: "700", color: c.onPrimary }}>Add</Text> : null}
         </Pressable> : null}
+        </View>
+        </Animated.View>
         <View
           style={{
             flex: 1,
@@ -158,6 +177,8 @@ function ModernTransactionPage(p: Props & { active: boolean }) {
             placeholderTextColor={c.onSurfaceVariant}
             value={p.query}
             onChangeText={p.onQuery}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             style={{
               flex: 1,
               minWidth: 0,
@@ -384,9 +405,9 @@ export function SageMainScreen(p: Props) {
   const { activeTab, reportTab } = useAppShell();
   const { bottom } = useSafeAreaInsets();
   const reduceMotion = !useMotionEnabled();
-  const { tabBarEnabled, hideLabels } = useTabBarModePreference();
+  const { hideLabels } = useTabBarModePreference();
   const tabBarHidden = useTabBarHidden();
-  const showBottomBar = !sidebar && (tablet || tabBarEnabled) && !tabBarHidden;
+  const showBottomBar = !sidebar && !tabBarHidden;
 
   const position = useSharedValue(EXPRESSIVE_TABS.indexOf(activeTab));
   const navigationTarget = useSharedValue(EXPRESSIVE_TABS.indexOf(activeTab));

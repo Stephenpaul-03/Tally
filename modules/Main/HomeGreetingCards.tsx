@@ -10,8 +10,12 @@ import { useTabletLayout } from "@/hooks/use-tablet-layout";
 export function HomeGreetingCards({
   active,
   onChooseMonth,
+  showGreeting = true,
+  showDate = true,
 }: {
   active: boolean;
+  showGreeting?: boolean;
+  showDate?: boolean;
   onChooseMonth: () => void;
 }) {
   const theme = useTheme();
@@ -42,7 +46,7 @@ export function HomeGreetingCards({
       onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
       style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}
     >
-      <View
+      {showGreeting && <View key="welcome"
         style={{
           flex: 1,
           minWidth: 0,
@@ -50,12 +54,14 @@ export function HomeGreetingCards({
           padding: 14,
           ...homeCardShape("greeting"),
           backgroundColor: greetingBackground,
+          borderTopWidth: 2,
+          borderTopColor: theme.colors.primaryContainer,
           justifyContent: "center",
         }}
       >
         <HomeWelcome active={active} hour={now.getHours()} />
-      </View>
-      <Pressable
+      </View>}
+      {showDate && <Pressable key="date"
         onPress={onChooseMonth}
         accessibilityRole="button"
         accessibilityHint="Choose the month shown on Home"
@@ -113,7 +119,7 @@ export function HomeGreetingCards({
             year: "numeric",
           })}
         </Text>
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }

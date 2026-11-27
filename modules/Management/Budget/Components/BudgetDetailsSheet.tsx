@@ -114,7 +114,6 @@ export function BudgetDetailsSheet({
         borderTopLeftRadius: 40,
         borderTopRightRadius: 40,
         borderColor: border,
-        borderTopWidth: 0.5,
         maxHeight: "88%",
       }}
     >
@@ -128,7 +127,7 @@ export function BudgetDetailsSheet({
             style={{
               flexDirection: "row",
               alignItems: "center",
-              gap: 12,
+              gap: 8,
               flex: 1,
             }}
           >
@@ -137,6 +136,7 @@ export function BudgetDetailsSheet({
                 icon={icon as any}
                 color={color}
                 categoryName={name}
+                style={{ width: 24 }}
               />
             )}
             <View style={{ flex: 1, gap: 4 }}>

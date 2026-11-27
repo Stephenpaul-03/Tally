@@ -1,3 +1,4 @@
+import { useSettingsSearchFocus } from "../Components/SettingsSearchFocus";
 import { SettingsPage } from "@/modules/Settings/Components/SettingsPage";
 import { DesignModal } from "../Modals/DesignModal";
 import { SpotlightTarget } from "@/modules/Onboarding/SpotlightTour";
@@ -14,7 +15,7 @@ import {
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
-import { ScrollView, View } from "react-native";
+import { Keyboard, ScrollView, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { destinationModals, type InformationDestination } from "../Modals/destinationModals";
 import { SectionLabel } from "../Components/SectionLabel";
@@ -64,6 +65,7 @@ type SearchableSettingsScreen = Exclude<keyof SettingsStackParamList, never>;
 
 export function MainSettingsScreen() {
   const theme = useTheme();
+  const searchFocus = useSettingsSearchFocus();
   const [designOpen, setDesignOpen] = React.useState(false);
   const navigation =
     useNavigation<NativeStackNavigationProp<SettingsStackParamList>>();
@@ -150,7 +152,7 @@ export function MainSettingsScreen() {
       { id: "insights-grouping", icon: "layers-triple-outline", label: "Group similar entries in Insights",
         description: "Combine matching titles, categories and accounts in Insights",
         keywords: ["insights", "grouping", "similar", "matching", "entries"], onPress: openInterfaceModal },
-      { id:"recurring",icon:"calendar-refresh-outline",label:"Recurring",description:"Payment reminders and recurring schedules",keywords:["recurring","repeat","schedule","payments"],onPress:()=>navigation.navigate("Recurring") },
+      { id:"recurring",icon:"calendar-refresh-outline",label:"Recurring",description:"Payment reminders and recurring schedules",keywords:["recurring","repeat","schedule","payments"],onPress:()=>navigateToScreen("Recurring") },
       {
         id: "workspaces",
         icon: "briefcase-outline",
@@ -304,7 +306,7 @@ export function MainSettingsScreen() {
       {
         id: "amoled-mode",
         icon: "theme-light-dark",
-        label: "AMOLED Mode",
+        label: "AMOLED Dark Mode",
         description: "Use true black surfaces in dark mode",
         keywords: ["appearance", "theme", "dark", "black", "amoled"],
         onPress: openAppearanceModal,
@@ -322,22 +324,6 @@ export function MainSettingsScreen() {
           "bottom",
           "bar",
         ],
-        onPress: openInterfaceModal,
-      },
-      {
-        id: "bottom-bar",
-        icon: "dock-bottom",
-        label: "Bottom Bar",
-        description: "Show or hide the bottom navigation bar",
-        keywords: ["appearance", "interface", "bottom", "bar", "navigation"],
-        onPress: openInterfaceModal,
-      },
-      {
-        id: "date-picker",
-        icon: "calendar-outline",
-        label: "Date Picker",
-        description: "Choose the calendar picker layout",
-        keywords: ["appearance", "calendar", "date", "picker", "strip"],
         onPress: openInterfaceModal,
       },
       {
@@ -432,7 +418,6 @@ export function MainSettingsScreen() {
     ],
     [
       navigateToScreen,
-      navigation,
       openInformation,
       openAboutModal,
       openAppearanceModal,
@@ -480,6 +465,7 @@ export function MainSettingsScreen() {
         placeholder="Search settings"
       />
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={SettingsStyles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
@@ -494,7 +480,7 @@ export function MainSettingsScreen() {
                     icon={item.icon}
                     label={item.label}
                     description={item.description}
-                    onPress={item.onPress}
+                    onPress={() => { Keyboard.dismiss(); searchFocus?.reveal(item.label); item.onPress(); }}
                     theme={theme}
                   />
                 ))}

@@ -21,7 +21,6 @@ import Reanimated, {
   LinearTransition,
 } from "react-native-reanimated";
 import { useMotionEnabled } from "@/components/animations/Motion";
-import { categoryTone } from "@/theme/sage";
 import { DesignText as Text } from "@/components/DesignText";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
@@ -698,19 +697,21 @@ export function TransactionModal({
   );
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
-  const historySuggestion = useMemo(() => isOpen && !isViewMode && !isEditMode && formData.title.trim() ? suggestTransactionDetails(transactions, {
+  const historySuggestion = useMemo(() => isOpen && !isViewMode && formData.title.trim() ? suggestTransactionDetails(
+    isEditMode ? transactions.filter(row => row.id !== editingTransactionId) : transactions, {
     title: formData.title, type: formData.type, currency: formData.currencyCode || activeWorkspace?.currencyCode || "INR",
     fallbackCurrency: activeWorkspace?.currencyCode || "INR",
     categories: formData.type === "income" ? activeIncomeCategories : activeExpenseCategories,
     accounts: activeAccounts,
-  }) : null, [isOpen, isViewMode, isEditMode, transactions, formData.title, formData.type, formData.currencyCode, activeWorkspace?.currencyCode,
+  }) : null, [isOpen, isViewMode, isEditMode, editingTransactionId, transactions, formData.title, formData.type, formData.currencyCode, activeWorkspace?.currencyCode,
     activeIncomeCategories, activeExpenseCategories, activeAccounts]);
   const historyKey = historySuggestion ? JSON.stringify([formData.title.trim().toLowerCase(), formData.type,
     formData.currencyCode, historySuggestion.category, historySuggestion.account]) : "";
   const [appliedHistoryKey, setAppliedHistoryKey] = useState("");
-  const hasHistorySuggestion = Boolean(historySuggestion && !isViewMode && !isEditMode);
   const historyApplied = Boolean(historySuggestion && historyKey === appliedHistoryKey
     && formData.category === historySuggestion.category && formData.account === historySuggestion.account);
+  const hasHistorySuggestion = Boolean(historySuggestion && (!isEditMode || historyApplied ||
+    formData.category !== historySuggestion.category || formData.account !== historySuggestion.account));
   React.useEffect(() => {
     setAppliedHistoryKey("");
     if (isOpen && hasHistorySuggestion) {
@@ -759,16 +760,8 @@ export function TransactionModal({
     formData.type,
     categoryColors,
   );
-  const [categoryBackground, categoryForeground] = categoryTone(
-    selectedCategory,
-    theme.dark,
-    selectedCategoryColor,
-  );
-  const [accountBackground, accountForeground] = categoryTone(
-    "",
-    theme.dark,
-    selectedAccountColor,
-  );
+  const pillBackground = tonalButtonSurface(theme);
+  const pillForeground = theme.colors.onSurface;
   const amountIsZero = !amountString || Number(amountString) === 0;
   const amountColor = errors.amount
     ? theme.colors.error
@@ -1063,7 +1056,7 @@ export function TransactionModal({
             style={({ pressed }) => [
               mainContent.iosCategoryPill,
               tabletEditor && { maxWidth: 220, flexShrink: 1 },
-              { backgroundColor: categoryBackground },
+              { backgroundColor: pillBackground },
               { opacity: pressed ? 0.72 : 1 },
             ]}
           >
@@ -1079,7 +1072,7 @@ export function TransactionModal({
               numberOfLines={1}
               style={[
                 mainContent.iosCategoryText,
-                { color: categoryForeground },
+                { color: pillForeground },
               ]}
             >
               {selectedCategory || "Category"}
@@ -1104,7 +1097,7 @@ export function TransactionModal({
             style={({ pressed }) => [
               mainContent.iosAccountPill,
               tabletEditor && { maxWidth: 180, flexShrink: 1 },
-              { backgroundColor: accountBackground },
+              { backgroundColor: pillBackground },
               { opacity: pressed ? 0.72 : 1 },
             ]}
           >
@@ -1120,7 +1113,7 @@ export function TransactionModal({
                 numberOfLines={1}
                 style={[
                   mainContent.iosAccountName,
-                  { color: accountForeground },
+                  { color: pillForeground },
                 ]}
               >
                 {selectedAccountValue}
@@ -1180,6 +1173,11 @@ export function TransactionModal({
             style={mainContent.iosAmount}
             currencyControl={renderCurrencyControl}
           />
+          {isViewMode ? (formData.notes?.trim() ? <View style={{ alignSelf: "center", maxWidth: "100%", paddingHorizontal: 12,
+            paddingVertical: 7, flexDirection: "row", alignItems: "flex-start", gap: 6, borderRadius: 14, backgroundColor: pillBackground }}>
+            <MaterialCommunityIcons name="note-text-outline" size={15} color={theme.colors.onSurfaceVariant} />
+            <Text style={{ flexShrink: 1, color: theme.colors.onSurface }}>{formData.notes?.trim()}</Text>
+          </View> : null) : (
           <View
             style={{ width: "100%", alignItems: "center" }}
             onLayout={(e) => {
@@ -1254,6 +1252,7 @@ export function TransactionModal({
               </View>
             </Reanimated.View>
           </View>
+          )}
         </View>
 
   </>);
@@ -1319,6 +1318,7 @@ export function TransactionModal({
                   visible={isOpen && !amountSession.open && !recurringExpanded} applied={historyApplied}
                   availableWidth={Math.max(0, controlsWidth - (recurringOccurrence ? 60 : 68 + (recurringEnabled ? RECURRING_PILL_WIDTH : 44)))}
                   category={historySuggestion.category} account={historySuggestion.account}
+                  currentCategory={formData.category} currentAccount={formData.account}
                   categoryColor={getCategoryColor(historySuggestion.category, formData.type, categoryColors)}
                   categoryIcon={getCategoryIconName(historySuggestion.category, formData.type, categoryIcons) as React.ComponentProps<typeof MaterialCommunityIcons>["name"]}
                   accountColor={getAccountColor(historySuggestion.account, accountColors)}
@@ -1447,40 +1447,7 @@ export function TransactionModal({
           <MaterialCommunityIcons name={updateFutureAmount ? "check" : "update"} size={17} color={updateFutureAmount ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant} />
           <Text style={{ fontSize: 11, fontWeight: "700", color: updateFutureAmount ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant }}>Future</Text>
         </Pressable> : <>
-        {isViewMode && !readOnlyTransaction ? (
-          <Animated.View
-            style={{
-              marginLeft: "auto",
-              opacity: modeTransition,
-              transform: [
-                {
-                  scale: modeTransition.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.72, 1],
-                  }),
-                },
-              ],
-            }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Edit transaction title and details"
-              onPress={handleSwitchToEdit}
-              style={({ pressed }) => [
-                mainContent.iosCircleButton,
-                { opacity: pressed ? 0.68 : 1 },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="pencil-outline"
-                size={23}
-                color={theme.colors.primary}
-              />
-            </Pressable>
-          </Animated.View>
-        ) : (
-          <View style={mainContent.iosTopSpacer} />
-        )}
+        <View style={mainContent.iosTopSpacer} />
 
         {!readOnlyTransaction && (isEditMode || isViewMode || Boolean(activeDraft)) ? (
           <Pressable
@@ -1518,7 +1485,14 @@ export function TransactionModal({
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             {dateControl}<View style={{ flex: 1, minWidth: 0 }}>{titleSection}</View>{saveControl}
           </View>
-        </View> : <>{categorySection}{amountSection}{titleSection}{keypadSection}{footerSection}</>}
+        </View> : <>{categorySection}{isViewMode ? <>{titleSection}{amountSection}</> : <>{amountSection}{titleSection}</>}{keypadSection}{footerSection}</>}
+        {isViewMode && !readOnlyTransaction ? <Pressable accessibilityRole="button" accessibilityLabel="Edit transaction"
+          onPress={handleSwitchToEdit} style={({ pressed }) => ({ alignSelf: "stretch", minHeight: 52, marginTop: 14,
+            alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, borderRadius: 22,
+            backgroundColor: theme.colors.primary, opacity: pressed ? 0.7 : 1 })}>
+          <MaterialCommunityIcons name="pencil-outline" size={20} color={theme.colors.onPrimary} />
+          <Text style={{ color: theme.colors.onPrimary, fontWeight: "800" }}>Edit transaction</Text>
+        </Pressable> : null}
       </View>
 
       <LazyModalContent visible={isDatePickerOpen}>

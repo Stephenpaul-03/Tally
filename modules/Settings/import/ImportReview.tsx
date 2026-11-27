@@ -1,3 +1,4 @@
+import { SettingsEntranceItem, SettingsStaggerScrollView } from "@/components/animations/SettingsCardEntrance";
 import { sortCategories } from "@/utils/category-order";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
 import { AnimatedPaperModal } from "@/components/modal/modal";
@@ -6,11 +7,12 @@ import { typography } from "@/theme/typography";
 import { getAccountColor, getAccountIconName, getCategoryColor, getCategoryIconName } from "@/utils/Helpers";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { FlatList, Pressable, ScrollView, View } from "react-native";
-import { Button, Switch, TextInput, useTheme } from "react-native-paper";
+import { FlatList, Pressable, View } from "react-native";
+import { Button, TextInput, useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import { useModalInsets } from "@/hooks/use-modal-insets";
 import { SettingsHeader } from "../Components/SettingsHeader";
+import { SettingsSwitch } from "../Components/SettingsSwitch";
 import { applyImportChoice, categoryNames, exactName, needsAccount, needsCategory, needsReview, type ImportCatalog, type ImportRow } from "@/modules/Core/import/validation";
 
 type Props = { visible: boolean; onDismiss: () => void; rows: ImportRow[]; catalog: ImportCatalog; onChange: (rows: ImportRow[]) => void };
@@ -69,48 +71,48 @@ export function ImportReviewModal({ visible, onDismiss, rows, catalog, onChange 
   return <>
     <AnimatedPaperModal visible={visible} onDismiss={dismiss} presentation="sheet" contentWrapperStyle={{ flex: 1 }} contentContainerStyle={{ backgroundColor: theme.colors.background, height: "90%", borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: "hidden" }} includeBottomInset={false}>
       <SettingsHeader title="Review transactions" onBack={dismiss} modal />
-      <View style={{ paddingHorizontal: 20, paddingBottom: 12, gap: 12 }}>
+      <SettingsEntranceItem index={0} style={{ paddingHorizontal: 20, paddingBottom: 12, gap: 12 }}>
         <Text style={{ color: theme.colors.onSurfaceVariant }}>{rows.length - pending.length} of {rows.length} ready. Every transaction needs a category and a payment account.</Text>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Button compact mode={!showAll ? "contained-tonal" : "text"} onPress={() => setShowAll(false)}>To fix · {pending.length}</Button>
           <Button compact mode={showAll ? "contained-tonal" : "text"} onPress={() => setShowAll(true)}>All · {rows.length}</Button>
         </View>
-      </View>
+      </SettingsEntranceItem>
       <FlatList style={{ flex: 1 }} data={showAll ? rows : pending} keyExtractor={row => String(row.rowNumber)} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 20, paddingTop: 0, gap: 12, flexGrow: 1 }}
-        ListEmptyComponent={<View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 16 }}>
+        ListEmptyComponent={<SettingsEntranceItem index={1} style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 16 }}>
           <MaterialCommunityIcons name="check-circle-outline" size={40} color={theme.colors.primary} />
           <Text style={{ ...typography.editorial.sectionLabel, fontSize: 22 }}>Everything has a home.</Text>
           <Text style={{ color: theme.colors.onSurfaceVariant }}>Your transactions are ready to import.</Text>
-        </View>}
-        renderItem={({ item: row }) => <View style={{ backgroundColor: theme.colors.surface, borderRadius: 20, padding: 16 }}>
+        </SettingsEntranceItem>}
+        renderItem={({ item: row, index }) => <SettingsEntranceItem index={index + 1} style={{ backgroundColor: theme.colors.surface, borderRadius: 20, padding: 16 }}>
           <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingBottom: 10 }}>
             <CategoryIconBadge icon={row.transaction.type === "income" ? "arrow-bottom-left" : "arrow-top-right"} color={row.transaction.type === "income" ? "#00CF7D" : "#FF626B"} />
             <View style={{ flex: 1, gap: 4 }}><Text style={{ fontWeight: "600" }}>{row.transaction.title}</Text><Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>Row {row.rowNumber} · {row.transaction.date}</Text></View>
             <Text style={{ fontWeight: "600" }}>{row.transaction.currencySymbol ?? ""}{row.transaction.amount.toLocaleString()}</Text>
           </View>
           {fieldRow(row, "category")}{fieldRow(row, "account")}
-        </View>} />
+        </SettingsEntranceItem>} />
       <View style={{ padding: 20, paddingBottom: Math.max(20, insets.bottom), borderTopWidth: .5, borderColor: theme.colors.outlineVariant }}>
         <Button mode="contained" onPress={dismiss}>{pending.length ? "Save review and go back" : "Done"}</Button>
       </View>
     </AnimatedPaperModal>
     <AnimatedPaperModal visible={visible && !!selection} onDismiss={() => setSelection(null)} presentation="sheet" keyboardAware contentContainerStyle={{ backgroundColor: theme.colors.background, maxHeight: "85%", borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: "hidden" }}>
       <SettingsHeader title={isCategory ? "Choose category" : "Payment account"} onBack={() => setSelection(null)} modal />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 14 }}>
-        <Text style={{ fontWeight: "600" }}>{selected?.transaction.title}</Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <View style={{ flex: 1, gap: 4 }}><Text>Apply to matching transactions</Text><Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>Off applies this choice to this transaction only.</Text></View>
-          <Switch value={matching} onValueChange={setMatching} accessibilityLabel="Apply this choice to matching transactions" />
-        </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {selected ? options.map(option => <View key={option} style={{ width: "48%" }}><CategoryTile name={option} icon={iconFor(option, isCategory, selected)} color={colorFor(option, isCategory, selected)} showTransactionLabel={false} pickerMode isSelected={selected.transaction[selection!.field] === option} theme={theme} onPress={() => apply(option)} /></View>) : null}
-        </View>
-        <Text style={{ ...typography.editorial.sectionLabel, fontSize: 18, marginTop: 8 }}>Or create a new one</Text>
-        <TextInput mode="outlined" label={isCategory ? "Category name" : "Payment account name"} value={name} onChangeText={setName} maxLength={50} left={<TextInput.Icon icon={isCategory ? "tag-plus-outline" : "wallet-plus-outline"} />} />
-        <Button mode="contained" icon="plus" disabled={!name.trim()} onPress={() => apply(name)}>Use {name.trim() || "new item"}</Button>
-        <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>New items are created only when you confirm the import.</Text>
-      </ScrollView>
+      <SettingsStaggerScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 14 }}>
+          <Text style={{ fontWeight: "600" }}>{selected?.transaction.title}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ flex: 1, gap: 4 }}><Text>Apply to matching transactions</Text><Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>Off applies this choice to this transaction only.</Text></View>
+            <SettingsSwitch value={matching} onValueChange={setMatching} accessibilityLabel="Apply this choice to matching transactions" />
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {selected ? options.map(option => <View key={option} style={{ width: "48%" }}><CategoryTile name={option} icon={iconFor(option, isCategory, selected)} color={colorFor(option, isCategory, selected)} showTransactionLabel={false} pickerMode isSelected={selected.transaction[selection!.field] === option} theme={theme} onPress={() => apply(option)} /></View>) : null}
+          </View>
+          <Text style={{ ...typography.editorial.sectionLabel, fontSize: 18, marginTop: 8 }}>Or create a new one</Text>
+          <TextInput mode="outlined" label={isCategory ? "Category name" : "Payment account name"} value={name} onChangeText={setName} maxLength={50} left={<TextInput.Icon icon={isCategory ? "tag-plus-outline" : "wallet-plus-outline"} />} />
+          <Button mode="contained" icon="plus" disabled={!name.trim()} onPress={() => apply(name)}>Use {name.trim() || "new item"}</Button>
+          <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>New items are created only when you confirm the import.</Text>
+      </SettingsStaggerScrollView>
     </AnimatedPaperModal>
   </>;
 }

@@ -9,7 +9,7 @@ import { RecurringActions, type RecurringSelection } from "@/modules/Recurring/R
 import { RecurringCard } from "@/modules/Recurring/RecurringCard";
 import { toast } from "@/components/toast/ToastProvider";
 
-export function HomeRecurring({ active, pagePan }: { active: boolean; pagePan: ReturnType<typeof Gesture.Pan> }) {
+export function HomeRecurring({ active, pagePan, compact = false }: { active: boolean; compact?: boolean; pagePan: ReturnType<typeof Gesture.Pan> }) {
   const workspace = useAppSelector(selectActiveWorkspace);
   const data = useRecurring(workspace?.id || "", active);
   const [selection, setSelection] = React.useState<RecurringSelection | null>(null);
@@ -20,8 +20,8 @@ export function HomeRecurring({ active, pagePan }: { active: boolean; pagePan: R
         {data.actionable.slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate)).map(occurrence => {
           const template = data.templates.find(item => item.id === occurrence.templateId)!;
           const key = `${template.id}:${occurrence.dueDate}`;
-          return <View key={key} style={{ width: 290 }}>
-            <RecurringCard compact template={template} occurrence={occurrence} busy={skipping === key}
+          return <View key={key} style={{ width: compact ? 250 : 318 }}>
+            <RecurringCard compact={compact} template={template} occurrence={occurrence} busy={skipping === key}
               onPress={() => setSelection({ template, occurrence })} onAdd={() => setSelection({ template, occurrence, quick: true })}
               onSkip={async () => {
                 setSkipping(key);

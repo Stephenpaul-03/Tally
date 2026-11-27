@@ -412,7 +412,7 @@ export const budgetStyles = StyleSheet.create({
     alignItems: "center",
     flex: 1,
     flexDirection: "row",
-    gap: 12,
+    gap: 8,
     minWidth: 0,
   },
   accountLikeIconBadge: {

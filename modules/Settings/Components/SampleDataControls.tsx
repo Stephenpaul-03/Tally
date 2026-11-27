@@ -29,7 +29,7 @@ export function SampleDataControls() {
     }
   };
   return <View style={{ gap: 8, paddingVertical: 12 }}>
-    <Text style={mutedStyle}>Preview insights · Development only</Text>
+    <Text style={mutedStyle}>Sample data for Insights</Text>
     <Text style={mutedStyle}>Sample income and spending for this month and the previous two months, using your categories, accounts, and currency. Your existing entries and budgets are kept.</Text>
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       <Button mode="outlined" icon="database-plus-outline" loading={action === "load"}

@@ -79,11 +79,12 @@ export function useCategoryManagement(activeTab: TransactionType) {
     setIsEditOpen(true);
   };
 
-  const handleEditCategory = (name: string) => {
+  const handleEditCategory = (name: string, type: TransactionType = selectedType) => {
     handleCancelDeleteCategory();
-    const icon = getCategoryIcon(name, selectedType);
-    const color = getCategoryColorForType(name, selectedType);
-    setEditingCategory({ name, icon, color, type: selectedType });
+    const icon = getCategoryIcon(name, type);
+    const color = getCategoryColorForType(name, type);
+    setSelectedType(type);
+    setEditingCategory({ name, icon, color, type });
     setIsEditOpen(true);
   };
 

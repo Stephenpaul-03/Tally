@@ -7,8 +7,7 @@ import {
   type WorkspaceCurrency,
 } from "@/components/CurrencyPickerField";
 import { SettingsPage } from "@/modules/Settings/Components/SettingsPage";
-import { useManagementEntrance } from "@/components/animations/UseManagementEntrance";
-import type { useStagger } from "@/components/animations/UseStagger";
+import { SettingsEntranceItem, SettingsStagger } from "@/components/animations/SettingsCardEntrance";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { ActionRow } from "@/components/ActionRow";
 import { AnimatedPaperModal } from "@/components/modal/modal";
@@ -201,7 +200,6 @@ const clampPercent = (value: number) =>
   Math.max(0, Math.min(100, Math.round(value)));
 
 export function DefaultsScreen() {
-  const { getAnimStyle } = useManagementEntrance(10);
   const theme = useTheme<ExtendedMD3Theme>();
   const navigation =
     useNavigation<NativeStackNavigationProp<SettingsStackParamList>>();
@@ -544,46 +542,16 @@ export function DefaultsScreen() {
             </SheetCard>
           </>
         ) : (
-          <>
-            <SectionLabel label="Transactions" />
-            <View style={styles.grid}>
-              {rows
-                .filter((item) => item.section === "Transactions")
-                .map((item, index) => (
-                  <DefaultOptionTile
-                    key={item.id}
-                    {...item}
-                    animationStyle={getAnimStyle(index)}
-                  />
+          (["Transactions", "Budget", "Sort"] as const).map(section => (
+            <React.Fragment key={section}>
+              <SectionLabel label={section} />
+              <View style={styles.grid}>
+                {rows.filter(item => item.section === section).map(item => (
+                  <DefaultOptionTile key={item.id} {...item} />
                 ))}
-            </View>
-
-            <SectionLabel label="Budget" />
-            <View style={styles.grid}>
-              {rows
-                .filter((item) => item.section === "Budget")
-                .map((item, index) => (
-                  <DefaultOptionTile
-                    key={item.id}
-                    {...item}
-                    animationStyle={getAnimStyle(index + 4)}
-                  />
-                ))}
-            </View>
-
-            <SectionLabel label="Sort" />
-            <View style={styles.grid}>
-              {rows
-                .filter((item) => item.section === "Sort")
-                .map((item, index) => (
-                  <DefaultOptionTile
-                    key={item.id}
-                    {...item}
-                    animationStyle={getAnimStyle(index + 6)}
-                  />
-                ))}
-            </View>
-          </>
+              </View>
+            </React.Fragment>
+          ))
         )}
       </ScrollView>
 
@@ -706,7 +674,6 @@ function SortDefaultsModal({
           direction: direction,
         }}
         onChange={(next) => onApply(next.field, next.direction)}
-        onReset={() => undefined}
         onDismiss={onDismiss}
       />
     );
@@ -725,7 +692,6 @@ function SortDefaultsModal({
       resetDirection={displayedKind === "budget" ? "desc" : "asc"}
       onChange={(next) => onApply(next)}
       onDismiss={onDismiss}
-      applyLabel="Save default"
       onApply={(next, nextDirection) => onApply(next, nextDirection)}
     />
   );
@@ -871,86 +837,88 @@ function BudgetThresholdModal({
         </Pressable>
       </View>
 
-      <View style={styles.thresholdSectionRow}>
-        <Text
-          style={[
-            styles.modalSectionLabel,
-            { color: theme.colors.onSurfaceVariant },
+      <SettingsStagger>
+        <View style={styles.thresholdSectionRow}>
+          <Text
+            style={[
+              styles.modalSectionLabel,
+              { color: theme.colors.onSurfaceVariant },
+            ]}
+          >
+            THRESHOLD
+          </Text>
+          <Text
+            style={[
+              styles.thresholdSectionValue,
+              { color: theme.colors.onSurface },
+            ]}
+          >
+            {displayedThreshold === "safeBelow" ? safeBelow : nearlyEmptyFrom}%
+          </Text>
+        </View>
+        {displayedThreshold === "safeBelow" ? (
+          <ThresholdSlider
+            value={safeBelow}
+            accent="#2E7D32"
+            onChange={changeSafeBelow}
+            minimumValue={0}
+            maximumValue={nearlyEmptyFrom}
+            onSlidingComplete={() => {
+              if (safeBelow === nearlyEmptyFrom) playWiggle();
+            }}
+            wiggleStyle={wiggleStyle}
+          />
+        ) : (
+          <ThresholdSlider
+            value={nearlyEmptyFrom}
+            accent="#C77700"
+            onChange={changeNearlyEmptyFrom}
+            minimumValue={safeBelow}
+            maximumValue={100}
+            onSlidingComplete={() => {
+              if (nearlyEmptyFrom === safeBelow) playWiggle();
+            }}
+            wiggleStyle={wiggleStyle}
+          />
+        )}
+
+        <Text style={styles.thresholdHint}>
+          {displayedThreshold === "safeBelow"
+            ? "Allowed up to the lower limit of Nearly empty (" +
+              nearlyEmptyFrom +
+              "%)."
+            : "Allowed down to the upper limit of Safe (" + safeBelow + "%)."}
+        </Text>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Save budget thresholds"
+          onPress={() =>
+            onSave(
+              displayedThreshold,
+              displayedThreshold === "safeBelow" ? safeBelow : nearlyEmptyFrom,
+            )
+          }
+          style={({ pressed }) => [
+            styles.saveButton,
+            {
+              backgroundColor: theme.colors.primary,
+              opacity: pressed ? 0.8 : 1,
+            },
           ]}
         >
-          THRESHOLD
-        </Text>
-        <Text
-          style={[
-            styles.thresholdSectionValue,
-            { color: theme.colors.onSurface },
-          ]}
-        >
-          {displayedThreshold === "safeBelow" ? safeBelow : nearlyEmptyFrom}%
-        </Text>
-      </View>
-      {displayedThreshold === "safeBelow" ? (
-        <ThresholdSlider
-          value={safeBelow}
-          accent="#2E7D32"
-          onChange={changeSafeBelow}
-          minimumValue={0}
-          maximumValue={nearlyEmptyFrom}
-          onSlidingComplete={() => {
-            if (safeBelow === nearlyEmptyFrom) playWiggle();
-          }}
-          wiggleStyle={wiggleStyle}
-        />
-      ) : (
-        <ThresholdSlider
-          value={nearlyEmptyFrom}
-          accent="#C77700"
-          onChange={changeNearlyEmptyFrom}
-          minimumValue={safeBelow}
-          maximumValue={100}
-          onSlidingComplete={() => {
-            if (nearlyEmptyFrom === safeBelow) playWiggle();
-          }}
-          wiggleStyle={wiggleStyle}
-        />
-      )}
-
-      <Text style={styles.thresholdHint}>
-        {displayedThreshold === "safeBelow"
-          ? "Allowed up to the lower limit of Nearly empty (" +
-            nearlyEmptyFrom +
-            "%)."
-          : "Allowed down to the upper limit of Safe (" + safeBelow + "%)."}
-      </Text>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Save budget thresholds"
-        onPress={() =>
-          onSave(
-            displayedThreshold,
-            displayedThreshold === "safeBelow" ? safeBelow : nearlyEmptyFrom,
-          )
-        }
-        style={({ pressed }) => [
-          styles.saveButton,
-          {
-            backgroundColor: theme.colors.primary,
-            opacity: pressed ? 0.8 : 1,
-          },
-        ]}
-      >
-        <MaterialCommunityIcons
-          name="check"
-          size={22}
-          color={theme.colors.onPrimary}
-        />
-        <Text
-          style={[styles.saveButtonText, { color: theme.colors.onPrimary }]}
-        >
-          SAVE
-        </Text>
-      </Pressable>
+          <MaterialCommunityIcons
+            name="check"
+            size={22}
+            color={theme.colors.onPrimary}
+          />
+          <Text
+            style={[styles.saveButtonText, { color: theme.colors.onPrimary }]}
+          >
+            SAVE
+          </Text>
+        </Pressable>
+      </SettingsStagger>
     </AnimatedPaperModal>
   );
 }
@@ -1010,7 +978,6 @@ function DefaultOptionTile({
   onPress,
   value,
   valueIcon,
-  animationStyle,
 }: {
   icon: string;
   iconText?: string;
@@ -1019,11 +986,10 @@ function DefaultOptionTile({
   onPress: () => void;
   value: string;
   valueIcon?: string;
-  animationStyle: ReturnType<ReturnType<typeof useStagger>["getAnimStyle"]>;
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
   return (
-    <Animated.View style={[styles.tileAnimated, animationStyle]}>
+    <SettingsEntranceItem style={styles.tileAnimated}>
       <Pressable
         accessibilityRole="button"
         onPress={onPress}
@@ -1110,7 +1076,7 @@ function DefaultOptionTile({
           style={styles.tileChevron}
         />
       </Pressable>
-    </Animated.View>
+    </SettingsEntranceItem>
   );
 }
 

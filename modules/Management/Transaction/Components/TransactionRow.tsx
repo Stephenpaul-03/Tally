@@ -39,6 +39,7 @@ interface TransactionRowProps {
   onEdit?: () => void;
   isLast?: boolean;
   grouped?: boolean;
+  ledgerDetails?: boolean;
   showDivider?: boolean;
   groupPosition?: TransactionGroupPosition;
   secondaryLabelMode?: SecondaryLabelMode;
@@ -52,6 +53,7 @@ function TransactionRowComponent({
   transaction,
   onPressTransaction,
   grouped = false,
+  ledgerDetails = false,
   showDivider = false,
   groupPosition,
   secondaryLabelMode = "time",
@@ -138,8 +140,8 @@ function TransactionRowComponent({
         style={[
           styles.touchable,
           {
-            borderRadius: 8,
-            ...(groupPosition === "last" || groupPosition === "single"
+            borderRadius: ledgerDetails ? 18 : 8,
+            ...(!ledgerDetails && (groupPosition === "last" || groupPosition === "single")
               ? { borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }
               : {}),
             backgroundColor: transactionRowSurface(theme),
@@ -187,8 +189,14 @@ function TransactionRowComponent({
                   color: theme.colors.onSurfaceVariant,
                 }}
               >
-                {[meta, secondaryMetaLabel].filter(Boolean).join(" · ")}
+                {ledgerDetails ? meta : [meta, secondaryMetaLabel].filter(Boolean).join(" · ")}
               </RowDateText>
+              {ledgerDetails && <RowDateText numberOfLines={1} style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>
+                {secondaryMetaLabel}
+              </RowDateText>}
+              {ledgerDetails && transaction.notes?.trim() ? <RowDateText numberOfLines={1} style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>
+                <MaterialCommunityIcons name="note-text-outline" size={12} /> {transaction.notes.trim()}
+              </RowDateText> : null}
             </View>
             <RowDesignText
               numberOfLines={1}
@@ -234,6 +242,7 @@ function areTransactionRowPropsEqual(
   return (
     previous.transaction === next.transaction &&
     previous.grouped === next.grouped &&
+    previous.ledgerDetails === next.ledgerDetails &&
     previous.showDivider === next.showDivider &&
     previous.groupPosition === next.groupPosition &&
     previous.secondaryLabelMode === next.secondaryLabelMode &&

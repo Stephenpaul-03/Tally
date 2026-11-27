@@ -1,4 +1,5 @@
 import { ledgerMoney } from "@/modules/Main/presentation";
+import { SettingsAddFab } from "@/modules/Settings/Components/SettingsAddFab";
 import { GoalCard, GoalsEmptyCard } from "./GoalCard";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import React from "react";
@@ -186,21 +187,32 @@ export function GoalsScreen() {
       setCalendar(false);
     }
   };
+  const savings = new Map<string, { saved: number; target: number; symbol: string }>();
+  for (const goal of goals) {
+    const total = savings.get(goal.currencyCode) ?? { saved: 0, target: 0, symbol: goal.currencySymbol };
+    total.saved += goal.saved;
+    total.target += goal.target;
+    savings.set(goal.currencyCode, total);
+  }
   const fieldStyle = { backgroundColor: tonalButtonSurface(theme) };
   return (
     <SettingsPage style={{ backgroundColor: c.background }}>
       <SettingsHeader
         title="Goals"
         onBack={() => navigation.goBack()}
-        rightIcon="plus"
-        rightAccessibilityLabel="Add goal"
-        onRightPress={() => open("new")}
       />
       <ScrollView
-        contentContainerStyle={{ flexGrow: 1, padding: 16, gap: 14, paddingBottom: goals.length ? 40 : 16, justifyContent: goals.length ? "flex-start" : "center" }}
+        contentContainerStyle={{ flexGrow: 1, padding: 16, gap: 14, paddingBottom: 96, justifyContent: goals.length ? "flex-start" : "center" }}
       >
         {!!error && <Text style={{ color: c.error }}>{error}</Text>}
         {!goals.length && <GoalsEmptyCard active={!editing && !progress && !deleting} onCreate={() => open("new")} />}
+        {goals.length > 0 && <View style={{ backgroundColor: c.surface, borderRadius: 26, padding: 18, gap: 8 }}>
+          <Text style={{ color: c.onSurface, fontSize: 18, fontWeight: "800" }}>Savings summary</Text>
+          <Text style={{ color: c.primary, fontSize: 28, fontWeight: "800" }}>{goals.filter(goal => goal.saved >= goal.target).length} of {goals.length} reached</Text>
+          {[...savings].map(([code, total]) => <Text key={code} style={{ color: c.onSurfaceVariant }}>
+            {ledgerMoney(total.saved, code, total.symbol)} saved of {ledgerMoney(total.target, code, total.symbol)}
+          </Text>)}
+        </View>}
         {goals.map(goal => <GoalCard key={goal.id} goal={goal} onEdit={() => open(goal)} onProgress={() => {
           setProgress(goal); setProgressDirection("add"); setAddition(""); setFormError("");
         }} />)}
@@ -211,6 +223,7 @@ export function GoalsScreen() {
           </Text>
         )}
       </ScrollView>
+      <SettingsAddFab label="Add goal" onPress={() => open("new")} />
       <EntityEditLayout
         presentation="modal"
         visible={Boolean(editing)}

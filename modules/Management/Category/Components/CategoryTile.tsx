@@ -23,7 +23,11 @@ export function CategoryTile({
   isSelected = false,
   pickerMode = false,
   multiSelect = false,
+  outlined = false,
+  compactIcon = false,
+  disabled = false,
   onPress,
+  onLongPress,
   theme,
 }: {
   entityKind?: "category" | "account";
@@ -35,7 +39,11 @@ export function CategoryTile({
   isSelected?: boolean;
   pickerMode?: boolean;
   multiSelect?: boolean;
+  outlined?: boolean;
+  compactIcon?: boolean;
+  disabled?: boolean;
   onPress: () => void;
+  onLongPress?: () => void;
   theme: MD3Theme;
 }) {
   const c = theme.colors;
@@ -47,15 +55,18 @@ export function CategoryTile({
   return (
     <Pressable
       accessibilityRole={multiSelect ? "checkbox" : "button"}
-      accessibilityState={multiSelect ? { checked: isSelected } : undefined}
+      accessibilityState={multiSelect ? { checked: isSelected, disabled } : { disabled }}
+      disabled={disabled}
       onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityHint={onLongPress && !multiSelect ? "Long press to select for deletion" : undefined}
       style={({ pressed }) => ({
         borderRadius: settingsShape(theme)?.borderRadius ?? 16,
         paddingHorizontal: embedded ? 12 : 14,
         paddingVertical: embedded ? 13 : 10,
         backgroundColor: c.surface,
-        borderWidth: multiSelect ? 2 : 0,
-        borderColor: multiSelect && isSelected ? color : "transparent",
+        borderWidth: outlined ? 1 : multiSelect ? 2 : 0,
+        borderColor: multiSelect && isSelected ? color : outlined ? c.outlineVariant : "transparent",
         gap: 6,
         minHeight: embedded ? 76 : 58,
         justifyContent: "center",
@@ -74,18 +85,15 @@ export function CategoryTile({
           style={{
             flexDirection: "row",
             alignItems: "center",
-            gap: 12,
+            gap: compactIcon ? 8 : 12,
             flex: 1,
           }}
         >
           <CategoryIconBadge
-              color={color}
-              icon={
-                icon as React.ComponentProps<
-                  typeof MaterialCommunityIcons
-                >["name"]
-              }
-            />
+            color={color}
+            icon={icon as React.ComponentProps<typeof CategoryIconBadge>["icon"]}
+            style={compactIcon ? { width: 24 } : undefined}
+          />
           <View
             style={{
               flex: 1,
@@ -117,7 +125,15 @@ export function CategoryTile({
             ) : null}
           </View>
         </View>
-        {multiSelect ? null : pickerMode ? (
+        {outlined ? (
+          <View style={{ width: 16, alignItems: "center" }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {multiSelect ? <MaterialCommunityIcons
+              name={isSelected ? "check-circle" : "circle-outline"}
+              size={16}
+              color={isSelected ? displayColor : c.onSurfaceVariant}
+            /> : !disabled ? <MaterialCommunityIcons name="chevron-right" size={15} color={c.onSurfaceVariant} style={{ opacity: 0.4 }} /> : null}
+          </View>
+        ) : multiSelect ? null : pickerMode ? (
           isSelected ? (
             <MaterialCommunityIcons
               name="check-circle"

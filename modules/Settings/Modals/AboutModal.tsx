@@ -11,6 +11,7 @@ import { useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import { destinationModals, type InformationDestination } from "./destinationModals";
 import { SectionLabel } from "../Components/SectionLabel";
+import { SettingsSearchHighlight } from "../Components/SettingsSearchHighlight";
 import { SettingsHeader } from "../Components/SettingsHeader";
 import { SettingsStyles } from "../Styles";
 import { DeveloperModal } from "./DeveloperModal";
@@ -22,6 +23,7 @@ type Props = {
 
 export function AboutModal({ visible, onDismiss }: Props) {
   const theme = useTheme();
+  const scrollRef = React.useRef<ScrollView>(null);
   const { start: startTour } = useOnboardingTour();
   const versionTaps = React.useRef(0);
   const [developerVisible, setDeveloperVisible] = React.useState(false);
@@ -32,7 +34,6 @@ export function AboutModal({ visible, onDismiss }: Props) {
     }
   }, [visible]);
   const onVersionPress = () => {
-    if (!__DEV__) return;
     versionTaps.current += 1;
     if (versionTaps.current === 7) {
       versionTaps.current = 0;
@@ -60,7 +61,7 @@ export function AboutModal({ visible, onDismiss }: Props) {
       >
         <SettingsSheetHandle />
         <SettingsHeader title="About" onBack={onDismiss} />
-        <ScrollView
+        <ScrollView ref={scrollRef}
           contentContainerStyle={SettingsStyles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
@@ -106,6 +107,7 @@ export function AboutModal({ visible, onDismiss }: Props) {
 
           <SectionLabel label="Version" />
           <SheetCard theme={theme}>
+            <SettingsSearchHighlight target="Version" scrollRef={scrollRef}>
             <ActionRow
               icon="information-outline"
               label="Version"
@@ -125,6 +127,7 @@ export function AboutModal({ visible, onDismiss }: Props) {
                 </Text>
               }
             />
+            </SettingsSearchHighlight>
           </SheetCard>
         </ScrollView>
       </AnimatedPaperModal>

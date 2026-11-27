@@ -19,5 +19,5 @@ export function TransactionGroupingSheet({ visible, value, onApply, onDismiss, d
     value={value} direction="asc" showDirection={false} sectionTitle="Group types" zIndex={1100}
     options={TRANSACTION_GROUPINGS.map(option => ({ id: option.value, label: option.label, ...metadata[option.value] }))}
     onChange={() => {}} onApply={next => onApply(next as TransactionGrouping)} onDismiss={onDismiss}
-    applyLabel={defaults ? "Save default" : "Use grouping"} />;
+    />;
 }

@@ -1,5 +1,6 @@
+import { useSettingsSearchFocus } from "../Components/SettingsSearchFocus";
 import React from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Keyboard, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useNavigation, type ParamListBase } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -36,6 +37,7 @@ const pages = { Categories: CategoriesScreen, Accounts: AccountsScreen, Budget: 
 const modals = { Workspaces: WorkspaceModal, Appearance: AppearanceModal, Interface: InterfaceModal,
   Notifications: NotificationsModal, Security: SecurityModal, About: AboutModal };
 type Destination = keyof typeof pages | keyof typeof modals | "Design" | "Support" | "Report" | "Suggest";
+type MenuItem = [destination: Destination, label: string, icon: string, description?: string];
 const descriptions: Record<Destination, string> = {
   Workspaces: "Track personal, family, or project budgets",
   Categories: "Personalize your transaction categories",
@@ -46,7 +48,7 @@ const descriptions: Record<Destination, string> = {
   Defaults: "Currency, account, and category defaults",
   Data: "Back up or restore your Tally data",
   Appearance: "Personalize the look and feel of Tally",
-  Design: "Home, Transactions, and Insights layouts. Ledger, Modern, Simple, Detailed.",
+  Design: "Home cards and Transactions and Insights layouts. Ledger, Modern, Simple, Detailed.",
   Interface: "Navigation and visual interface options",
   Notifications: "Reminders and insight prompts",
   Security: "Biometric lock options",
@@ -55,7 +57,7 @@ const descriptions: Record<Destination, string> = {
   Suggest: "Share your ideas with us",
   About: "Version information, developer, privacy policy, and open source licenses",
 };
-const groups: { title: string; index: number; items: [Destination, string, string][] }[] = [
+const groups: { title: string; index: number; items: MenuItem[] }[] = [
   { title: "Current workspace", index: 0, items: [["Workspaces", "Workspaces", "briefcase-outline"]] },
   { title: "Management", index: 3, items: [["Categories", "Categories", "tag-multiple-outline"],
     ["Accounts", "Accounts", "wallet-outline"], ["Recurring", "Recurring", "calendar-refresh-outline"],
@@ -67,6 +69,18 @@ const groups: { title: string; index: number; items: [Destination, string, strin
   { title: "Support", index: 19, items: [["Support", "Support Development", "heart-outline"],
     ["Report", "Report an Issue", "message-alert-outline"], ["Suggest", "Suggest a Feature", "lightbulb-outline"]] },
   { title: "Others", index: 24, items: [["About", "About", "information-outline"]] },
+];
+const detailSearchItems: MenuItem[] = [
+  ["Appearance", "AMOLED Dark Mode", "theme-light-dark", "True black surfaces in dark mode"],
+  ["Appearance", "Theme Mode", "weather-night", "Choose Light, Dark, or System"],
+  ["Workspaces", "Add Workspace", "briefcase-plus-outline", "Create a workspace"],
+  ["Interface", "Group similar entries in Insights", "layers-triple-outline", "Combine matching entries"],
+  ["Notifications", "Daily Reminders", "bell-outline", "Set days and times for reminders"],
+  ["Security", "Biometric Lock", "lock-outline", "Protect Tally with biometrics"],
+  ["Data", "Create Backup", "cloud-upload-outline", "Export a backup of your data"],
+  ["Data", "Restore Backup", "cloud-download-outline", "Import backup files"],
+  ["Data", "Delete All Transactions", "trash-can-outline", "Clear transactions"],
+  ["About", "Version", "information-outline", "View the installed app build"],
 ];
 const DetailStack = createNativeStackNavigator();
 
@@ -104,27 +118,37 @@ export function TabletSettingsLayout({ initialPage = "Workspaces" }: { initialPa
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [designOpen, setDesignOpen] = React.useState(false);
   const [informationDestination, setInformationDestination] = React.useState<InformationDestination | null>(null);
+  const searchFocus = useSettingsSearchFocus();
   const [selected, setSelected] = React.useState<Destination>(
     initialPage in pages ? initialPage as Destination : "Workspaces");
-  const filteredGroups = groups.map(group => ({ ...group, items: group.items.filter(([id, label]) =>
-    `${label} ${descriptions[id]}`.toLowerCase().includes(query.trim().toLowerCase())) }))
-    .filter(group => group.items.length > 0);
+  const normalizedQuery = query.trim().toLowerCase();
+  const searchResults = [...detailSearchItems, ...groups.flatMap(group => group.items)].filter(([id, label, , description]) =>
+    `${label} ${description ?? descriptions[id]}`.toLowerCase().includes(normalizedQuery));
+  const filteredGroups = normalizedQuery
+    ? (searchResults.length ? [{ title: "Search Results", index: 0, items: searchResults }] : [])
+    : groups;
   return <SettingsPage style={{ backgroundColor: theme.colors.background }}>
     <View style={styles.body}>
       <SettingsLayoutView style={[styles.menu, { width: width > height ? "30%" : "40%", borderRightColor: theme.colors.outlineVariant }]}>
         <SettingsSearchHeader title="Settings" onBack={() => navigation.goBack()}
           query={query} onQueryChange={setQuery} searchOpen={searchOpen} onSearchOpenChange={setSearchOpen} />
-      <ScrollView style={styles.menuScroll}
+      <ScrollView style={styles.menuScroll} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 24 }}>
         {filteredGroups.length === 0 ? <Text accessibilityRole="alert"
           style={{ padding: 20, color: theme.colors.onSurfaceVariant }}>No settings found. Try budget, backup, or reminders.</Text> : null}
         {filteredGroups.map(group => <View key={group.title}>
           <SectionLabel label={group.title} entranceIndex={group.index} />
           <SheetCard theme={theme} entranceIndex={group.index + 1} style={{ marginHorizontal: 12, padding: menuPadding }}>
-            {group.items.map(([id, label, icon]) => <View key={id}
+            {group.items.map(([id, label, icon, description]) => <View key={label}
               style={{ borderRadius: menuItemRadius, overflow: "hidden",
-                ...(selected === id ? { backgroundColor: theme.colors.secondaryContainer } : {}) }}>
-              <ActionRow label={label} description={descriptions[id]} icon={icon} theme={theme} onPress={() => {
+                ...(!normalizedQuery && selected === id ? { backgroundColor: theme.colors.secondaryContainer } : {}) }}>
+              <ActionRow label={label} description={description ?? descriptions[id]} icon={icon} theme={theme} onPress={() => {
+                Keyboard.dismiss();
+                if (normalizedQuery) {
+                  searchFocus?.reveal(label);
+                  setQuery("");
+                  setSearchOpen(false);
+                }
                 if (id === "Design") {
                   setDesignOpen(true);
                 } else if (id === "Support" || id === "Report" || id === "Suggest") {

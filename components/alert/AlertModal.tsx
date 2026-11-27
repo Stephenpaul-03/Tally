@@ -1,3 +1,4 @@
+import { SettingsStaggerScrollView } from "@/components/animations/SettingsCardEntrance";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { useMotionEnabled } from "@/components/animations/Motion";
@@ -6,7 +7,7 @@ import { DesignText } from "@/components/DesignText";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { ReactNode } from "react";
-import { Platform, ScrollView, View, useWindowDimensions } from "react-native";
+import { Platform, View, useWindowDimensions } from "react-native";
 import Animated, {
   cancelAnimation,
   runOnJS,
@@ -59,7 +60,7 @@ const THUMB_SIZE = 44;
 const TRACK_INSET = 4;
 const CONFIRM_THRESHOLD = 0.72;
 
-function SlideConfirmControl({
+export function SlideConfirmControl({
   label,
   disabled = false,
   buttonColor,
@@ -414,7 +415,7 @@ function AlertModalContent({
 
       {/* ScrollView lets content scroll up when the keyboard is open,
           ensuring the action buttons are always reachable. */}
-      <ScrollView
+      <SettingsStaggerScrollView
         contentContainerStyle={[
           styles.content,
           {
@@ -522,7 +523,7 @@ function AlertModalContent({
             </Button>
           )}
         </View>
-      </ScrollView>
+      </SettingsStaggerScrollView>
     </AnimatedPaperModal>
   );
 }

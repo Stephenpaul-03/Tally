@@ -1,5 +1,6 @@
 import type { TransactionFormData } from "@/utils/Types";
-export type Frequency = "weekly" | "monthly" | "yearly";
+export const frequencies = ["daily", "weekly", "monthly", "yearly"] as const;
+export type Frequency = (typeof frequencies)[number];
 export type OccurrenceStatus = "pending" | "confirmed" | "skipped" | "missed";
 export type RecurringConfig = { enabled: boolean; frequency: Frequency };
 export type RecurringTemplate = {
@@ -9,7 +10,7 @@ export type RecurringTemplate = {
 };
 export type RecurringOccurrence = { templateId: string; dueDate: string; status: OccurrenceStatus; transactionId: string | null; resolvedAt: string | null };
 export const REMINDER_WINDOW = { before: 5, after: 5 } as const;
-export const frequencyLabel = (frequency: Frequency) => ({ weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" })[frequency];
+export const frequencyLabel = (frequency: Frequency) => ({ daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" })[frequency];
 export function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
 }
@@ -26,7 +27,7 @@ export function shiftDays(value: string, count: number) {
 /** Always calculate from the original anchor, so February never moves March off the 31st. */
 export function occurrenceDate(anchor: string, index: number, frequency: Frequency): string {
   if (!validDate(anchor) || !Number.isInteger(index) || index < 0) throw Error("Invalid recurring date");
-  if (frequency === "weekly") return shiftDays(anchor, index * 7);
+  if (frequency === "daily" || frequency === "weekly") return shiftDays(anchor, index * (frequency === "daily" ? 1 : 7));
   const [year, month, day] = anchor.split("-").map(Number);
   const offset = frequency === "monthly" ? index : index * 12;
   const date = new Date(`${anchor}T12:00:00`);
@@ -37,10 +38,11 @@ export function occurrenceDate(anchor: string, index: number, frequency: Frequen
   return localDate(date);
 }
 export function nextOccurrence(anchor: string, frequency: Frequency, after: string): string {
-  if (!validDate(after)) throw Error("Invalid recurring date");
+  if (!validDate(anchor) || !validDate(after)) throw Error("Invalid recurring date");
   if (anchor > after) return anchor;
   const [ay, am] = anchor.split("-").map(Number), [by, bm] = after.split("-").map(Number);
   const dayDifference = Math.floor((Date.parse(`${after}T12:00:00Z`) - Date.parse(`${anchor}T12:00:00Z`)) / 86400000);
+  if (frequency === "daily") return shiftDays(after, 1);
   let index = Math.max(0, frequency === "weekly" ? Math.floor(dayDifference / 7) : frequency === "monthly" ? (by-ay)*12+bm-am : by-ay);
   while (occurrenceDate(anchor, index, frequency) <= after) index++;
   return occurrenceDate(anchor, index, frequency);
@@ -58,7 +60,7 @@ export function monthlyEstimate(templates: RecurringTemplate[]) {
   for (const template of templates) {
     if (template.paused || template.deleted || template.form.type !== "expense") continue;
     const code = template.form.currencyCode || "INR";
-    const value = template.form.amount * (template.frequency === "weekly" ? 52/12 : template.frequency === "yearly" ? 1/12 : 1);
+    const value = template.form.amount * (template.frequency === "daily" ? 365/12 : template.frequency === "weekly" ? 52/12 : template.frequency === "yearly" ? 1/12 : 1);
     amounts[code] = (amounts[code] || 0) + value;
   }
   return amounts;

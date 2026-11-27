@@ -1,3 +1,4 @@
+import { SettingsEntranceItem } from "@/components/animations/SettingsCardEntrance";
 import { DesignText as Text } from "@/components/DesignText";
 import { SettingsHeader } from "@/modules/Settings/Components/SettingsHeader";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
@@ -112,6 +113,8 @@ export function CurrencyPickerModal({
       />
       <FlatList
         data={filtered}
+        numColumns={2}
+        columnWrapperStyle={{ gap: 8 }}
         keyExtractor={(item) => item.code}
         style={{ flexGrow: 0, flexShrink: 1 }}
         keyboardShouldPersistTaps="handled"
@@ -128,74 +131,78 @@ export function CurrencyPickerModal({
             No currencies found
           </Text>
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const selected = item.code === currency.code;
           const symbol = getDisplayCurrencySymbol(item);
           return (
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={`${item.name}, ${item.code}`}
-              onPress={() =>
-                onSelect({ code: item.code, name: item.name, symbol })
-              }
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                minHeight: 72,
-                padding: 12,
-                borderRadius: 24,
-                backgroundColor: selected
-                  ? c.primaryContainer
-                  : c.elevation.level1,
-                opacity: pressed ? 0.7 : 1,
-              })}
-            >
-              <View
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 16,
-                  backgroundColor: selected ? c.primary : c.secondaryContainer,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+            <SettingsEntranceItem index={index} style={{ flex: 1, maxWidth: "50%" }}>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`${item.name}, ${item.code}`}
+                onPress={() =>
+                  onSelect({ code: item.code, name: item.name, symbol })
+                }
+                style={({ pressed }) => ({
+                  flex: 1,
+                  gap: 8,
+                  minHeight: 124,
+                  padding: 12,
+                  borderRadius: 24,
+                  backgroundColor: selected
+                    ? c.primaryContainer
+                    : c.elevation.level1,
+                  opacity: pressed ? 0.7 : 1,
+                })}
               >
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={{
-                    paddingHorizontal: 4,
-                    fontSize: 20,
-                    fontWeight: "700",
-                    color: selected ? c.onPrimary : c.onSecondaryContainer,
-                  }}
-                >
-                  {symbol}
-                </Text>
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    fontWeight: "700",
-                    fontSize: 14,
-                    color: c.onSurface,
-                  }}
-                >
-                  {item.name}
-                </Text>
-                <Text style={{ fontSize: 12, color: c.onSurfaceVariant }}>
-                  {item.code}
-                </Text>
-              </View>
-              <MaterialCommunityIcons
-                name={selected ? "check-circle" : "circle-outline"}
-                size={22}
-                color={selected ? c.primary : c.outline}
-              />
-            </Pressable>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
+                  <View
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 16,
+                      backgroundColor: selected ? c.primary : c.secondaryContainer,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={{
+                        paddingHorizontal: 4,
+                        fontSize: 20,
+                        fontWeight: "700",
+                        color: selected ? c.onPrimary : c.onSecondaryContainer,
+                      }}
+                    >
+                      {symbol}
+                    </Text>
+                  </View>
+                  <MaterialCommunityIcons
+                    name={selected ? "check-circle" : "circle-outline"}
+                    size={22}
+                    color={selected ? c.primary : c.outline}
+                  />
+                </View>
+                <View style={{ gap: 2 }}>
+                  <Text
+                    numberOfLines={2}
+                    style={{
+                      fontWeight: "700",
+                      fontSize: 14,
+                      color: c.onSurface,
+                    }}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: c.onSurfaceVariant }}>
+                    {item.code}
+                  </Text>
+                </View>
+
+              </Pressable>
+            </SettingsEntranceItem>
           );
         }}
       />

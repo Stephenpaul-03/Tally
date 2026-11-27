@@ -8,7 +8,6 @@ import {
   useBiomettricLock,
 } from "@/hooks/use-biometric-lock";
 import { ThemeModeProvider, useThemeMode } from "@/hooks/use-theme-mode";
-import { TransactionUiPrefsProvider } from "@/hooks/use-transaction-ui-prefs";
 import { WorkspaceDefaultsProvider } from "@/hooks/use-workspace-defaults";
 import { store } from "@/modules/Core/Store";
 import { AppNavigator } from "@/navigation/AppNavigator";
@@ -125,7 +124,6 @@ export default function App() {
         <AppThemeProvider>
           <MainDesignProvider>
             <TabBarModePreferenceProvider>
-              <TransactionUiPrefsProvider>
                 <AddonPrefsProvider>
                   <WorkspaceDefaultsProvider>
                     <BiometricLockProvider>
@@ -133,7 +131,6 @@ export default function App() {
                     </BiometricLockProvider>
                   </WorkspaceDefaultsProvider>
                 </AddonPrefsProvider>
-              </TransactionUiPrefsProvider>
             </TabBarModePreferenceProvider>
           </MainDesignProvider>
         </AppThemeProvider>

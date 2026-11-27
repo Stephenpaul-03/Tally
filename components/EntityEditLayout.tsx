@@ -505,25 +505,6 @@ export function EntityEditLayout({
             </Text>
           </View>
 
-          {(
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                marginTop: 8,
-              }}
-            >
-              <MaterialCommunityIcons
-                name="information-outline"
-                size={14}
-                color={c.primary}
-              />
-              <Text style={{ fontSize: 11, color: c.onSurfaceVariant }}>
-                Colored icons are on.
-              </Text>
-            </View>
-          )}
         </View>
 
         {afterNameFields ? <View style={{ marginTop: 16 }}>{afterNameFields}</View> : null}

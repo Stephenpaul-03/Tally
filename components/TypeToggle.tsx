@@ -2,213 +2,138 @@ import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { categoryTone } from "@/theme/sage";
 import { typography } from "@/theme/typography";
 import { withOpacity } from "@/utils/color-helpers";
-import { TransactionType } from "@/utils/Types";
+import type { TransactionType } from "@/utils/Types";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import React, { useEffect, useRef, useState } from "react";
-import { Animated, Easing, StyleSheet, View } from "react-native";
-import {
-  Gesture,
-  GestureDetector,
-  GestureHandlerRootView,
-} from "react-native-gesture-handler";
+import React from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { GestureDetector } from "react-native-gesture-handler";
+import Animated, { interpolateColor, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { Text, useTheme } from "react-native-paper";
+import { useBinaryToggleMotion, useTypeToggleMotion, useTypeTogglePan, type TypeToggleMotion } from "./useTypeToggleMotion";
 
-export function TypeToggle({
-  value,
-  onChange,
-  mini = false,
-  progressAnim,
-  radius,
-  height,
-  trackBackgroundColor,
-  borderWidth,
-}: {
-  value: TransactionType;
-  onChange: (v: TransactionType) => void;
+type TrackAppearance = {
   mini?: boolean;
-  progressAnim?: Animated.Value;
   radius?: number;
   height?: number;
   trackBackgroundColor?: string;
   borderWidth?: number;
-}) {
+};
+type TrackProps = TrackAppearance & { value: TransactionType };
+
+const tabs = [
+  { key: "expense", label: "Expenses", icon: "trending-down" },
+  { key: "income", label: "Income", icon: "trending-up" },
+] as const;
+
+type LocalProps = TrackProps & { onChange: (type: TransactionType) => void; motion?: never };
+type ControlledProps = TrackProps & { motion: TypeToggleMotion; onChange?: never };
+
+export function TypeToggle(props: LocalProps | ControlledProps) {
+  return props.motion ? <TypeToggleTrack {...props} /> : <LocalTypeToggle {...props} />;
+}
+
+function LocalTypeToggle(props: LocalProps) {
+  const motion = useTypeToggleMotion(props.value, props.onChange, 200);
+  return <TypeToggleTrack {...props} motion={motion} />;
+}
+
+function TypeToggleTrack({
+  value, motion, ...appearance
+}: TrackProps & { motion: TypeToggleMotion }) {
   const theme = useTheme<ExtendedMD3Theme>();
-  const c = theme.colors;
-  const [trackWidth, setTrackWidth] = useState(0);
-  const internalProgressAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = progressAnim ?? internalProgressAnim;
-  const dragProgress = useRef(0);
-  const hasInitialized = useRef(false);
+  const { semantic } = theme;
+  const [expenseFill, expenseInk] = categoryTone("", theme.dark, semantic.expense);
+  const [incomeFill, incomeInk] = categoryTone("", theme.dark, semantic.income);
+  return <ToggleTrack {...appearance} value={value} motion={motion} options={tabs}
+    fills={[expenseFill, incomeFill]} inks={[expenseInk, incomeInk]}
+    borders={[withOpacity(semantic.expense, 0.35), withOpacity(semantic.income, 0.35)]} />;
+}
 
-  const trackPadding = mini ? 3 : 4;
-  const tabWidth = (trackWidth - trackPadding * 2) / 2;
+const sizeOptions = ["compact", "standard"] as const;
+type CardSize = (typeof sizeOptions)[number];
 
-  const iconSize = mini ? 13 : 14;
+export function CardSizeToggle({ value, onChange, label }: {
+  value: CardSize;
+  onChange: (value: CardSize) => void;
+  label: string;
+}) {
+  const { colors } = useTheme();
+  const motion = useBinaryToggleMotion(value, onChange, sizeOptions);
+  return <ToggleTrack mini radius={16} value={value} motion={motion}
+    trackBackgroundColor={colors.elevation.level2}
+    options={[
+      { key: "compact", label: "Compact", accessibilityLabel: label + " compact" },
+      { key: "standard", label: "Standard", accessibilityLabel: label + " standard" },
+    ]}
+    fills={[colors.primaryContainer, colors.primaryContainer]}
+    inks={[colors.onPrimaryContainer, colors.onPrimaryContainer]}
+    borders={[colors.outlineVariant, colors.outlineVariant]} />;
+}
 
-  const options: {
-    key: TransactionType;
-    label: string;
-    icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
-  }[] = [
-    { key: "expense", label: "Expenses", icon: "trending-down" },
-    { key: "income", label: "Income", icon: "trending-up" },
-  ];
-
-  const slideTo = (type: TransactionType) => {
-    slideAnim.stopAnimation(() => {
-      Animated.timing(slideAnim, {
-        toValue: type === "expense" ? 0 : 1,
-        useNativeDriver: true,
-        duration: 200,
-        easing: Easing.out(Easing.quad),
-      }).start();
-    });
-  };
-
-  useEffect(() => {
-    if (trackWidth === 0) return;
-
-    if (!hasInitialized.current) {
-      slideAnim.setValue(value === "expense" ? 0 : 1);
-      hasInitialized.current = true;
-      return;
-    }
-
-    slideTo(value);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, trackWidth]);
-
-  const panGesture = Gesture.Pan()
-    .runOnJS(true)
-    .onBegin(() => {
-      dragProgress.current = value === "expense" ? 0 : 1;
-      slideAnim.stopAnimation();
-    })
-    .onUpdate((e) => {
-      if (tabWidth <= 0) return;
-      const next = Math.max(
-        0,
-        Math.min(1, dragProgress.current + e.translationX / tabWidth),
-      );
-      slideAnim.setValue(next);
-    })
-    .onEnd((e) => {
-      if (tabWidth <= 0) return;
-      const currentProgress = dragProgress.current + e.translationX / tabWidth;
-      const shouldBeIncome = currentProgress > 0.5;
-      const newType: TransactionType = shouldBeIncome ? "income" : "expense";
-      slideTo(newType);
-      if (newType !== value) onChange(newType);
-    });
-
-  const tapGesture = Gesture.Tap()
-    .runOnJS(true)
-    .onEnd((e) => {
-      if (trackWidth === 0) return;
-      const newType: TransactionType =
-        e.x > trackWidth / 2 ? "income" : "expense";
-      slideTo(newType);
-      if (newType !== value) onChange(newType);
-    });
-
-  const gesture = Gesture.Race(panGesture, tapGesture);
-
-  const isExpense = value === "expense";
-  const semanticColor = isExpense
-    ? theme.semantic.expense
-    : theme.semantic.income;
-  const [tonalBackground, tonalForeground] = categoryTone(
-    "",
-    theme.dark,
-    semanticColor,
-  );
-  const activeBg = tonalBackground;
-  const activeBorder = withOpacity(
-    semanticColor,
-    0.35,
-  );
+function ToggleTrack<T extends string>({
+  value, motion, options, fills, inks, borders,
+  mini = false, radius, height, trackBackgroundColor, borderWidth = 0,
+}: TrackAppearance & {
+  value: T;
+  motion: Omit<TypeToggleMotion, "select"> & { select: (value: T) => void };
+  options: readonly { key: T; label: string; icon?: React.ComponentProps<typeof MaterialCommunityIcons>["name"]; accessibilityLabel?: string }[];
+  fills: [string, string];
+  inks: [string, string];
+  borders: [string, string];
+}) {
+  const { colors } = useTheme();
+  const tabWidth = useSharedValue(0);
+  const pan = useTypeTogglePan(motion, tabWidth);
+  const padding = mini ? 3 : 4;
+  const { progress } = motion;
+  const thumb = useAnimatedStyle(() => ({
+    width: tabWidth.value,
+    opacity: tabWidth.value > 0 ? 1 : 0,
+    backgroundColor: interpolateColor(progress.value, [0, 1], fills),
+    borderColor: interpolateColor(progress.value, [0, 1], borders),
+    transform: [{ translateX: progress.value * tabWidth.value }],
+  }));
 
   return (
-    <GestureHandlerRootView style={styles.root}>
-      <GestureDetector gesture={gesture}>
+      <GestureDetector gesture={pan}>
         <View
-          style={[
-            styles.track,
-            mini && styles.trackMini,
-            {
-              backgroundColor: trackBackgroundColor ?? c.surface,
-              borderRadius: radius ?? (mini ? 12 : 14),
-              borderWidth: borderWidth ?? (0),
-              minHeight: height,
-              padding: trackPadding,
-            },
-          ]}
-          onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+          collapsable={false}
+          accessibilityRole="tablist"
+          style={[styles.track, {
+            backgroundColor: trackBackgroundColor ?? colors.surface,
+            borderRadius: radius ?? (mini ? 12 : 14),
+            borderWidth,
+            minHeight: height,
+            padding,
+          }]}
+          onLayout={event => { tabWidth.value = Math.max(0, (event.nativeEvent.layout.width - padding * 2 - borderWidth * 2) / 2); }}
         >
-          {trackWidth > 0 && (
-            <Animated.View
-              style={[
-                styles.slider,
-                mini && styles.sliderMini,
-                {
-                  width: tabWidth,
-                  top: trackPadding,
-                  bottom: trackPadding,
-                  left: trackPadding,
-                  backgroundColor: activeBg,
-                  borderColor: activeBorder,
-                  borderRadius: radius
-                    ? Math.max(radius - trackPadding, 0)
-                    : mini
-                      ? 9
-                      : 10,
-                  borderWidth: borderWidth ?? (0),
-                  transform: [
-                    {
-                      translateX: slideAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0, tabWidth],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            />
-          )}
-
-          {options.map((opt) => {
-            const isActive = value === opt.key;
-            const color = isActive
-              ? tonalForeground
-              : c.onSurfaceVariant;
-
+          <Animated.View pointerEvents="none" style={[styles.slider, thumb, {
+            top: padding, bottom: padding, left: padding,
+            borderRadius: radius === undefined ? (mini ? 9 : 10) : Math.max(0, radius - padding),
+            borderWidth,
+          }]} />
+          {options.map(({ key, label, icon, accessibilityLabel }, index) => {
+            const active = value === key;
+            const ink = inks[index];
             return (
-              <View key={opt.key} style={[styles.tab, mini && styles.tabMini]}>
-                <MaterialCommunityIcons
-                  name={opt.icon}
-                  size={iconSize}
-                  color={color}
-                />
-                <Text
-                  style={[styles.label, mini && styles.labelMini, { color: isActive ? c.onSurface : c.onSurfaceVariant }]}
-                  numberOfLines={1}
-                >
-                  {opt.label}
+              <Pressable key={key} accessibilityRole="tab" accessibilityLabel={accessibilityLabel ?? label}
+                accessibilityState={{ selected: active }} onPress={() => motion.select(key)}
+                style={[styles.tab, mini && styles.tabMini, !icon && styles.tabWithoutIcon]}>
+                {icon ? <MaterialCommunityIcons name={icon} size={mini ? 13 : 14} color={active ? ink : colors.onSurfaceVariant} /> : null}
+                <Text numberOfLines={1}
+                  style={[styles.label, mini && styles.labelMini, { color: active ? icon ? colors.onSurface : ink : colors.onSurfaceVariant }]}>
+                  {label}
                 </Text>
-              </View>
+              </Pressable>
             );
           })}
         </View>
       </GestureDetector>
-    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    alignSelf: "stretch",
-    width: "100%",
-  },
   track: {
     flexDirection: "row",
     alignSelf: "stretch",
@@ -218,19 +143,8 @@ const styles = StyleSheet.create({
     padding: 4,
     position: "relative",
   },
-  trackMini: {
-    borderRadius: 12,
-  },
   slider: {
     position: "absolute",
-    top: 4,
-    bottom: 4,
-    left: 4,
-    borderRadius: 10,
-    borderWidth: 0.5,
-  },
-  sliderMini: {
-    borderRadius: 9,
   },
   tab: {
     flex: 1,
@@ -250,6 +164,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     minHeight: 32,
   },
+  tabWithoutIcon: { paddingHorizontal: 4 },
   label: {
     ...typography.editorial.sectionLabel,
     fontSize: 15,

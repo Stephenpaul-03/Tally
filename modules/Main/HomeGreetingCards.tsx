@@ -1,4 +1,4 @@
-import { useClassicHome, useHomeCardShape } from "./HomeCardContext";
+import { useHomeCardShape } from "./HomeCardContext";
 import { homeCardTone } from "./homeCardAppearance";
 import React from "react";
 import { AppState, Pressable, View, useWindowDimensions } from "react-native";
@@ -10,13 +10,15 @@ import { useTabletLayout } from "@/hooks/use-tablet-layout";
 export function HomeGreetingCards({
   active,
   onChooseMonth,
+  showGreeting = true,
+  showDate = true,
 }: {
   active: boolean;
+  showGreeting?: boolean;
+  showDate?: boolean;
   onChooseMonth: () => void;
 }) {
   const theme = useTheme();
-  const { colors: c } = theme;
-  const classic = useClassicHome();
   const tablet = useTabletLayout();
   const homeCardShape = useHomeCardShape();
   const [greetingBackground] = homeCardTone("greeting", theme);
@@ -38,84 +40,28 @@ export function HomeGreetingCards({
       subscription.remove();
     };
   }, [active]);
-  if (classic)
-    return (
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 16,
-          paddingVertical: 6,
-        }}
-      >
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <HomeWelcome active={active} hour={now.getHours()} />
-        </View>
-        <Pressable
-          onPress={onChooseMonth}
-          accessibilityRole="button"
-          accessibilityHint="Choose the month shown on Home"
-          accessible
-          accessibilityLabel={now.toLocaleDateString(undefined, {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          })}
-          style={{
-            width: 76,
-            minHeight: 78,
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 8,
-            gap: 1,
-            backgroundColor: c.surface,
-            borderRadius: 12,
-            borderWidth: 0.5,
-            borderColor: c.outlineVariant,
-          }}
-        >
-          <Text style={{ fontSize: 11, color: c.onSurfaceVariant }}>
-            {now.toLocaleDateString(undefined, { weekday: "short" })}
-          </Text>
-          <Text
-            style={{
-              fontSize: 26,
-              lineHeight: 30,
-              fontWeight: "700",
-              color: c.primary,
-            }}
-          >
-            {now.getDate()}
-          </Text>
-          <Text style={{ fontSize: 10, color: c.onSurfaceVariant }}>
-            {now.toLocaleDateString(undefined, {
-              month: "short",
-              year: "numeric",
-            })}
-          </Text>
-        </Pressable>
-      </View>
-    );
+
   return (
     <View
       onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
       style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}
     >
-      <View
+      {showGreeting && <View key="welcome"
         style={{
           flex: 1,
           minWidth: 0,
           minHeight: dateWidth,
           padding: 14,
           ...homeCardShape("greeting"),
-          backgroundColor: classic ? c.surface : greetingBackground,
+          backgroundColor: greetingBackground,
+          borderTopWidth: 2,
+          borderTopColor: theme.colors.primaryContainer,
           justifyContent: "center",
         }}
       >
         <HomeWelcome active={active} hour={now.getHours()} />
-      </View>
-      <Pressable
+      </View>}
+      {showDate && <Pressable key="date"
         onPress={onChooseMonth}
         accessibilityRole="button"
         accessibilityHint="Choose the month shown on Home"
@@ -130,7 +76,7 @@ export function HomeGreetingCards({
           width: dateWidth,
           aspectRatio: 1,
           ...homeCardShape("date"),
-          backgroundColor: classic ? c.surface : dateBackground,
+          backgroundColor: dateBackground,
           alignItems: "center",
           justifyContent: "center",
           padding: 8,
@@ -142,7 +88,7 @@ export function HomeGreetingCards({
           style={{
             fontSize: 12,
             fontWeight: "600",
-            color: classic ? c.onSurface : dateForeground,
+            color: dateForeground,
           }}
         >
           {now.toLocaleDateString(undefined, { weekday: "short" })}
@@ -153,7 +99,7 @@ export function HomeGreetingCards({
           style={{
             fontSize: 32,
             fontWeight: "800",
-            color: classic ? c.onSurface : dateForeground,
+            color: dateForeground,
             lineHeight: 38,
           }}
         >
@@ -165,7 +111,7 @@ export function HomeGreetingCards({
           style={{
             fontSize: 11,
             fontWeight: "600",
-            color: classic ? c.onSurface : dateForeground,
+            color: dateForeground,
           }}
         >
           {now.toLocaleDateString(undefined, {
@@ -173,7 +119,7 @@ export function HomeGreetingCards({
             year: "numeric",
           })}
         </Text>
-      </Pressable>
+      </Pressable>}
     </View>
   );
 }

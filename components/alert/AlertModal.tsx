@@ -1,3 +1,4 @@
+import { SettingsStaggerScrollView } from "@/components/animations/SettingsCardEntrance";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { useMotionEnabled } from "@/components/animations/Motion";
@@ -6,7 +7,7 @@ import { DesignText } from "@/components/DesignText";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { ReactNode } from "react";
-import { Platform, ScrollView, View, useWindowDimensions } from "react-native";
+import { Platform, View, useWindowDimensions } from "react-native";
 import Animated, {
   cancelAnimation,
   runOnJS,
@@ -19,7 +20,6 @@ import { Button, Text, TouchableRipple, useTheme } from "react-native-paper";
 
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import { typography } from "@/theme/typography";
-import { getContrastColor } from "@/utils/color-helpers";
 import { styles } from "./AlertModalStyles";
 
 type ConfirmMode = "button" | "slide";
@@ -49,7 +49,6 @@ type Props = {
 };
 
 type SlideConfirmProps = {
-  expressive?: boolean;
   label: string;
   disabled?: boolean;
   buttonColor: string;
@@ -61,13 +60,12 @@ const THUMB_SIZE = 44;
 const TRACK_INSET = 4;
 const CONFIRM_THRESHOLD = 0.72;
 
-function SlideConfirmControl({
+export function SlideConfirmControl({
   label,
   disabled = false,
   buttonColor,
   textColor,
   onConfirm,
-  expressive = false,
 }: SlideConfirmProps) {
   const travel = useSharedValue(0);
   const trackWidth = useSharedValue(0);
@@ -151,7 +149,7 @@ function SlideConfirmControl({
         accessibilityLabel={`${label}: slide right to confirm`}
         style={[
           styles.slideWrapper,
-          expressive && { borderRadius: 28 },
+          { borderRadius: 28 },
           disabled && styles.slideWrapperDisabled,
         ]}
       >
@@ -159,7 +157,7 @@ function SlideConfirmControl({
           style={[
             styles.slideTrack,
             {
-              borderRadius: expressive ? 28 : 14,
+              borderRadius: 28,
               backgroundColor: buttonColor,
               opacity: 0.14,
             },
@@ -170,7 +168,7 @@ function SlideConfirmControl({
           style={[
             styles.slideFill,
             {
-              borderRadius: expressive ? 28 : 14,
+              borderRadius: 28,
               backgroundColor: buttonColor,
               opacity: 0.22,
             },
@@ -186,7 +184,7 @@ function SlideConfirmControl({
               styles.slideLabel,
               {
                 color: buttonColor,
-                fontFamily: expressive ? "Figtree-700" : undefined,
+                fontFamily: "Figtree-700",
               },
             ]}
           >
@@ -207,7 +205,7 @@ function SlideConfirmControl({
             {
               width: THUMB_SIZE,
               height: THUMB_SIZE,
-              borderRadius: expressive ? 22 : 10,
+              borderRadius: 22,
               backgroundColor: buttonColor,
             },
             thumbMotion,
@@ -256,7 +254,6 @@ function AlertModalContent({
   titleColor,
 }: Props) {
   const theme = useTheme<ExtendedMD3Theme>();
-  const expressive = Boolean(theme.expressive);
   const { width, height } = useWindowDimensions();
   const [displayOpen, setDisplayOpen] = React.useState(isOpen);
   const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
@@ -333,15 +330,9 @@ function AlertModalContent({
           backgroundColor: modalBackgroundColor,
           width: isMobile ? undefined : modalWidth,
           maxHeight,
-          ...(expressive
-            ? {
-                borderWidth: 0,
-                borderRadius: isMobile ? 0 : 32,
-                ...(isMobile
-                  ? { borderTopLeftRadius: 40, borderTopRightRadius: 40 }
-                  : {}),
-              }
-            : {}),
+          borderWidth: 0,
+          borderRadius: isMobile ? 0 : 32,
+          ...(isMobile ? { borderTopLeftRadius: 40, borderTopRightRadius: 40 } : {}),
         },
       ]}
     >
@@ -361,14 +352,10 @@ function AlertModalContent({
           styles.header,
           {
             borderBottomColor: theme.colors.outlineVariant,
-            ...(expressive
-              ? {
-                  borderBottomWidth: 0,
-                  paddingHorizontal: 20,
-                  paddingTop: 16,
-                  paddingBottom: 8,
-                }
-              : {}),
+            borderBottomWidth: 0,
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: 8,
           },
         ]}
       >
@@ -377,30 +364,26 @@ function AlertModalContent({
             style={[
               styles.headerIcon,
               { backgroundColor: tone.iconBg },
-              expressive && { width: 48, height: 48, borderRadius: 18 },
+              { width: 48, height: 48, borderRadius: 18 },
             ]}
           >
             <MaterialCommunityIcons
               name={icon}
-              size={expressive ? 24 : 18}
+              size={24}
               color={modalIconColor}
             />
           </View>
           <DesignText
             variant="titleLarge"
-            numberOfLines={expressive ? 2 : 1}
+            numberOfLines={2}
             style={{
               ...typography.editorial.sectionLabel,
               color: titleColor ?? theme.colors.onSurface,
-              fontSize: expressive ? 24 : 18,
-              ...(expressive
-                ? {
-                    fontFamily: "Figtree-800",
-                    fontWeight: "800",
-                    letterSpacing: -0.5,
-                    flexShrink: 1,
-                  }
-                : {}),
+              fontSize: 24,
+              fontFamily: "Figtree-800",
+              fontWeight: "800",
+              letterSpacing: -0.5,
+              flexShrink: 1,
             }}
           >
             {title}
@@ -414,7 +397,7 @@ function AlertModalContent({
           borderless
           style={[
             styles.closeBtn,
-            expressive && {
+            {
               width: 44,
               height: 44,
               borderRadius: 22,
@@ -424,7 +407,7 @@ function AlertModalContent({
         >
           <MaterialCommunityIcons
             name="close"
-            size={expressive ? 22 : 18}
+            size={22}
             color={theme.colors.onSurface}
           />
         </TouchableRipple>
@@ -432,10 +415,10 @@ function AlertModalContent({
 
       {/* ScrollView lets content scroll up when the keyboard is open,
           ensuring the action buttons are always reachable. */}
-      <ScrollView
+      <SettingsStaggerScrollView
         contentContainerStyle={[
           styles.content,
-          expressive && {
+          {
             paddingHorizontal: 20,
             paddingTop: 12,
             paddingBottom: 20,
@@ -452,7 +435,7 @@ function AlertModalContent({
               style={[
                 styles.message,
                 { color: theme.colors.onSurfaceVariant },
-                expressive && { fontSize: 15, lineHeight: 22 },
+                { fontSize: 15, lineHeight: 22 },
               ]}
             >
               {message}
@@ -473,7 +456,7 @@ function AlertModalContent({
                   onPress={requestClose}
                   style={[
                     styles.actionButton,
-                    expressive && {
+                    {
                       borderRadius: 28,
                       borderWidth: 0,
                       backgroundColor: tonalButtonSurface(theme),
@@ -481,12 +464,10 @@ function AlertModalContent({
                   ]}
                   contentStyle={[
                     styles.actionButtonContent,
-                    expressive && { minHeight: 56 },
+                    { minHeight: 56 },
                   ]}
                   textColor={
-                    expressive
-                      ? theme.colors.onSurface
-                      : getContrastColor(modalBackgroundColor)
+                    theme.colors.onSurface
                   }
                 >
                   {cancelLabel}
@@ -501,16 +482,14 @@ function AlertModalContent({
                   style={[
                     styles.actionButton,
                     styles.tertiaryButton,
-                    expressive && { borderRadius: 28 },
+                    { borderRadius: 28 },
                   ]}
                   contentStyle={[
                     styles.actionButtonContent,
-                    expressive && { minHeight: 56 },
+                    { minHeight: 56 },
                   ]}
                   textColor={
-                    expressive
-                      ? theme.colors.onSurface
-                      : getContrastColor(modalBackgroundColor)
+                    theme.colors.onSurface
                   }
                 >
                   {tertiaryLabel}
@@ -526,17 +505,16 @@ function AlertModalContent({
               buttonColor={tone.actionBg}
               textColor={tone.actionText}
               onConfirm={onConfirm}
-              expressive={expressive}
             />
           ) : (
             <Button
               mode="contained"
               onPress={onConfirm}
               disabled={confirmDisabled}
-              style={[styles.confirmButton, expressive && { borderRadius: 28 }]}
+              style={[styles.confirmButton, { borderRadius: 28 }]}
               contentStyle={[
                 styles.actionButtonContent,
-                expressive && { minHeight: 56 },
+                { minHeight: 56 },
               ]}
               buttonColor={tone.actionBg}
               textColor={tone.actionText}
@@ -545,7 +523,7 @@ function AlertModalContent({
             </Button>
           )}
         </View>
-      </ScrollView>
+      </SettingsStaggerScrollView>
     </AnimatedPaperModal>
   );
 }

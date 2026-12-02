@@ -1,7 +1,5 @@
 import type { ViewStyle } from "react-native";
-import Color from "color";
 import type { MD3Theme } from "react-native-paper";
-import { mixHex } from "@/theme/expressivePalette";
 
 const roles = {
   greeting: 0,
@@ -32,18 +30,11 @@ export function homeCardShape(
     ),
   };
 }
-/** Related shades of the active accent, rather than unrelated category palettes. */
+/** Use neutral elevation to distinguish Home cards against the page. */
 export function homeCardTone(
   role: "greeting" | "date" | "drafts",
-  theme: Pick<MD3Theme, "dark" | "colors">,
+  theme: Pick<MD3Theme, "colors">,
 ): [string, string] {
-  const depth = { greeting: 0.12, date: 0.22, drafts: 0.3 }[role];
-  const accent = Color(theme.colors.primary).contrast(Color(theme.colors.surface)) < 1.4
-    ? mixHex(theme.colors.primary, theme.colors.onSurface, 0.25)
-    : theme.colors.primary;
-  const background = mixHex(theme.colors.surface, accent, theme.dark ? depth : depth * 0.6);
-  const foregrounds = [theme.colors.onSurface, theme.colors.onPrimaryContainer, "#000000", "#FFFFFF"];
-  const foreground = foregrounds.find(color => Color(color).contrast(Color(background)) >= 4.5)
-    ?? theme.colors.onSurface;
-  return [background, foreground];
+  const levels = { greeting: "level1", date: "level2", drafts: "level3" } as const;
+  return [theme.colors.elevation[levels[role]], theme.colors.onSurface];
 }

@@ -151,20 +151,9 @@ export function TransactionSectionHeader({
         <View
           style={[
             styles.content,
-            !theme.expressive && {
-              gap: 0,
-              paddingHorizontal: 10,
-              paddingVertical: 4,
-              borderRadius: 20,
-              backgroundColor: theme.colors.surface,
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: theme.colors.outlineVariant,
-              overflow: "hidden",
-            },
           ]}
         >
-          {theme.expressive
-            ? React.Children.toArray(children).map((child, index) => (
+          {React.Children.toArray(children).map((child, index) => (
                 <MotionItem
                   key={(child as React.ReactElement).key ?? index}
                   index={index}
@@ -172,8 +161,7 @@ export function TransactionSectionHeader({
                 >
                   {child}
                 </MotionItem>
-              ))
-            : children}
+              ))}
         </View>
       </FlowDisclosure>
     </View>

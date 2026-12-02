@@ -21,7 +21,6 @@ import Reanimated, {
   LinearTransition,
 } from "react-native-reanimated";
 import { useMotionEnabled } from "@/components/animations/Motion";
-import { categoryTone } from "@/theme/sage";
 import { DesignText as Text } from "@/components/DesignText";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
@@ -132,8 +131,8 @@ export function TransactionModal({
   const theme = useTheme<ExtendedMD3Theme>();
   const motionEnabled = useMotionEnabled();
   const mainContent = useMemo(
-    () => createMainContentStyles(theme.colors, Boolean(theme.expressive), theme.dark),
-    [theme.colors, theme.expressive, theme.dark],
+    () => createMainContentStyles(theme.colors, theme.dark),
+    [theme.colors, theme.dark],
   );
   const { width, isMobileLayout } = useBreakpoint();
   const { bottom } = useModalInsets();
@@ -258,18 +257,11 @@ export function TransactionModal({
   const [noteContainerWidth, setNoteContainerWidth] = useState(0);
   const titleInputRef = React.useRef<any>(null);
   const noteInputRef = React.useRef<any>(null);
-  const headerEntrance = React.useRef(new Animated.Value(1)).current;
-  const cardEntrance = React.useRef(new Animated.Value(1)).current;
   const noteWidthAnimation = useSharedValue(NOTE_MIN_WIDTH);
   const noteWidthStyle = useAnimatedStyle(() => ({
     width: noteWidthAnimation.value,
   }));
-  const cardSectionEntrances = React.useRef(
-    Array.from({ length: 5 }, () => new Animated.Value(1)),
-  ).current;
-  const modeTransition = React.useRef(
-    new Animated.Value(isViewMode ? 1 : 0),
-  ).current;
+  const [modeTransition] = useState(() => new Animated.Value(isViewMode ? 1 : 0));
   const addBaselineRef = React.useRef<TransactionFormData | null>(null);
   const baselineAmountInputRef = React.useRef("");
   const closeHandledRef = React.useRef(false);
@@ -476,7 +468,7 @@ export function TransactionModal({
   ]);
 
   React.useEffect(() => {
-    if (isViewMode || recurringTemplate || recurringOccurrence || !activeAccounts.length) return;
+    if (!isOpen || isViewMode || recurringTemplate || recurringOccurrence || !activeAccounts.length) return;
     if (activeAccounts.includes(formData.account)) return;
     setFormData((prev) => {
       const next = { ...prev, account: activeAccounts[0] };
@@ -488,7 +480,7 @@ export function TransactionModal({
       }
       return next;
     });
-  }, [activeAccounts, formData.account, isEditMode, isViewMode, recurringTemplate, recurringOccurrence]);
+  }, [isOpen, activeAccounts, formData.account, isEditMode, isViewMode, recurringTemplate, recurringOccurrence]);
 
   const hasMeaningfulDraft = React.useCallback(() => {
     const baseline = addBaselineRef.current;
@@ -705,19 +697,21 @@ export function TransactionModal({
   );
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
-  const historySuggestion = useMemo(() => suggestTransactionDetails(transactions, {
+  const historySuggestion = useMemo(() => isOpen && !isViewMode && formData.title.trim() ? suggestTransactionDetails(
+    isEditMode ? transactions.filter(row => row.id !== editingTransactionId) : transactions, {
     title: formData.title, type: formData.type, currency: formData.currencyCode || activeWorkspace?.currencyCode || "INR",
     fallbackCurrency: activeWorkspace?.currencyCode || "INR",
     categories: formData.type === "income" ? activeIncomeCategories : activeExpenseCategories,
     accounts: activeAccounts,
-  }), [transactions, formData.title, formData.type, formData.currencyCode, activeWorkspace?.currencyCode,
+  }) : null, [isOpen, isViewMode, isEditMode, editingTransactionId, transactions, formData.title, formData.type, formData.currencyCode, activeWorkspace?.currencyCode,
     activeIncomeCategories, activeExpenseCategories, activeAccounts]);
   const historyKey = historySuggestion ? JSON.stringify([formData.title.trim().toLowerCase(), formData.type,
     formData.currencyCode, historySuggestion.category, historySuggestion.account]) : "";
   const [appliedHistoryKey, setAppliedHistoryKey] = useState("");
-  const hasHistorySuggestion = Boolean(historySuggestion && !isViewMode && !isEditMode);
   const historyApplied = Boolean(historySuggestion && historyKey === appliedHistoryKey
     && formData.category === historySuggestion.category && formData.account === historySuggestion.account);
+  const hasHistorySuggestion = Boolean(historySuggestion && (!isEditMode || historyApplied ||
+    formData.category !== historySuggestion.category || formData.account !== historySuggestion.account));
   React.useEffect(() => {
     setAppliedHistoryKey("");
     if (isOpen && hasHistorySuggestion) {
@@ -766,16 +760,8 @@ export function TransactionModal({
     formData.type,
     categoryColors,
   );
-  const [categoryBackground, categoryForeground] = categoryTone(
-    selectedCategory,
-    theme.dark,
-    selectedCategoryColor,
-  );
-  const [accountBackground, accountForeground] = categoryTone(
-    "",
-    theme.dark,
-    selectedAccountColor,
-  );
+  const pillBackground = tonalButtonSurface(theme);
+  const pillForeground = theme.colors.onSurface;
   const amountIsZero = !amountString || Number(amountString) === 0;
   const amountColor = errors.amount
     ? theme.colors.error
@@ -879,18 +865,6 @@ export function TransactionModal({
     modeTransition.stopAnimation();
     modeTransition.setValue(isViewMode ? 1 : 0);
   }, [isViewMode, modeTransition]);
-
-  const sectionEntranceStyle = (animation: Animated.Value) => ({
-    opacity: animation,
-    transform: [
-      {
-        translateY: animation.interpolate({
-          inputRange: [0, 1],
-          outputRange: [14, 0],
-        }),
-      },
-    ],
-  });
 
   const handleKeypadPress = React.useCallback(
     (key: string) => {
@@ -1065,11 +1039,10 @@ export function TransactionModal({
         </View>
   );
   const categorySection = (<>
-        <Animated.View
+        <View
           style={[
             mainContent.iosAccountRow,
             tabletEditor && { flexShrink: 1, minWidth: 0, justifyContent: "flex-start", flexWrap: "wrap", gap: 8 },
-            sectionEntranceStyle(cardSectionEntrances[0]),
           ]}
         >
           <Pressable
@@ -1083,36 +1056,23 @@ export function TransactionModal({
             style={({ pressed }) => [
               mainContent.iosCategoryPill,
               tabletEditor && { maxWidth: 220, flexShrink: 1 },
-              theme.expressive && { backgroundColor: categoryBackground },
+              { backgroundColor: pillBackground },
               { opacity: pressed ? 0.72 : 1 },
             ]}
           >
-            {(theme as ExtendedMD3Theme).expressive ? (
+            {(
               <CategoryIconBadge
                 categoryName={selectedCategory}
                 icon={selectedCategoryIcon}
                 color={selectedCategoryColor}
                 style={{ width: 36, height: 36, borderRadius: 12 }}
               />
-            ) : (
-              <View
-                style={[
-                  mainContent.iosCategoryIcon,
-                  { backgroundColor: selectedCategoryColor },
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name={selectedCategoryIcon}
-                  size={17}
-                  color="#FFFFFF"
-                />
-              </View>
             )}
             <Text
               numberOfLines={1}
               style={[
                 mainContent.iosCategoryText,
-                theme.expressive && { color: categoryForeground },
+                { color: pillForeground },
               ]}
             >
               {selectedCategory || "Category"}
@@ -1137,36 +1097,23 @@ export function TransactionModal({
             style={({ pressed }) => [
               mainContent.iosAccountPill,
               tabletEditor && { maxWidth: 180, flexShrink: 1 },
-              theme.expressive && { backgroundColor: accountBackground },
+              { backgroundColor: pillBackground },
               { opacity: pressed ? 0.72 : 1 },
             ]}
           >
-            {(theme as ExtendedMD3Theme).expressive ? (
+            {(
               <CategoryIconBadge
                 icon={selectedAccountIcon}
                 color={selectedAccountColor}
                 style={{ width: 36, height: 36, borderRadius: 12 }}
               />
-            ) : (
-              <View
-                style={[
-                  mainContent.iosAccountIcon,
-                  { backgroundColor: selectedAccountColor },
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name={selectedAccountIcon}
-                  size={19}
-                  color="#FFFFFF"
-                />
-              </View>
             )}
             <View style={[mainContent.iosAccountText, tabletEditor && { flexShrink: 1 }]}>
               <Text
                 numberOfLines={1}
                 style={[
                   mainContent.iosAccountName,
-                  theme.expressive && { color: accountForeground },
+                  { color: pillForeground },
                 ]}
               >
                 {selectedAccountValue}
@@ -1180,14 +1127,13 @@ export function TransactionModal({
               />
             ) : null}
           </Pressable>
-        </Animated.View>
+        </View>
 
   </>);
   const amountSection = (<>
-        <Animated.View
+        <View
           style={[
             mainContent.iosAmountWrap,
-            sectionEntranceStyle(cardSectionEntrances[1]),
           ]}
         >
           {!isViewMode &&
@@ -1227,6 +1173,11 @@ export function TransactionModal({
             style={mainContent.iosAmount}
             currencyControl={renderCurrencyControl}
           />
+          {isViewMode ? (formData.notes?.trim() ? <View style={{ alignSelf: "center", maxWidth: "100%", paddingHorizontal: 12,
+            paddingVertical: 7, flexDirection: "row", alignItems: "flex-start", gap: 6, borderRadius: 14, backgroundColor: pillBackground }}>
+            <MaterialCommunityIcons name="note-text-outline" size={15} color={theme.colors.onSurfaceVariant} />
+            <Text style={{ flexShrink: 1, color: theme.colors.onSurface }}>{formData.notes?.trim()}</Text>
+          </View> : null) : (
           <View
             style={{ width: "100%", alignItems: "center" }}
             onLayout={(e) => {
@@ -1262,9 +1213,7 @@ export function TransactionModal({
                 mainContent.iosConvertedPill,
                 noteWidthStyle,
                 {
-                  backgroundColor: theme.expressive
-                    ? tonalButtonSurface(theme)
-                    : "transparent",
+                  backgroundColor: tonalButtonSurface(theme),
                   alignSelf: "center",
                 },
               ]}
@@ -1303,14 +1252,14 @@ export function TransactionModal({
               </View>
             </Reanimated.View>
           </View>
-        </Animated.View>
+          )}
+        </View>
 
   </>);
   const titleSection = (<>
-        <Animated.View
+        <View
           style={[
             mainContent.iosUtilityRow,
-            sectionEntranceStyle(cardSectionEntrances[2]),
           ]}
         >
           <DebouncedTextInput
@@ -1332,14 +1281,14 @@ export function TransactionModal({
             // contentStyle={{ paddingHorizontal: 4, paddingVertical: 0 }}
             editable={!isViewMode}
           />
-        </Animated.View>
+        </View>
 
 
   </>);
   const keypadSection = (<>
         {!isViewMode ? (
-          <Animated.View
-            style={[sectionEntranceStyle(cardSectionEntrances[3])]}
+          <View
+
           >
             <AmountKeypad
               styles={mainContent}
@@ -1369,6 +1318,7 @@ export function TransactionModal({
                   visible={isOpen && !amountSession.open && !recurringExpanded} applied={historyApplied}
                   availableWidth={Math.max(0, controlsWidth - (recurringOccurrence ? 60 : 68 + (recurringEnabled ? RECURRING_PILL_WIDTH : 44)))}
                   category={historySuggestion.category} account={historySuggestion.account}
+                  currentCategory={formData.category} currentAccount={formData.account}
                   categoryColor={getCategoryColor(historySuggestion.category, formData.type, categoryColors)}
                   categoryIcon={getCategoryIconName(historySuggestion.category, formData.type, categoryIcons) as React.ComponentProps<typeof MaterialCommunityIcons>["name"]}
                   accountColor={getAccountColor(historySuggestion.account, accountColors)}
@@ -1381,7 +1331,7 @@ export function TransactionModal({
                 </Reanimated.View>
               }
             />
-          </Animated.View>
+          </View>
         ) : null}
 
   </>);
@@ -1401,9 +1351,7 @@ export function TransactionModal({
                 name="calendar-blank-outline"
                 size={18}
                 color={
-                  theme.expressive
-                    ? theme.colors.onSecondaryContainer
-                    : theme.colors.onSurface
+                  theme.colors.onSecondaryContainer
                 }
               />
               <Text style={mainContent.iosDateText}>{dateChipLabel}</Text>
@@ -1423,17 +1371,16 @@ export function TransactionModal({
             </Pressable>);
   const footerSection = (<>
         {!isViewMode ? (
-          <Animated.View
+          <View
             style={[
               mainContent.iosBottomRow,
               tabletEditor && { justifyContent: "flex-end", flexShrink: 0 },
               { gap: 8 },
-              sectionEntranceStyle(cardSectionEntrances[4]),
             ]}
           >
             {dateControl}
             {saveControl}
-          </Animated.View>
+          </View>
         ) : null}
   </>);
 
@@ -1475,22 +1422,7 @@ export function TransactionModal({
         </View>
       ) : null}
       {readOnlySourceLabel ? <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12, textAlign: "center", marginBottom: 12 }}>{readOnlySourceLabel}</Text> : null}
-      <Animated.View
-        style={[
-          mainContent.iosTopBar,
-          {
-            opacity: headerEntrance,
-            transform: [
-              {
-                translateY: headerEntrance.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-12, 0],
-                }),
-              },
-            ],
-          },
-        ]}
-      >
+      <View style={mainContent.iosTopBar}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close"
@@ -1515,40 +1447,7 @@ export function TransactionModal({
           <MaterialCommunityIcons name={updateFutureAmount ? "check" : "update"} size={17} color={updateFutureAmount ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant} />
           <Text style={{ fontSize: 11, fontWeight: "700", color: updateFutureAmount ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant }}>Future</Text>
         </Pressable> : <>
-        {isViewMode && !readOnlyTransaction ? (
-          <Animated.View
-            style={{
-              marginLeft: "auto",
-              opacity: modeTransition,
-              transform: [
-                {
-                  scale: modeTransition.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.72, 1],
-                  }),
-                },
-              ],
-            }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Edit transaction title and details"
-              onPress={handleSwitchToEdit}
-              style={({ pressed }) => [
-                mainContent.iosCircleButton,
-                { opacity: pressed ? 0.68 : 1 },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="pencil-outline"
-                size={23}
-                color={theme.colors.primary}
-              />
-            </Pressable>
-          </Animated.View>
-        ) : (
-          <View style={mainContent.iosTopSpacer} />
-        )}
+        <View style={mainContent.iosTopSpacer} />
 
         {!readOnlyTransaction && (isEditMode || isViewMode || Boolean(activeDraft)) ? (
           <Pressable
@@ -1572,31 +1471,9 @@ export function TransactionModal({
           <View style={mainContent.iosTopSpacer} />
         )}
         </>}
-      </Animated.View>
+      </View>
 
-      <Animated.View
-        style={[
-          mainContent.iosCard,
-          tabletEditor && { padding: 0, elevation: 0, shadowOpacity: 0 },
-          {
-            opacity: cardEntrance,
-            transform: [
-              {
-                translateY: cardEntrance.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [20, 0],
-                }),
-              },
-              {
-                scale: cardEntrance.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.97, 1],
-                }),
-              },
-            ],
-          },
-        ]}
-      >
+      <View style={[mainContent.iosCard, tabletEditor && { padding: 0, elevation: 0, shadowOpacity: 0 }]}>
         {tabletEditor ? <View style={{ gap: 16 }}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
             {modeControl}<View style={{ marginLeft: "auto", flexShrink: 1 }}>{categorySection}</View>
@@ -1608,8 +1485,15 @@ export function TransactionModal({
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             {dateControl}<View style={{ flex: 1, minWidth: 0 }}>{titleSection}</View>{saveControl}
           </View>
-        </View> : <>{categorySection}{amountSection}{titleSection}{keypadSection}{footerSection}</>}
-      </Animated.View>
+        </View> : <>{categorySection}{isViewMode ? <>{titleSection}{amountSection}</> : <>{amountSection}{titleSection}</>}{keypadSection}{footerSection}</>}
+        {isViewMode && !readOnlyTransaction ? <Pressable accessibilityRole="button" accessibilityLabel="Edit transaction"
+          onPress={handleSwitchToEdit} style={({ pressed }) => ({ alignSelf: "stretch", minHeight: 52, marginTop: 14,
+            alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, borderRadius: 22,
+            backgroundColor: theme.colors.primary, opacity: pressed ? 0.7 : 1 })}>
+          <MaterialCommunityIcons name="pencil-outline" size={20} color={theme.colors.onPrimary} />
+          <Text style={{ color: theme.colors.onPrimary, fontWeight: "800" }}>Edit transaction</Text>
+        </Pressable> : null}
+      </View>
 
       <LazyModalContent visible={isDatePickerOpen}>
         <MemoDatePicker

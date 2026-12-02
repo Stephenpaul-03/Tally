@@ -1,4 +1,5 @@
 import * as Notifications from "expo-notifications";
+import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 
 import {
@@ -8,11 +9,16 @@ import {
   type NativePermissionSnapshot,
   type NotificationReceivedEnvelope,
   type NotificationResponseEnvelope,
+  type ReminderReadiness,
   type SchedulerNotificationContent,
   type SchedulerTriggerSpec,
 } from "./notification.types";
 
 let isForegroundHandlerConfigured = false;
+type ReminderDeviceStatus = { backgroundRestricted: boolean; exactAlarmsAllowed: boolean; alarmServiceAvailable: boolean };
+const reminderDevice = Platform.OS === "android"
+  ? requireOptionalNativeModule<{ getStatus(): ReminderDeviceStatus | null }>("TallyReminderDevice")
+  : null;
 type NativeExpoPermissionResponse = {
   canAskAgain: boolean;
   granted: boolean;
@@ -191,6 +197,38 @@ export async function requestPermissionsAsync(): Promise<NativePermissionSnapsho
   };
 }
 
+export async function getReminderSchedulingReadiness(): Promise<ReminderReadiness> {
+  let exact = true;
+  if (Platform.OS === "android") {
+    if (Number(Platform.Version) >= 26) {
+      const channel = await Notifications.getNotificationChannelAsync(NotificationChannelId.Reminders);
+      if (!channel || channel.importance === Notifications.AndroidImportance.NONE) {
+        return { status: "channel", message: "The Daily reminders notification channel is blocked in Android settings." };
+      }
+    }
+    const device = reminderDevice?.getStatus();
+    if (!device?.alarmServiceAvailable) {
+      return { status: "scheduler", message: "Tally couldn't check Android's alarm scheduler on this device." };
+    }
+    if (device.backgroundRestricted) {
+      return { status: "background", message: "Android is restricting Tally in the background. Allow background activity in the app's battery settings." };
+    }
+    exact = device.exactAlarmsAllowed;
+  }
+  const next = await Notifications.getNextTriggerDateAsync({
+    type: Notifications.SchedulableTriggerInputTypes.DAILY,
+    channelId: NotificationChannelId.Reminders,
+    hour: 21,
+    minute: 0,
+  });
+  if (next === null || next <= Date.now()) {
+    return { status: "scheduler", message: "The device couldn't calculate the next reminder time." };
+  }
+  return exact
+    ? { status: "ready", message: "Reminder scheduling is available." }
+    : { status: "approximate", message: "Reminders can be scheduled. Android may deliver them later than the selected time." };
+}
+
 export async function scheduleNotificationAsync(
   content: SchedulerNotificationContent,
   trigger: SchedulerTriggerSpec,
@@ -203,7 +241,8 @@ export async function scheduleNotificationAsync(
   if (Platform.OS === "android" && Number(Platform.Version) >= 26) {
     const channel = await Notifications.getNotificationChannelAsync(content.channelId);
     if (!channel || channel.importance === Notifications.AndroidImportance.NONE) {
-      throw new Error("The notification channel is blocked. Open Android settings → Notifications → Tally and enable Daily reminders.");
+      const channelName = content.channelId === NotificationChannelId.Insights ? "Monthly insights" : "Daily reminders";
+      throw new Error("The notification channel is blocked. Open Android settings and allow " + channelName + " for Tally.");
     }
   }
   return Notifications.scheduleNotificationAsync({
@@ -222,9 +261,11 @@ export async function cancelScheduledNotificationIdsAsync(ids: string[]) {
     return;
   }
 
-  await Promise.all(
+  const results = await Promise.allSettled(
     ids.map((id) => Notifications.cancelScheduledNotificationAsync(id)),
   );
+  const failure = results.find(result => result.status === "rejected");
+  if (failure?.status === "rejected") throw failure.reason;
 }
 
 export function subscribeToNotificationReceipts(

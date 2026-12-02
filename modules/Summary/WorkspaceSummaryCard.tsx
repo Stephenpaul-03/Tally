@@ -6,12 +6,19 @@ import { DesignText as Text } from "@/components/DesignText";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import type { workspaceSnapshot } from "./snapshot";
 
-export function WorkspaceSummaryCard({ snapshot, money, onPress, contained = false, compact = false, fill = false }: {
+export function WorkspaceSummaryCard({ snapshot, money, onPress, contained = false, compact = false, fill = false, minimal = false }: {
   snapshot: ReturnType<typeof workspaceSnapshot>;
-  money: (amount: number) => string; onPress?: () => void; contained?: boolean; compact?: boolean; fill?: boolean;
+  money: (amount: number) => string; onPress?: () => void; contained?: boolean; compact?: boolean; fill?: boolean; minimal?: boolean;
 }) {
   const theme = useTheme<ExtendedMD3Theme>(), c = theme.colors;
-  return <View style={{ flexGrow: fill ? 1 : undefined, justifyContent: fill ? "space-between" : undefined, backgroundColor: c.surface, borderRadius: theme.expressive ? 28 : 20, padding: contained ? 0 : 16, gap: compact ? 12 : 18 }}>
+  if (minimal) return <View style={{ gap: 10 }}>
+    {([["Income", snapshot.income, theme.semantic.income], ["Expenses", snapshot.spent, theme.semantic.expense]] as const).map(([label, value, color]) =>
+      <View key={label} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <Text style={{ color: c.onSurfaceVariant, fontSize: 13 }}>{label}</Text>
+        <Text style={{ color, fontSize: 18, fontWeight: "800", flexShrink: 1 }} adjustsFontSizeToFit numberOfLines={1}>{money(value)}</Text>
+      </View>)}
+  </View>;
+  return <View style={{ flexGrow: fill ? 1 : undefined, justifyContent: fill ? "space-between" : undefined, backgroundColor: c.surface, borderRadius: 28, padding: contained ? 0 : 16, gap: compact ? 12 : 18 }}>
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
       {([['Income', snapshot.income, theme.semantic.income], ['Expenses', snapshot.spent, theme.semantic.expense]] as const).map(([label, amount, color]) =>
         <View key={label} style={{ flex: 1, minWidth: compact ? 90 : 120, gap: 6 }}>

@@ -11,9 +11,11 @@ import {
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Switch, useTheme } from "react-native-paper";
+import { SettingsSearchHighlight } from "../Components/SettingsSearchHighlight";
+import { useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import { SectionLabel } from "../Components/SectionLabel";
+import { SettingsSwitch } from "../Components/SettingsSwitch";
 import { SettingsHeader } from "../Components/SettingsHeader";
 import { SettingsStyles } from "../Styles";
 
@@ -94,7 +96,8 @@ function BiometricSettingsRow() {
         theme={theme}
         showChevron={false}
         rightElement={
-          <Switch
+          <SettingsSwitch
+            accessibilityLabel="App lock"
             value={enabled}
             disabled={switchDisabled}
             onValueChange={(next) => void handleToggle(next)}
@@ -120,18 +123,22 @@ function BiometricSettingsRow() {
 
 function SecurityContent({ modal = false, onBack }: SecurityContentProps) {
   const theme = useTheme();
+  const scrollRef = React.useRef<ScrollView>(null);
   const { enabled, lockTimeoutMs, setLockTimeoutMs } = useBiomettricLock();
 
   return (
     <>
       <SettingsHeader title="Security" onBack={onBack} modal={modal} />
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={SettingsStyles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         <SectionLabel label="App lock" />
         <SheetCard theme={theme}>
-          <BiometricSettingsRow />
+          <SettingsSearchHighlight target="Biometric Lock" scrollRef={scrollRef}>
+            <BiometricSettingsRow />
+          </SettingsSearchHighlight>
         </SheetCard>
 
         <View style={{ opacity: enabled ? 1 : 0.45 }}>

@@ -1,3 +1,4 @@
+import { SettingsStaggerView } from "@/components/animations/SettingsCardEntrance";
 import { SettingsSheetHandle } from "../Components/SettingsSheetHandle";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { AnimatedPaperModal } from "@/components/modal/modal";
@@ -44,7 +45,7 @@ export function LinkRedirectModal({
 
       <SettingsHeader title="Open external link" onBack={onDismiss} modal />
 
-      <View style={styles.content}>
+      <SettingsStaggerView style={styles.content}>
         <View
           style={[
             styles.iconWrap,
@@ -115,7 +116,7 @@ export function LinkRedirectModal({
             Continue
           </Button>
         </View>
-      </View>
+      </SettingsStaggerView>
     </AnimatedPaperModal>
   );
 }

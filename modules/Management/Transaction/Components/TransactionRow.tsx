@@ -9,11 +9,10 @@ import { DesignText } from "@/components/DesignText";
 import { ledgerMoney } from "@/modules/Main/presentation";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
-import { palette } from "@/theme/color_palette";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { useCallback, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Text, TouchableRipple, useTheme } from "react-native-paper";
+import { TouchableRipple, useTheme } from "react-native-paper";
 
 import { useAppDispatch, useAppSelector } from "@/hooks/Redux";
 import {
@@ -24,7 +23,6 @@ import {
 } from "@/modules/Core/Slices/TransactionSlice";
 import {
   formatAccountLabel,
-  formatCurrencyWithSymbol,
   formatDate,
   formatTransactionTime,
   getCategoryColor,
@@ -41,6 +39,7 @@ interface TransactionRowProps {
   onEdit?: () => void;
   isLast?: boolean;
   grouped?: boolean;
+  ledgerDetails?: boolean;
   showDivider?: boolean;
   groupPosition?: TransactionGroupPosition;
   secondaryLabelMode?: SecondaryLabelMode;
@@ -54,6 +53,7 @@ function TransactionRowComponent({
   transaction,
   onPressTransaction,
   grouped = false,
+  ledgerDetails = false,
   showDivider = false,
   groupPosition,
   secondaryLabelMode = "time",
@@ -64,7 +64,6 @@ function TransactionRowComponent({
 }: TransactionRowProps) {
   const theme = useTheme<ExtendedMD3Theme>();
   const tablet = useTabletLayout() && compact;
-  const RowText = homeReveal ? HomeText : Text;
   const RowDesignText = homeReveal ? HomeText : DesignText;
   const RowDateText = homeReveal ? HomeDateText : DesignText;
   const RowIconReveal = homeReveal ? HomeIconReveal : React.Fragment;
@@ -76,18 +75,11 @@ function TransactionRowComponent({
 
   const isDraft = "isDraft" in transaction && transaction.isDraft;
   const isIncome = transaction.type === "income";
-  const amountColor = theme.expressive
-    ? theme.colors.onSurface
-    : isIncome
-      ? palette.status.success
-      : palette.status.danger;
-  const amountPrefix = isIncome ? "+" : "-";
+  const amountColor = isDraft ? theme.colors.onSurfaceVariant : isIncome ? theme.semantic.income : theme.semantic.expense;
   const amount =
     isDraft && !transaction.amountInput.trim()
       ? "—"
-      : theme.expressive
-        ? `${isIncome ? "+" : "−"}${ledgerMoney(transaction.amount, transaction.currencyCode || workspace?.currencyCode || "INR", transaction.currencySymbol || ((transaction.currencyCode || workspace?.currencyCode) === workspace?.currencyCode ? workspace?.currencySymbol : undefined))}`
-        : `${amountPrefix}${formatCurrencyWithSymbol(transaction.amount, "", false)}`;
+      : `${isIncome ? "+" : "−"}${ledgerMoney(transaction.amount, transaction.currencyCode || workspace?.currencyCode || "INR", transaction.currencySymbol || ((transaction.currencyCode || workspace?.currencyCode) === workspace?.currencyCode ? workspace?.currencySymbol : undefined))}`;
   const title =
     transaction.title?.trim() || transaction.category || "Untitled draft";
   const meta = transaction.category || "No category";
@@ -147,16 +139,16 @@ function TransactionRowComponent({
         rippleColor={theme.colors.surfaceVariant}
         style={[
           styles.touchable,
-          theme.expressive && {
-            borderRadius: 8,
-            ...(groupPosition === "last" || groupPosition === "single"
+          {
+            borderRadius: ledgerDetails ? 18 : 8,
+            ...(!ledgerDetails && (groupPosition === "last" || groupPosition === "single")
               ? { borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }
               : {}),
             backgroundColor: transactionRowSurface(theme),
           },
         ]}
       >
-        {theme.expressive ? (
+        {(
           <View
             style={{
               flexDirection: "row",
@@ -197,8 +189,14 @@ function TransactionRowComponent({
                   color: theme.colors.onSurfaceVariant,
                 }}
               >
-                {[meta, secondaryMetaLabel].filter(Boolean).join(" · ")}
+                {ledgerDetails ? meta : [meta, secondaryMetaLabel].filter(Boolean).join(" · ")}
               </RowDateText>
+              {ledgerDetails && <RowDateText numberOfLines={1} style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>
+                {secondaryMetaLabel}
+              </RowDateText>}
+              {ledgerDetails && transaction.notes?.trim() ? <RowDateText numberOfLines={1} style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>
+                <MaterialCommunityIcons name="note-text-outline" size={12} /> {transaction.notes.trim()}
+              </RowDateText> : null}
             </View>
             <RowDesignText
               numberOfLines={1}
@@ -212,68 +210,6 @@ function TransactionRowComponent({
               {amount}
             </RowDesignText>
             {groupCount ? <MaterialCommunityIcons name="chevron-right" size={18} color={theme.colors.onSurfaceVariant} /> : null}
-          </View>
-        ) : (
-          <View style={styles.row}>
-            <View style={styles.left}>
-              <RowIconReveal>
-              <CategoryIconBadge
-                icon={
-                  categoryIcon as React.ComponentProps<
-                    typeof MaterialCommunityIcons
-                  >["name"]
-                }
-                color={categoryColor}
-                style={isDraft ? styles.draftIconCluster : undefined}
-              />
-              </RowIconReveal>
-              <View style={styles.info}>
-                <RowText
-                  style={[styles.name, { color: theme.colors.onSurface }]}
-                  numberOfLines={1}
-                >
-                  {title}
-                </RowText>
-                <RowText
-                  style={[
-                    styles.meta,
-                    { color: theme.colors.onSurfaceVariant },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {groupCount ? [meta, secondaryMetaLabel].filter(Boolean).join(" · ") : meta}
-                </RowText>
-              </View>
-            </View>
-            <View style={styles.right}>
-              <View style={styles.amountInfo}>
-                <RowText
-                  style={[styles.amount, { color: amountColor }]}
-                  numberOfLines={1}
-                >
-                  {amount}
-                </RowText>
-                {secondaryMetaLabel && !groupCount ? (
-                  <RowDateText
-                    style={[
-                      styles.time,
-                      { color: theme.colors.onSurfaceVariant },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {secondaryMetaLabel}
-                  </RowDateText>
-                ) : null}
-              </View>
-              <RowIconReveal>
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={16}
-                color={theme.colors.onSurfaceDisabled}
-                style={styles.chevron}
-              />
-              </RowIconReveal>
-            </View>
           </View>
         )}
       </TouchableRipple>
@@ -306,6 +242,7 @@ function areTransactionRowPropsEqual(
   return (
     previous.transaction === next.transaction &&
     previous.grouped === next.grouped &&
+    previous.ledgerDetails === next.ledgerDetails &&
     previous.showDivider === next.showDivider &&
     previous.groupPosition === next.groupPosition &&
     previous.secondaryLabelMode === next.secondaryLabelMode &&

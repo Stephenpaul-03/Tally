@@ -1,5 +1,4 @@
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, View } from "react-native";
@@ -20,7 +19,6 @@ interface AccountChipsProps {
 
 export function AccountChips({ value, options, onSelect }: AccountChipsProps) {
   const theme = useTheme<MD3Theme>();
-  const { minimalIconsEnabled } = useAddonPrefs();
   const visibleOptions = React.useMemo(() => {
     const selectedIndex = options.findIndex((o) => o.name === value);
 
@@ -59,9 +57,7 @@ export function AccountChips({ value, options, onSelect }: AccountChipsProps) {
                 size={14}
                 color={
                   active
-                    ? minimalIconsEnabled
-                      ? opt.color
-                      : opt.color
+                    ? opt.color
                     : theme.colors.onSurfaceVariant
                 }
               />

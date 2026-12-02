@@ -20,7 +20,7 @@ export function SelectionCard({
   onPress,
 }: SelectionCardProps) {
   const theme = useTheme<MD3Theme>();
-  const mainContent = createMainContentStyles(theme.colors);
+  const mainContent = createMainContentStyles(theme.colors, theme.dark);
 
   const card = (
     <Surface

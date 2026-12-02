@@ -11,30 +11,31 @@ interface SheetCardProps {
   children: React.ReactNode;
   theme: MD3Theme;
   style?: StyleProp<ViewStyle>;
+  entranceIndex?: number;
 }
 
 export function SheetCard(props: SheetCardProps) {
   const scope = React.useContext(SettingsCardEntranceContext);
   const id = React.useId();
   return scope
-    ? <AnimatedSheetCard {...props} progress={scope.progress} cardIndex={scope.indexFor(id)} />
+    ? <AnimatedSheetCard {...props} progress={scope.progress} duration={scope.duration} cardIndex={props.entranceIndex ?? scope.indexFor(id, flattenRows(props.children).length + 1)} />
     : <StandaloneSheetCard {...props} />;
 }
 function StandaloneSheetCard(props: SheetCardProps) {
   const progress = useManagementEntranceProgress();
-  return <AnimatedSheetCard {...props} progress={progress} cardIndex={0} />;
+  return <AnimatedSheetCard {...props} progress={progress} duration={500} cardIndex={0} />;
 }
 function flattenRows(children: React.ReactNode): React.ReactNode[] {
   return React.Children.toArray(children).flatMap(child =>
     React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment
       ? flattenRows(child.props.children) : [child]);
 }
-function AnimatedSheetCard({ children, theme, style, progress, cardIndex }: SheetCardProps & { progress: SharedValue<number>; cardIndex: number }) {
-  const expressive = (theme as ExtendedMD3Theme).expressive;
+function AnimatedSheetCard({ children, theme, style, progress, cardIndex, duration }: SheetCardProps & { progress: SharedValue<number>; cardIndex: number; duration: number }) {
+
   const childItems = flattenRows(children);
 
   return (
-    <ManagementEntranceItem progress={progress} index={cardIndex}
+    <ManagementEntranceItem progress={progress} index={cardIndex} duration={duration} animateLayout={false}
       style={[
         {
           marginHorizontal: 20,
@@ -45,7 +46,7 @@ function AnimatedSheetCard({ children, theme, style, progress, cardIndex }: Shee
           borderWidth: 0.5,
           borderColor: theme.colors.outlineVariant,
         },
-        expressive && {
+        {
           marginHorizontal: 16,
           borderRadius: 28,
           borderWidth: 0,
@@ -58,9 +59,11 @@ function AnimatedSheetCard({ children, theme, style, progress, cardIndex }: Shee
     >
       {childItems.map((child, index) => (
         <ManagementEntranceItem
-          key={`${(child as React.ReactElement).key ?? "row"}:${index}`}
+          key={(child as React.ReactElement).key ?? index}
           progress={progress}
           index={cardIndex + index + 1}
+          duration={duration}
+          animateLayout={false}
         >
           {child}
         </ManagementEntranceItem>

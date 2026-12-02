@@ -54,7 +54,7 @@ export interface Transaction {
 }
 
 export interface TransactionDraft extends TransactionFormData {
-  recurring?: { enabled: boolean; frequency: "weekly" | "monthly" | "yearly" };
+  recurring?: { enabled: boolean; frequency: import("@/modules/Recurring/model").Frequency };
   id: string;
   amountInput: string;
   isDraft: true;

@@ -1,27 +1,14 @@
 import { DatabaseSummaryScreen } from "@/modules/Summary/DatabaseSummaryScreen";
 import { useMotionEnabled } from "@/components/animations/Motion";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { useMainDesign } from "@/hooks/use-main-design";
 
 import { SpotlightTourProvider } from "@/modules/Onboarding/SpotlightTour";
-import {
-  AppShellProvider,
-  useAppShell,
-  type ShellTab,
-} from "@/components/AppShellContext";
+import { AppShellProvider } from "@/components/AppShellContext";
 import { SharedTabHeaderProvider } from "@/components/pageheader/SharedTabHeader";
-import { BottomTabBar } from "@/components/tabbar/BottomTabBar";
 import { TabletNavigationRail } from "@/components/tabbar/TabletNavigationRail";
 import { useTabBarModePreference } from "@/components/tabbar/TabBarModePreference";
-import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { useTabletLandscape } from "@/hooks/use-tablet-landscape";
-import {
-  TabBarProvider,
-  useSetTabBarEdgeButton,
-  useSetTabBarHeight,
-  useTabBarEdgeButton,
-} from "@/components/tabbar/TabBarContext";
-import { SHELL_TAB_ROUTES } from "@/constants/routes";
+import { TabBarProvider } from "@/components/tabbar/TabBarContext";
 import { useAppDispatch } from "@/hooks/Redux";
 import {
   fetchAccounts,
@@ -36,78 +23,13 @@ import { OnboardingScreen } from "@/modules/Onboarding/OnboardingScreen";
 import { SettingsScreen } from "@/modules/Settings/Index";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React, { useEffect } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import type { RootParamList } from "./types";
 
 const Stack = createNativeStackNavigator<RootParamList>();
 
-function TabBarHeightResetter() {
-  const setTabBarHeight = useSetTabBarHeight();
-  const setTabBarEdgeButton = useSetTabBarEdgeButton();
-
-  useEffect(() => {
-    setTabBarHeight(0);
-    setTabBarEdgeButton(null);
-  }, [setTabBarEdgeButton, setTabBarHeight]);
-
-  return null;
-}
-
-function ShellBottomBar() {
-  const tablet = useTabletLayout();
-  const edgeButtons = useTabBarEdgeButton();
-  const { activeTab, activeTabProgress, requestTab } = useAppShell();
-  const visibleRoutes = SHELL_TAB_ROUTES;
-  const activeIndex = visibleRoutes.findIndex(
-    (route) => route.key === activeTab,
-  );
-  const actionButtons = (() => {
-    const activeRoute = visibleRoutes[activeIndex];
-    if (!activeRoute || (!edgeButtons?.left && !edgeButtons?.right)) {
-      return undefined;
-    }
-
-    return {
-      [activeRoute.key]: {
-        left: edgeButtons.left
-          ? {
-              ...edgeButtons.left,
-              label: edgeButtons.left.label ?? "",
-            }
-          : undefined,
-        right: edgeButtons.right
-          ? {
-              ...edgeButtons.right,
-              label: edgeButtons.right.label ?? "",
-            }
-          : undefined,
-      },
-    };
-  })();
-
-  if (activeIndex < 0) {
-    return <TabBarHeightResetter />;
-  }
-
-  return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      <BottomTabBar
-        forceVisible={tablet}
-        routes={visibleRoutes}
-        activeIndex={activeIndex}
-        activePosition={activeTabProgress}
-        actionButtons={actionButtons}
-        onTabPress={(index) => {
-          requestTab(visibleRoutes[index].key as ShellTab);
-        }}
-      />
-    </View>
-  );
-}
-
 function MainScreens() {
-  const { design } = useMainDesign();
   const sidebar = useTabletLandscape();
   const { tabletNavigationSide } = useTabBarModePreference();
   return (
@@ -116,7 +38,6 @@ function MainScreens() {
         <View style={{ flex: 1, flexDirection: sidebar && tabletNavigationSide === "left" ? "row-reverse" : "row" }}>
         <View style={{ flex: 1, minWidth: 0 }}>
         <TransactionsScreen />
-        {!sidebar && design.layout === "classic" ? <ShellBottomBar /> : null}
         </View>
         {sidebar ? <TabletNavigationRail /> : null}
         </View>
@@ -189,11 +110,9 @@ function RootStackNavigator() {
         statusBarStyle: theme.dark ? "light" : "dark",
         animation: !motionEnabled
           ? "none"
-          : theme.expressive
-            ? Platform.OS === "ios"
+          : Platform.OS === "ios"
               ? "simple_push"
-              : "ios_from_right"
-            : "slide_from_right",
+              : "ios_from_right",
         freezeOnBlur: false,
       }}
     >

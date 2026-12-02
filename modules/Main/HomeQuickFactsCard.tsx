@@ -1,5 +1,3 @@
-import { mixHex } from "@/theme/expressivePalette";
-import { typography } from "@/theme/typography";
 import { useMotionEnabled } from "@/components/animations/Motion";
 import React from "react";
 import { AppState, Pressable, View } from "react-native";
@@ -7,7 +5,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { FadeIn, runOnJS } from "react-native-reanimated";
 import { useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
-import { useClassicHome, useHomeCardShape } from "./HomeCardContext";
+import { useHomeCardShape } from "./HomeCardContext";
 
 export function HomeQuickFactsCard({
   facts,
@@ -27,9 +25,8 @@ export function HomeQuickFactsCard({
   pagePan: ReturnType<typeof Gesture.Pan>;
 }) {
   const { colors: c } = useTheme();
-  const classic = useClassicHome();
   const homeCardShape = useHomeCardShape();
-  const ink = classic ? c.onSurface : c.onTertiaryContainer;
+  const ink = c.onSurface;
   const reduced = !useMotionEnabled();
   const [index, setIndex] = React.useState(0);
   const [foreground, setForeground] = React.useState(
@@ -59,33 +56,17 @@ export function HomeQuickFactsCard({
         runOnJS(advance)(event.translationX < 0 ? 1 : -1);
     });
   const fact = facts[index % facts.length];
-  const factColor =
-    {
-      "Daily average": "#41B7C4",
-      "Entries this month": "#AF8FE8",
-      "Largest expense": "#E8A35D",
-    }[fact.label] ?? c.primary;
-  const factBackground = mixHex(c.surface, factColor, 0.1);
   return (
     <GestureDetector gesture={pan}>
       <View
         style={{
-          flex: classic || cardWidth ? undefined : 1,
-          width: classic ? "100%" : cardWidth,
+          flex: cardWidth ? undefined : 1,
+          width: cardWidth,
           height: cardHeight,
           minWidth: 0,
-          ...(classic && !narrow ? {} : homeCardShape("date")),
-          backgroundColor: classic
-            ? narrow
-              ? factBackground
-              : "transparent"
-            : c.tertiaryContainer,
-          ...(classic && narrow
-            ? {
-                borderWidth: 0.5,
-                borderColor: mixHex(c.outlineVariant, factColor, 0.25),
-              }
-            : {}),
+          ...(homeCardShape("date")),
+          backgroundColor: c.surface,
+          ...({}),
           overflow: "hidden",
         }}
       >
@@ -94,7 +75,7 @@ export function HomeQuickFactsCard({
           accessibilityRole="button"
           accessibilityLabel={`${fact.label}, ${fact.value}. ${fact.caption}. Next statistic`}
           style={{
-            padding: narrow ? 10 : classic ? 4 : 12,
+            padding: narrow ? 10 : 12,
             flex: 1,
             justifyContent: "space-between",
             gap: 5,
@@ -105,8 +86,8 @@ export function HomeQuickFactsCard({
             entering={active && !reduced ? FadeIn.duration(220) : undefined}
             style={{
               gap: 3,
-              flexDirection: classic && !narrow ? "row" : "column",
-              alignItems: classic && !narrow ? "center" : undefined,
+              flexDirection: "column",
+              alignItems: undefined,
             }}
           >
             <Text
@@ -115,15 +96,9 @@ export function HomeQuickFactsCard({
               style={{
                 fontSize: compact ? 11 : 12,
                 fontWeight: "700",
-                ...(classic
-                  ? {
-                      ...typography.editorial.sectionLabel,
-                      fontSize: narrow ? 11 : 16,
-                      lineHeight: narrow ? 13 : 22,
-                    }
-                  : {}),
-                color: classic ? c.onSurfaceVariant : ink,
-                flex: classic && !narrow ? 1 : undefined,
+                ...({}),
+                color: ink,
+                flex: undefined,
               }}
             >
               {fact.label}
@@ -132,7 +107,7 @@ export function HomeQuickFactsCard({
               numberOfLines={1}
               adjustsFontSizeToFit
               style={{
-                ...(classic ? typography.bodyStrong : {}),
+                ...({}),
                 fontSize: narrow ? 24 : compact ? 22 : 25,
                 fontWeight: "800",
                 letterSpacing: narrow ? -0.4 : -1,
@@ -141,7 +116,7 @@ export function HomeQuickFactsCard({
             >
               {fact.value}
             </Text>
-            {!classic && (
+            {(
               <Text
                 numberOfLines={1}
                 style={{ fontSize: 10, color: c.onTertiaryContainer }}
@@ -157,18 +132,7 @@ export function HomeQuickFactsCard({
               alignItems: narrow ? "flex-start" : "center",
             }}
           >
-            {classic && (
-              <Text
-                numberOfLines={narrow ? 2 : 1}
-                style={{
-                  flex: narrow ? undefined : 1,
-                  fontSize: narrow ? 9 : 11,
-                  color: c.onSurfaceVariant,
-                }}
-              >
-                {fact.caption}
-              </Text>
-            )}
+
             <View style={{ flexDirection: "row", gap: narrow ? 3 : 4 }}>
               {facts.map((_, i) => (
                 <View

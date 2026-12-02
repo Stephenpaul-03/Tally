@@ -534,20 +534,15 @@ export function getLastTransaction(
   transactions: Transaction[],
   type?: TransactionType,
 ): Transaction | null {
-  const filtered = type
-    ? transactions.filter((t) => t.type === type && !t.deleted)
-    : transactions.filter((t) => !t.deleted);
-
-  if (filtered.length === 0) return null;
-
-  // Sort by date descending, then by createdAt descending
-  const sorted = [...filtered].sort((a, b) => {
-    const dateCompare = b.date.localeCompare(a.date);
-    if (dateCompare !== 0) return dateCompare;
-    return b.createdAt.localeCompare(a.createdAt);
-  });
-
-  return sorted[0];
+  let latest: Transaction | null = null;
+  for (const transaction of transactions) {
+    if (transaction.deleted || (type && transaction.type !== type)) continue;
+    if (!latest || transaction.date.localeCompare(latest.date) > 0 ||
+        (transaction.date === latest.date && transaction.createdAt.localeCompare(latest.createdAt) > 0)) {
+      latest = transaction;
+    }
+  }
+  return latest;
 }
 
 /**

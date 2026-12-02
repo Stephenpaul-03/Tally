@@ -45,11 +45,12 @@ export const AmountKeypad = React.memo(function AmountKeypad({
                       : `Enter ${key}`
                 }
                 onPress={() => onKey(key)}
+                onLongPress={key === "0" ? () => onKey(".") : undefined}
+                accessibilityHint={key === "0" ? "Long press for a decimal point" : undefined}
                 style={({ pressed }) => [
                   styles.iosKey,
                   clear && styles.iosClearKey,
-                  theme.expressive &&
-                    backspace && {
+                  backspace && {
                       backgroundColor: theme.colors.secondaryContainer,
                     },
                   { opacity: pressed ? 0.7 : 1 },
@@ -62,9 +63,7 @@ export const AmountKeypad = React.memo(function AmountKeypad({
                     name="backspace-outline"
                     size={22}
                     color={
-                      theme.expressive
-                        ? theme.colors.onSecondaryContainer
-                        : theme.colors.onSurface
+                      theme.colors.onSecondaryContainer
                     }
                   />
                 ) : (

@@ -1,8 +1,8 @@
+import { SettingsStaggerScrollView } from "@/components/animations/SettingsCardEntrance";
 import { SettingsSheetHandle } from "../Components/SettingsSheetHandle";
 import { ActionRow } from "@/components/ActionRow";
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import React from "react";
-import { ScrollView, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { SampleDataControls } from "../Components/SampleDataControls";
 import { SettingsHeader } from "../Components/SettingsHeader";
@@ -34,13 +34,13 @@ export function DeveloperModal({
     >
       <SettingsSheetHandle />
       <SettingsHeader title="Developer" onBack={onDismiss} modal />
-      <ScrollView contentContainerStyle={SettingsStyles.scrollContent}>
+      <SettingsStaggerScrollView contentContainerStyle={SettingsStyles.scrollContent}>
         <SampleDataControls />
         <ActionRow icon="flag-outline" label="Preview onboarding" description="Walk through setup without changing your data"
           theme={theme} onPress={onPreviewOnboarding} />
         <ActionRow icon="map-marker-path" label="Preview app tour" description="Explore the spotlights without changing your data"
           theme={theme} onPress={onPreviewTour} />
-      </ScrollView>
+      </SettingsStaggerScrollView>
     </AnimatedPaperModal>
   );
 }

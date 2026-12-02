@@ -197,8 +197,7 @@ export function ActivityTypeToggle({
                   width: labelWidths[type],
                   fontSize: 11,
                   fontWeight: "700",
-                  color:
-                    stylePicker ? (type === "expense" ? simpleForeground : detailedForeground) : type === "expense" ? expenseForeground : incomeForeground,
+                  color: c.onSurface,
                 }}
               >
                 {stylePicker ? (type === "expense" ? "Simple" : "Detailed") : type === "expense" ? "Expenses" : "Income"}

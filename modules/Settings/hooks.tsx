@@ -7,14 +7,18 @@ import { clearAllTransactionsAsync } from "@/modules/Core/Slices/TransactionSlic
 import {
   DailyFinanceReminderFrequency,
   DailyFinanceReminderTone,
+  canScheduleReminders,
   MonthlyInsightTiming,
+  NotificationPermissionRequiredError,
   NotificationPermissionStatus,
   useNotifications,
 } from "@/src/services/notifications";
 import { THEME_PRESETS, type ThemeId } from "@/theme/presets";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
 import type { ModeOption } from "./Modals/AppearanceModal";
+
+type NotificationAction = "enable" | "permission";
 
 export function useSettings() {
   const dispatch = useAppDispatch();
@@ -24,20 +28,37 @@ export function useSettings() {
   const {
     guidedChatEnabled,
     betterAnalyticsEnabled,
-    minimalIconsEnabled,
     interactionHintsEnabled,
     labsNoticeDismissed,
     insightsCardOrder,
     setGuidedChatEnabled,
     setBetterAnalyticsEnabled,
-    setMinimalIconsEnabled,
     setInteractionHintsEnabled,
     setLabsNoticeDismissed,
     setInsightsCardOrder,
   } = useAddonPrefs();
   const { mode, isFollowingSystem, setMode, resetToSystem } = useThemeMode();
-  const [notificationAccessPromptOpen, setNotificationAccessPromptOpen] =
-    useState(false);
+  const [notificationPrompt, setNotificationPrompt] = useState<NotificationAction | null>(null);
+  const resumeAfterPermission = useRef<NotificationAction | null>(null);
+  const [testingReminder, setTestingReminder] = useState(false);
+  const { permission, reminderReadiness, setDailyReminderEnabled, sendTestDailyFinanceReminder } = notifications;
+
+  useEffect(() => {
+    if (permission.status !== NotificationPermissionStatus.Granted || !resumeAfterPermission.current) return;
+    const action = resumeAfterPermission.current;
+    resumeAfterPermission.current = null;
+    const resume = async () => {
+      try {
+        if (action === "enable") {
+          await setDailyReminderEnabled(true);
+          toast.success("Daily reminder turned on");
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Couldn't finish reminder setup");
+      }
+    };
+    void resume();
+  }, [permission.status, setDailyReminderEnabled]);
 
   const activeModeId: ModeOption = isFollowingSystem ? "system" : mode;
   const dailyReminderConfig = notifications.dailyFinanceReminder.config;
@@ -101,23 +122,20 @@ export function useSettings() {
 
   const handleDailyReminderToggle = async (enabled: boolean) => {
     try {
-      const result = await notifications.setDailyReminderEnabled(enabled);
-      if (enabled && !result.config.enabled) {
-        setNotificationAccessPromptOpen(true);
-        return;
-      }
+      if (!enabled) resumeAfterPermission.current = null;
+      await setDailyReminderEnabled(enabled);
       toast.success(
         enabled ? "Daily reminder turned on" : "Daily reminder turned off",
       );
-    } catch {
-      toast.error("Couldn't update daily reminder");
+    } catch (error) {
+      if (error instanceof NotificationPermissionRequiredError) setNotificationPrompt("enable");
+      toast.error(error instanceof Error ? error.message : "Couldn't update daily reminder");
     }
   };
 
   const handleMonthlyInsightToggle = async (enabled: boolean) => {
     try {
       const result = await notifications.updateMonthlyInsightPrompt({
-        ...monthlyInsightConfig,
         enabled,
       });
       if (enabled && !result.config.enabled) {
@@ -128,8 +146,8 @@ export function useSettings() {
         enabled ? "Monthly insights turned on" : "Monthly insights turned off",
       );
       return result.config.enabled;
-    } catch {
-      toast.error("Couldn't update monthly insights");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update monthly insights");
       return monthlyInsightConfig.enabled;
     }
   };
@@ -144,8 +162,8 @@ export function useSettings() {
     try {
       await notifications.setDailyReminderTime(time, index);
       toast.success("Reminder time updated");
-    } catch {
-      toast.error("Couldn't update reminder time");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update reminder time");
     }
   };
 
@@ -170,13 +188,12 @@ export function useSettings() {
   const handleDailyReminderWeekdaysChange = async (weekdays: number[]) => {
     try {
       await notifications.updateDailyFinanceReminder({
-        ...dailyReminderConfig,
         weekdays,
         frequency: getFrequencyForWeekdays(weekdays),
       });
       toast.success("Reminder days updated");
-    } catch {
-      toast.error("Couldn't update reminder days");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update reminder days");
     }
   };
 
@@ -185,12 +202,11 @@ export function useSettings() {
   ) => {
     try {
       await notifications.updateDailyFinanceReminder({
-        ...dailyReminderConfig,
         tone,
       });
       toast.success("Reminder tone updated");
-    } catch {
-      toast.error("Couldn't update reminder tone");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update reminder tone");
     }
   };
 
@@ -199,12 +215,11 @@ export function useSettings() {
   ) => {
     try {
       await notifications.updateDailyFinanceReminder({
-        ...dailyReminderConfig,
         quietHours,
       });
       toast.success("Quiet hours updated");
-    } catch {
-      toast.error("Couldn't update quiet hours");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update quiet hours");
     }
   };
 
@@ -214,7 +229,6 @@ export function useSettings() {
   }) => {
     try {
       const result = await notifications.updateMonthlyInsightPrompt({
-        ...monthlyInsightConfig,
         hour: time.hour,
         minute: time.minute,
       });
@@ -223,8 +237,8 @@ export function useSettings() {
         return;
       }
       toast.success("Monthly insight time updated");
-    } catch {
-      toast.error("Couldn't update monthly insight time");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update monthly insight time");
     }
   };
 
@@ -233,7 +247,6 @@ export function useSettings() {
   ) => {
     try {
       const result = await notifications.updateMonthlyInsightPrompt({
-        ...monthlyInsightConfig,
         timing,
       });
       if (monthlyInsightConfig.enabled && !result.config.enabled) {
@@ -241,8 +254,8 @@ export function useSettings() {
         return;
       }
       toast.success("Monthly insight timing updated");
-    } catch {
-      toast.error("Couldn't update monthly insight timing");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't update monthly insight timing");
     }
   };
 
@@ -250,8 +263,8 @@ export function useSettings() {
     try {
       await notifications.addDailyReminderTime();
       toast.success("Reminder added");
-    } catch {
-      toast.error("Couldn't add reminder");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't add reminder");
     }
   };
 
@@ -259,45 +272,50 @@ export function useSettings() {
     try {
       await notifications.removeDailyReminderTime(index);
       toast.success("Reminder removed");
-    } catch {
-      toast.error("Couldn't remove reminder");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't remove reminder");
     }
   };
 
   const handleTestDailyReminder = async () => {
+    if (testingReminder || !canScheduleReminders(reminderReadiness)) return;
+    setTestingReminder(true);
     try {
-      const notificationId = await notifications.sendTestDailyFinanceReminder();
+      const notificationId = await sendTestDailyFinanceReminder();
       if (!notificationId) {
-        setNotificationAccessPromptOpen(true);
+        toast.error("Notifications are off. Allow notifications for Tally in system settings.");
         return;
       }
-      toast.info("Test requested. Check your notification shade.");
+      toast.info("Test scheduled. Check your notification shade in a few seconds.");
     } catch (error) {
-      Alert.alert("Notification test failed", error instanceof Error ? error.message : "Couldn't send test notification");
+      toast.error(error instanceof Error ? error.message : "Couldn't schedule a test notification");
+    } finally {
+      setTestingReminder(false);
     }
   };
 
   const handleNotificationPermissionPress = async () => {
     try {
-      if (
-        notifications.permission.status === NotificationPermissionStatus.Granted
-      ) {
-        await notifications.refreshPermissionStatus();
-        toast.info("Notifications are allowed");
+      if (reminderReadiness.status === "checking") return;
+      if (reminderReadiness.status !== "ready" && reminderReadiness.status !== "permission") {
+        toast.info(reminderReadiness.message);
+        if (reminderReadiness.status !== "approximate") {
+          await notifications.openSystemSettings(reminderReadiness.status === "background" || reminderReadiness.status === "scheduler");
+        }
         return;
       }
-
       const permission = await notifications.ensurePermissions({
-        openSettingsOnDeny:
-          notifications.permission.status ===
-          NotificationPermissionStatus.Denied,
+        openSettingsOnDeny: false,
         promptIfNeeded: true,
       });
 
       if (permission.status === NotificationPermissionStatus.Granted) {
-        toast.success("Notifications allowed");
-      } else if (permission.status === NotificationPermissionStatus.Denied) {
-        toast.info("Enable notifications from system settings");
+        await notifications.refreshPermissionStatus();
+        if (notifications.permission.status === NotificationPermissionStatus.Granted) await notifications.openSystemSettings();
+        else toast.success("Notifications allowed");
+      } else {
+        toast.info("Notifications are off. Allow notifications for Tally in system settings.");
+        setNotificationPrompt("permission");
       }
     } catch {
       toast.error("Couldn't update notification permission");
@@ -305,26 +323,13 @@ export function useSettings() {
   };
 
   const handleRequestNotificationAccessAgain = async () => {
+    resumeAfterPermission.current = notificationPrompt;
+    setNotificationPrompt(null);
     try {
-      const permission = await notifications.ensurePermissions({
-        openSettingsOnDeny: true, // open system settings if denied
-        promptIfNeeded: true,
-      });
-
-      if (permission.status !== NotificationPermissionStatus.Granted) {
-        setNotificationAccessPromptOpen(false); // close modal even on deny
-        toast.info(
-          "Permission not granted. You can enable notifications from system settings.",
-        );
-        return;
-      }
-
-      setNotificationAccessPromptOpen(false);
-      await notifications.setDailyReminderEnabled(true);
-      toast.success("Daily reminder turned on");
+      await notifications.openSystemSettings();
     } catch {
-      setNotificationAccessPromptOpen(false);
-      toast.error("Couldn't request notification access");
+      resumeAfterPermission.current = null;
+      toast.error("Couldn't open notification settings");
     }
   };
 
@@ -340,12 +345,6 @@ export function useSettings() {
     );
   };
 
-  const handleMinimalIconsToggle = (enabled: boolean) => {
-    setMinimalIconsEnabled(enabled);
-    toast.success(
-      enabled ? "Colored icons turned on" : "Colored icons turned off",
-    );
-  };
 
   const handleInteractionHintsToggle = (enabled: boolean) => {
     setInteractionHintsEnabled(enabled);
@@ -382,16 +381,15 @@ export function useSettings() {
     handleMonthlyInsightTimingChange,
     handleAddDailyReminderTime,
     handleRemoveDailyReminderTime,
-    notificationAccessPromptOpen,
-    notificationPermission: notifications.permission,
-    setNotificationAccessPromptOpen,
+    notificationAccessPromptOpen: notificationPrompt !== null,
+    reminderReadiness,
+    testingReminder,
+    dismissNotificationAccessPrompt: () => setNotificationPrompt(null),
     handleRequestNotificationAccessAgain,
     guidedChatEnabled,
     handleGuidedChatToggle,
     betterAnalyticsEnabled,
     handleBetterAnalyticsToggle,
-    minimalIconsEnabled,
-    handleMinimalIconsToggle,
     interactionHintsEnabled,
     handleInteractionHintsToggle,
     trueBlack,

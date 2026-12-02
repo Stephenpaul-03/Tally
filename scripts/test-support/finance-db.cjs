@@ -1,7 +1,6 @@
 const { DatabaseSync } = require('node:sqlite');
 const { loader } = require('./load-ts.cjs');
-function repository() {
-  const sqlite = new DatabaseSync(':memory:');
+function repository(sqlite = new DatabaseSync(':memory:')) {
   const db = {
     execSync: sql => sqlite.exec(sql),
     getFirstSync: (sql, args = []) => sqlite.prepare(sql).get(...args),

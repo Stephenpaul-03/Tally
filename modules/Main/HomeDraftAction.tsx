@@ -11,7 +11,6 @@ import {
 } from "@/modules/Core/Slices/TransactionSlice";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
 import { sortedHomeDrafts } from "./homeAttentionModel";
-import { useClassicHome } from "./HomeCardContext";
 import { HomeDraftPicker } from "./HomeDraftPicker";
 
 export function HomeDraftAction({
@@ -25,7 +24,6 @@ export function HomeDraftAction({
 }) {
   const theme = useTheme();
   const { colors: c } = theme;
-  const classic = useClassicHome();
   const dispatch = useAppDispatch();
   const drafts = useAppSelector(selectTransactionDrafts);
   const workspace = useAppSelector(selectActiveWorkspace);
@@ -45,7 +43,7 @@ export function HomeDraftAction({
           width: 44,
           height: 44,
           borderRadius: 22,
-          backgroundColor: classic ? "transparent" : tonalButtonSurface(theme),
+          backgroundColor: tonalButtonSurface(theme),
           alignItems: "center",
           justifyContent: "center",
           opacity: pressed ? 0.65 : 1,

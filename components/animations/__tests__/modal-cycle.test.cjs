@@ -6,11 +6,13 @@ const path = require("node:path");
 const ts = require("typescript");
 const Module = require("node:module");
 const { loader } = require("../../../scripts/test-support/load-ts.cjs");
+const entranceDuration = 1080;
 function harness({ windowWidth = 390, safeInsets = { top: 0, bottom: 0, left: 0, right: 0 } } = {}) {
   let cursor = 0;
   const slots = [],
     effects = [],
-    timings = [];
+    timings = [],
+    contentTimings = [];
   const React = {
     useContext: () => false,
     useRef(value) {
@@ -71,11 +73,13 @@ function harness({ windowWidth = 390, safeInsets = { top: 0, bottom: 0, left: 0,
       useReducedMotion: () => false,
       cancelAnimation() {},
       runOnJS: (callback) => callback,
+      withDelay: (_delay, animation) => animation,
       withTiming: (value, options, complete) => {
-        timings.push({ value, options, complete });
+        const calls = options.duration === entranceDuration && !complete ? contentTimings : timings;
+        calls.push({ value, options, complete });
         return value === 1 ? 0.2 : value;
       },
-      Easing: { bezier() {}, out() {}, cubic() {} },
+      Easing: { bezier() {}, out() {}, cubic() {}, linear() {} },
     },
     "react-native-safe-area-context": {
       useSafeAreaInsets: () => safeInsets,
@@ -84,9 +88,18 @@ function harness({ windowWidth = 390, safeInsets = { top: 0, bottom: 0, left: 0,
       useAddonPrefs: () => ({ animationsEnabled: true }),
     },
     "@/hooks/use-escape-to-close": { useEscapeToClose() {} },
+    "@/components/animations/SettingsCardEntrance": {
+      SETTINGS_ENTRANCE_DURATION: entranceDuration,
+      SettingsCardEntranceProvider: "EntranceScope",
+    },
     "@/modules/Settings/Layouts/SettingsDetailContext": {
       InlineSettingsModalContext: { Provider: ({ children }) => children[0] },
       SettingsDetailContext: { Provider: ({ children }) => children[0] },
+    },
+    "@/modules/Settings/Components/SettingsSearchFocus": {
+      useSettingsSearchFocus: () => null,
+      SettingsSearchFocusContext: { Provider: ({ children }) => children[0] },
+      SettingsSearchDestinationReady: { Provider: ({ children }) => children[0] },
     },
   };
   const pan = new Proxy({}, { get: () => () => pan });
@@ -137,6 +150,7 @@ function harness({ windowWidth = 390, safeInsets = { top: 0, bottom: 0, left: 0,
     },
     layout,
     timings,
+    contentTimings,
   };
 }
 function findNode(node, predicate) {
@@ -225,6 +239,7 @@ test("sheet entrance starts once when layout arrives before the visibility effec
   h.render(true, 800);
   h.flush();
   assert.equal(h.timings.filter((t) => t.value === 1).length, 1);
+  assert.equal(h.contentTimings.length, 1);
 });
 test("closed sheets open once per presentation across delayed layout and content growth", () => {
   const h = harness();
@@ -239,6 +254,7 @@ test("closed sheets open once per presentation across delayed layout and content
   h.render(true);
   h.flush();
   assert.equal(h.timings.filter((t) => t.value === 1).length, 1);
+  assert.equal(h.contentTimings.length, 1);
   h.render(false);
   h.flush();
   h.render(true);
@@ -247,6 +263,7 @@ test("closed sheets open once per presentation across delayed layout and content
   h.flush();
   h.layout(tree, 650);
   assert.equal(h.timings.filter((t) => t.value === 1).length, 2);
+  assert.equal(h.contentTimings.length, 1, "interrupting a close keeps the same content entrance");
 });
 
 test("content measurements cannot move a partially opened sheet back toward its starting edge", () => {
@@ -329,8 +346,18 @@ test("an after-exit reopen starts once after the old panel unmounts", () => {
   h.render(visible, 844, reopen);
   h.flush();
   assert.equal(h.timings.filter((t) => t.value === 1).length, 2);
+  assert.equal(h.contentTimings.length, 2);
 });
 
+test("reduced motion presents the content without scheduling a stagger", () => {
+  const h = harness();
+  const tree = h.render(true, 844, undefined, { reduceMotion: true });
+  h.layout(tree, 300);
+  h.flush();
+  const content = findNode(tree, node => node.type === "EntranceScope");
+  assert.equal(content.props.modalProgress.value, 1);
+  assert.equal(h.contentTimings.length, 0);
+});
 
 test("centered keyboard-aware dialogs reserve only the keyboard overlap and restore on hide", () => {
   const h = harness({ windowWidth: 1200 });

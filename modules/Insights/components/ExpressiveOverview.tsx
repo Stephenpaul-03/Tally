@@ -1,217 +1,45 @@
 import { useMotionEnabled } from "@/components/animations/Motion";
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { categoryTone } from "@/theme/sage";
-import Animated, {
-  ReduceMotion,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import React from "react";
 import { Pressable, View } from "react-native";
 import { useTheme } from "react-native-paper";
+import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import { DesignText as Text } from "@/components/DesignText";
+import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import type { calculateInsights } from "../calculations";
 
-type Data = ReturnType<typeof calculateInsights>;
-export function ExpressiveOverview({
-  data,
-  money,
-  onIncome,
-  onSpending,
-}: {
-  data: Data;
+export function ExpressiveOverview({ data, money, onIncome, onSpending }: {
+  data: ReturnType<typeof calculateInsights>;
   money: (value: number) => string;
   onIncome: () => void;
   onSpending: () => void;
 }) {
-  const theme = useTheme<ExtendedMD3Theme>();
-  const { colors: c } = theme;
-  const empty = data.current.length === 0;
-  return (
-    <View
-      style={{
-        backgroundColor: c.primaryContainer,
-        borderRadius: 40,
-        padding: 22,
-        gap: 18,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 22 }}>
-        <View
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel="Spending as a percentage of income"
-          accessibilityValue={{
-            min: 0,
-            max: 100,
-            now: Math.min(100, Math.round(data.usedPercent ?? 0)),
-            text:
-              data.usedPercent === null
-                ? "No income recorded"
-                : `${data.usedPercent.toFixed(1)}% spent`,
-          }}
-          style={{
-            width: 128,
-            height: 128,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <ProgressRing percent={data.usedPercent ?? 0} />
-          <Text
-            style={{
-              fontSize: 27,
-              fontWeight: "800",
-              letterSpacing: -1,
-              color: theme.semantic.expense,
-            }}
-          >
-            {data.usedPercent === null
-              ? "—"
-              : `${data.usedPercent.toFixed(1)}%`}
-          </Text>
-          <Text
-            style={{
-              fontSize: 13,
-              fontWeight: "700",
-              color: c.onPrimaryContainer,
-              textAlign: "center",
-              maxWidth: 96,
-            }}
-          >
-            {data.usedPercent === null ? "No income" : "of income spent"}
-          </Text>
-          {data.remaining < 0 ? (
-            <View
-              style={{
-                position: "absolute",
-                left: 56,
-                top: 0,
-                width: 16,
-                height: 16,
-                borderRadius: 8,
-                backgroundColor: c.error,
-              }}
-            />
-          ) : null}
-        </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-          {(
-            [
-              ["Income", data.income, onIncome],
-              ["Spent", data.expense, onSpending],
-            ] as const
-          ).map(([name, amount, onPress]) => (
-            <Pressable
-              key={name}
-              accessibilityRole="button"
-              accessibilityLabel={`${name}, ${money(amount)}. View entries.`}
-              onPress={onPress}
-              style={{
-                minHeight: 64,
-                justifyContent: "center",
-                gap: 3,
-                padding: 10,
-                borderRadius: 20,
-                backgroundColor: categoryTone(
-                  "",
-                  theme.dark,
-                  name === "Income" ? "#226A2B" : "#BA1A1A",
-                )[0],
-              }}
-            >
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: "600",
-                  color:
-                    name === "Income"
-                      ? theme.dark
-                        ? "#C4EFB5"
-                        : "#072100"
-                      : c.onErrorContainer,
-                }}
-              >
-                {name === "Income" ? "Income received" : "Money spent"}
-              </Text>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={{
-                  fontSize: 24,
-                  fontWeight: "800",
-                  color:
-                    name === "Income"
-                      ? theme.dark
-                        ? "#C4EFB5"
-                        : "#072100"
-                      : c.onErrorContainer,
-                }}
-              >
-                {empty ? "—" : money(amount)}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-      <View style={{ alignItems: "center", gap: 8 }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 12,
-            alignSelf: "stretch",
-          }}
-        >
-          <Text
-            style={{
-              fontSize: 16,
-              fontWeight: "700",
-              color: c.onPrimaryContainer,
-            }}
-          >
-            Balance
-          </Text>
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={{
-              fontSize: 28,
-              fontWeight: "800",
-              letterSpacing: -0.8,
-              color: c.onPrimaryContainer,
-              flexShrink: 1,
-            }}
-          >
-            {empty ? "—" : money(data.remaining)}
-          </Text>
-        </View>
-        {data.remaining < 0 ? (
-          <View
-            style={{
-              borderRadius: 20,
-              paddingHorizontal: 12,
-              paddingVertical: 7,
-              backgroundColor: c.errorContainer,
-            }}
-          >
-            <Text
-              style={{
-                fontSize: 12,
-                fontWeight: "700",
-                color: c.onErrorContainer,
-              }}
-            >
-              {money(Math.abs(data.remaining))} over
-            </Text>
-          </View>
-        ) : null}
-      </View>
+  const { colors, semantic } = useTheme<ExtendedMD3Theme>();
+  const metrics = [
+    { label: "Income", amount: data.income, color: semantic.income, icon: "arrow-bottom-left", onPress: onIncome },
+    { label: "Expenses", amount: data.expense, color: semantic.expense, icon: "arrow-top-right", onPress: onSpending },
+  ] as const;
+  return <View style={{ backgroundColor: colors.surface, borderRadius: 28, padding: 18, gap: 14 }}>
+    <View style={{ gap: 2 }}>
+      <Text style={{ color: colors.onSurfaceVariant, fontWeight: "600" }}>Balance</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: data.remaining < 0 ? semantic.expense : colors.onSurface, fontSize: 36, fontWeight: "800" }}>
+        {money(data.remaining)}
+      </Text>
     </View>
-  );
+    <View style={{ flexDirection: "row", gap: 10 }}>
+      {metrics.map(metric => <Pressable key={metric.label} accessibilityRole="button" accessibilityLabel={metric.label + ", " + money(metric.amount)}
+        onPress={metric.onPress} style={({ pressed }) => ({ flex: 1, minWidth: 0, gap: 5, padding: 10,
+          borderRadius: 16, backgroundColor: colors.background, opacity: pressed ? 0.7 : 1 })}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+          <Icon name={metric.icon} size={17} color={metric.color} />
+          <Text style={{ color: colors.onSurfaceVariant, fontSize: 12, flexShrink: 1 }}>{metric.label}</Text>
+        </View>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.onSurface, fontSize: 19, fontWeight: "800" }}>{money(metric.amount)}</Text>
+      </Pressable>)}
+    </View>
+  </View>;
 }
+
 /** Two clipped native arcs keep the ring smooth without a new native dependency. */
 export function ProgressRing({ percent }: { percent: number }) {
   const enabled = useMotionEnabled();

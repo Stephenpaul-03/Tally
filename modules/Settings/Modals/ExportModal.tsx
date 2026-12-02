@@ -1,3 +1,7 @@
+import { SettingsStagger } from "@/components/animations/SettingsCardEntrance";
+import { workspaceRepository } from "@/modules/Core/Repository/Index";
+import type { ExportItemStatus } from "@/modules/Backup/exportBatch";
+import { backupFileStem, type BackupWorkspaceScope } from "@/modules/Backup/workspaceScope";
 import { SettingsSheetHandle } from "../Components/SettingsSheetHandle";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { backupFailure } from "@/modules/Backup/errors";
@@ -8,15 +12,15 @@ import {
 } from "@/modules/Backup/model";
 import { settingsShape } from "@/theme/settingsShape";
 /* eslint-disable react/no-unescaped-entities */
-import { AlertModal } from "@/components/alert/AlertModal";
+import { SlideConfirmControl } from "@/components/alert/AlertModal";
 import { InlineDatePicker } from "@/components/datepicker/DatePickerModal";
 import { AnimatedPaperModal } from "@/components/modal/modal";
-import { usePasswordPrompt } from "@/components/PasswordPrompt";
 import { useAppDispatch, useAppSelector } from "@/hooks/Redux";
 import { useDataTransferControls } from "@/hooks/use-datatransfer-controls";
 import type { ExportResult } from "@/hooks/use-import-export";
 import {
   markWorkspaceBackedUpAsync,
+  selectActiveWorkspace,
   selectActiveWorkspaceId,
 } from "@/modules/Core/Slices/WorkspaceSlice";
 import { isEncryptionSupported } from "@/utils/CryptoUtils";
@@ -24,6 +28,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Sharing from "expo-sharing";
 import React from "react";
 import {
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -31,34 +36,11 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { Button, Switch, TextInput, useTheme } from "react-native-paper";
+import { Button, TextInput, useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import { useModalInsets } from "@/hooks/use-modal-insets";
 import { SettingsHeader } from "../Components/SettingsHeader";
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-type ScopeOption = "all" | "month" | "range";
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function buildDefaultExportFileName(
-  scope: ScopeOption,
-  singleMonth: string,
-  rangeStartMonth: string,
-  rangeEndMonth: string,
-) {
-  if (scope === "month" && singleMonth)
-    return `nest-transactions-${singleMonth}`;
-  if (scope === "range" && rangeStartMonth && rangeEndMonth) {
-    const [from, to] =
-      rangeStartMonth <= rangeEndMonth
-        ? [rangeStartMonth, rangeEndMonth]
-        : [rangeEndMonth, rangeStartMonth];
-    return `nest-transactions-${from}-to-${to}`;
-  }
-  return `nest-transactions-${new Date().toISOString().split("T")[0]}`;
-}
+import { SettingsSwitch } from "../Components/SettingsSwitch";
 
 /** Parse a "YYYY-MM" string and return a Date set to the 1st of that month */
 function parseYearMonth(ym: string): Date {
@@ -185,6 +167,8 @@ function ScopeCard({
       {/* Tappable header row */}
       <Pressable
         onPress={onPress}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: active }}
         style={({ pressed }) => [
           styles.scopeCardHeader,
           { opacity: pressed ? 0.88 : 1 },
@@ -612,134 +596,52 @@ function DateRangePicker({
   );
 }
 
-// ─── Share modal ──────────────────────────────────────────────────────────────
-
-function ShareModal({
-  visible,
-  exportResult,
+function ExportReview({
   fileName,
-  isSharing,
-  onShare,
-  onDismiss,
-}: {
-  visible: boolean;
-  exportResult: ExportResult | null;
-  fileName: string;
-  isSharing: boolean;
-  onShare: () => void;
-  onDismiss: () => void;
-}) {
-  const [shareIssue, setShareIssue] = React.useState("");
-  return (
-    <AlertModal
-      isOpen={visible}
-      title="Backup saved"
-      message={
-        exportResult
-          ? `"${exportResult.fileName ?? `${fileName}.json`}" — ${exportResult.exportedItemCount} items${exportResult.encrypted ? " · Encrypted" : ""}`
-          : "Your backup was saved successfully."
-      }
-      confirmLabel={
-        exportResult?.files && exportResult.files.length > 1
-          ? "Done"
-          : isSharing
-            ? "Sharing…"
-            : "Share file"
-      }
-      cancelLabel="Not now"
-      onConfirm={
-        exportResult?.files && exportResult.files.length > 1
-          ? onDismiss
-          : onShare
-      }
-      onCancel={onDismiss}
-      confirmDisabled={isSharing}
-      icon="check-circle-outline"
-    >
-      {!!shareIssue && <Text accessibilityRole="alert">{shareIssue}</Text>}
-      {exportResult?.files && exportResult.files.length > 1 ? (
-        <View style={{ gap: 8 }}>
-          {exportResult.files.map((file) => (
-            <Button
-              key={file.fileName}
-              mode="outlined"
-              icon="share-variant"
-              onPress={async () => {
-                try {
-                  setShareIssue("");
-                  if (!(await Sharing.isAvailableAsync()))
-                    throw Error("Sharing is unavailable on this device");
-                  await Sharing.shareAsync(file.shareUri, {
-                    mimeType: "application/json",
-                    UTI: "public.json",
-                  });
-                } catch (error) {
-                  const issue = backupFailure(error, "save");
-                  setShareIssue(`${issue.reason}. ${issue.recovery}`);
-                }
-              }}
-            >
-              {file.fileName}
-            </Button>
-          ))}
-        </View>
-      ) : null}
-    </AlertModal>
-  );
-}
-
-// ─── Export confirmation modal ─────────────────────────────────────────────────
-
-function ExportConfirmModal({
-  visible,
+  workspaceScope,
   exportScope,
   singleMonth,
   rangeStartDate,
   rangeEndDate,
-  availableMonths,
   encryptBackup,
   selectedSections,
   separateFiles,
-  onConfirm,
-  onDismiss,
 }: {
-  visible: boolean;
+  fileName: string;
+  workspaceScope: BackupWorkspaceScope;
   exportScope: string;
   singleMonth: string;
   rangeStartDate: string;
   rangeEndDate: string;
-  availableMonths: { label: string; value: string }[];
   encryptBackup: boolean;
   selectedSections: BackupSection[];
   separateFiles: boolean;
-  onConfirm: () => void;
-  onDismiss: () => void;
 }) {
   const theme = useTheme();
 
-  const sorted = [...availableMonths].sort((a, b) =>
-    a.value.localeCompare(b.value),
-  );
-
   let dateRangeText = "";
-  if (exportScope === "all" && sorted.length > 0) {
-    dateRangeText = "All time, every workspace";
+  if (exportScope === "all") {
+    dateRangeText = "All time";
   } else if (exportScope === "month" && singleMonth) {
     dateRangeText = formatYearMonth(singleMonth);
   } else if (exportScope === "range" && rangeStartDate && rangeEndDate) {
     dateRangeText = `${formatIsoDate(rangeStartDate)} → ${formatIsoDate(rangeEndDate)}`;
   }
 
-  const summaryMessage = (
+  return (
     <View style={{ gap: 12, paddingTop: 4 }}>
+      <SectionHeader label="File name" />
+      <Text style={{ color: theme.colors.onSurface, fontSize: 17, fontWeight: "700" }}>
+        {fileName.replace(/\.(json|zip)$/i, "")}{workspaceScope === "all" || separateFiles ? ".zip" : ".json"}
+      </Text>
       <Text
         style={[styles.confirmDesc, { color: theme.colors.onSurfaceVariant }]}
       >
         {selectedSections.map((section) => SECTION_LABELS[section]).join(" · ")}
         {"\n"}
-        {separateFiles
-          ? "One file per selected section"
-          : "One combined JSON file"}
+        {workspaceScope === "all"
+          ? separateFiles ? "All workspaces · ZIP with one folder per workspace" : "All workspaces · ZIP with one JSON per workspace"
+          : separateFiles ? "Current workspace · ZIP with one JSON per section" : "Current workspace · One JSON"}
       </Text>
       <View
         style={[
@@ -847,23 +749,6 @@ function ExportConfirmModal({
     </View>
   );
 
-  return (
-    <AlertModal
-      isOpen={visible}
-      backgroundColor={theme.colors.background}
-      iconColor={theme.colors.onSurface}
-      titleColor={theme.colors.onSurface}
-      title="Save backup"
-      message={summaryMessage}
-      confirmLabel="Slide to save"
-      cancelLabel="Go back"
-      onConfirm={onConfirm}
-      onCancel={onDismiss}
-      icon="tray-arrow-down"
-      confirmMode="slide"
-      containerMaxHeight={560}
-    />
-  );
 }
 
 type BackupExportModalProps = {
@@ -879,14 +764,14 @@ export function BackupExportModal({
   const insets = useModalInsets();
   const dispatch = useAppDispatch();
   const activeWorkspaceId = useAppSelector(selectActiveWorkspaceId);
+  const workspace = useAppSelector(selectActiveWorkspace);
   const encryptionSupported = isEncryptionSupported();
-  const { promptPassword, PasswordPromptModal } = usePasswordPrompt();
 
   const {
     exportTransactions,
     exportScope,
     setExportScope,
-    availableMonths,
+    availableMonths: currentMonths,
     singleMonth,
     setSingleMonth,
     rangeStartMonth,
@@ -895,14 +780,7 @@ export function BackupExportModal({
   const [rangeStartDate, setRangeStartDate] = React.useState("");
   const [rangeEndDate, setRangeEndDate] = React.useState("");
 
-  const suggestedName = buildDefaultExportFileName(
-    exportScope as ScopeOption,
-    singleMonth,
-    rangeStartMonth,
-    rangeEndMonth,
-  );
-
-  const [fileNameDraft, setFileNameDraft] = React.useState(suggestedName);
+  const [fileNameDraft, setFileNameDraft] = React.useState("");
   const [fileNameTouched, setFileNameTouched] = React.useState(false);
   const [sections, setSections] = React.useState<BackupSection[]>([
     "transactions",
@@ -913,9 +791,26 @@ export function BackupExportModal({
     "workspaces",
     "preferences",
   ]);
+  const [workspaceScope, setWorkspaceScope] = React.useState<BackupWorkspaceScope>("current");
+  const [allMonths, setAllMonths] = React.useState<{ label: string; value: string }[]>([]);
+  const availableMonths = workspaceScope === "all" ? allMonths : currentMonths;
+  React.useEffect(() => {
+    if (!visible || workspaceScope !== "all") return;
+    let active = true;
+    void workspaceRepository.getBackupTransactionMonths().then(months => {
+      if (active) setAllMonths(months.map(value => ({ value, label: formatYearMonth(value) })));
+    }).catch(() => { if (active) setAllMonths([]); });
+    return () => { active = false; };
+  }, [visible, workspaceScope]);
+  React.useEffect(() => {
+    if (availableMonths.length && !availableMonths.some(month => month.value === singleMonth))
+      setSingleMonth(availableMonths[0].value);
+  }, [availableMonths, singleMonth, setSingleMonth]);
+  const [exportItems, setExportItems] = React.useState<ExportItemStatus[]>([]);
   const [separateFiles, setSeparateFiles] = React.useState(false);
   const [encryptBackup, setEncryptBackup] = React.useState(false);
   const [exportPassword, setExportPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
   const [exportResult, setExportResult] = React.useState<ExportResult | null>(
     null,
   );
@@ -925,27 +820,44 @@ export function BackupExportModal({
   } | null>(null);
   const [isExporting, setIsExporting] = React.useState(false);
   const [isSharing, setIsSharing] = React.useState(false);
-  const [shareVisible, setShareVisible] = React.useState(false);
-  const [confirmVisible, setConfirmVisible] = React.useState(false);
+  const [step, setStep] = React.useState(0);
 
+  const suggestedName = (workspaceScope === "all" ? "Tally-workspaces" : backupFileStem(workspace?.name ?? "Workspace"))
+    + "-" + new Date().toISOString().slice(0, 10);
   React.useEffect(() => {
     if (!fileNameTouched) setFileNameDraft(suggestedName);
   }, [suggestedName, fileNameTouched]);
 
+  React.useEffect(() => {
+    if (visible) return;
+    setWorkspaceScope("current");
+    setExportResult(null);
+    setExportItems([]);
+    setExportIssue(null);
+    setStep(0);
+    setConfirmPassword("");
+    setEncryptBackup(false);
+    setExportPassword("");
+    setFileNameTouched(false);
+  }, [visible]);
+
   const hasMonths = availableMonths.length > 0;
 
-  const canExport =
-    sections.length > 0 &&
-    fileNameDraft.trim().length > 0 &&
+  const canContinueContents = sections.length > 0 &&
     (exportScope === "all" ||
-      (exportScope === "month" && Boolean(singleMonth)) ||
+      (exportScope === "month" && availableMonths.some(month => month.value === singleMonth)) ||
       (exportScope === "range" &&
         Boolean(rangeStartDate) &&
-        Boolean(rangeEndDate)));
+        Boolean(rangeEndDate) && rangeStartDate <= rangeEndDate));
+
+  const passwordMismatch = confirmPassword.length > 0 && exportPassword !== confirmPassword;
+  const canContinueFile = Boolean(fileNameDraft.trim()) && (!encryptBackup || (Boolean(exportPassword.trim()) && exportPassword === confirmPassword));
 
   const handleExport = React.useCallback(async () => {
     setIsExporting(true);
     setExportIssue(null);
+    setExportItems([]);
+    setExportResult(null);
     try {
       // For range scope, pass the full ISO date strings
       const effectiveStartMonth =
@@ -959,24 +871,27 @@ export function BackupExportModal({
 
       const result = await exportTransactions({
         sections,
+        workspaceScope,
+        onProgress: setExportItems,
+        startDate: exportScope === "range" ? rangeStartDate : undefined,
+        endDate: exportScope === "range" ? rangeEndDate : undefined,
         separateFiles,
         scope: exportScope,
         month: exportScope === "month" ? singleMonth : undefined,
         startMonth: exportScope === "range" ? effectiveStartMonth : undefined,
         endMonth: exportScope === "range" ? effectiveEndMonth : undefined,
-        fileName: fileNameDraft,
+        fileName: fileNameTouched ? fileNameDraft : undefined,
         encrypt: encryptBackup,
         exportPassword: encryptBackup ? exportPassword.trim() : undefined,
       });
       if (result) {
         setExportResult(result);
-        setShareVisible(true);
-        await dispatch(
-          markWorkspaceBackedUpAsync({
-            id: activeWorkspaceId,
-            kind: exportScope === "all" ? "full" : exportScope,
-          }) as any,
-        );
+        if (result.shareUri) {
+          setStep(3);
+          await Promise.all((result.workspaceIds ?? [activeWorkspaceId]).map(id =>
+            dispatch(markWorkspaceBackedUpAsync({ id, kind: exportScope === "all" ? "full" : exportScope }) as any),
+          ));
+        }
       } else {
         setExportIssue({
           reason: "Backup was not saved",
@@ -997,6 +912,8 @@ export function BackupExportModal({
     exportScope,
     exportTransactions,
     fileNameDraft,
+    fileNameTouched,
+    workspaceScope,
     activeWorkspaceId,
     dispatch,
     rangeEndMonth,
@@ -1007,225 +924,80 @@ export function BackupExportModal({
   ]);
 
   const handleShare = React.useCallback(async () => {
-    if (!exportResult || isSharing) return;
+    if (!exportResult?.shareUri || isSharing) return;
     try {
       setIsSharing(true);
       const available = await Sharing.isAvailableAsync();
-      if (!available) return;
+      if (!available) throw Error("Sharing is unavailable on this device.");
       await Sharing.shareAsync(exportResult.shareUri, {
-        mimeType: "application/json",
+        mimeType: exportResult.mimeType ?? "application/json",
         dialogTitle: "Share backup file",
-        UTI: "public.json",
+        UTI: exportResult.mimeType === "application/zip" ? "public.zip-archive" : "public.json",
       });
-      setShareVisible(false);
-      onDismiss();
+
     } catch (e) {
       console.error("Share failed:", e);
       setExportIssue(backupFailure(e, "save"));
-      setShareVisible(false);
     } finally {
       setIsSharing(false);
     }
-  }, [exportResult, isSharing, onDismiss]);
+  }, [exportResult, isSharing]);
 
-  const handleToggleEncrypt = React.useCallback(
-    async (value: boolean) => {
-      if (!value) {
-        setEncryptBackup(false);
-        setExportPassword("");
-        return;
+  const retryItem = async (name: string) => {
+    if (!exportResult?.retry || isExporting) return;
+    setIsExporting(true);
+    try {
+      const result = await exportResult.retry(name);
+      setExportResult(result);
+      if (result.shareUri) {
+        setStep(3);
+        await Promise.all((result.workspaceIds ?? [activeWorkspaceId]).map(id =>
+          dispatch(markWorkspaceBackedUpAsync({ id, kind: exportScope === "all" ? "full" : exportScope }) as any),
+        ));
       }
-      const pwd = await promptPassword(
-        "Set password",
-        "Enter a password to encrypt your backup.",
-        "set", // ← two-input confirm mode
-      );
-      if (pwd) {
-        setExportPassword(pwd);
-        setEncryptBackup(true);
-      }
-    },
-    [promptPassword],
-  );
+    } catch (error) {
+      setExportIssue(backupFailure(error, "save"));
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
-  const footerHeight = 52 + 16 + Math.max(insets.bottom, 16);
+  const next = () => { Keyboard.dismiss(); setStep(value => value + 1); };
+  const previous = () => { Keyboard.dismiss(); setStep(value => value - 1); };
+  const busy = isExporting || isSharing;
+  const dismiss = () => { if (!busy) onDismiss(); };
 
   return (
-    <AnimatedPaperModal
-      visible={visible}
-      onDismiss={onDismiss}
-      presentation="sheet"
-      contentContainerStyle={{
-        backgroundColor: theme.colors.background,
-        borderTopLeftRadius: 40,
-        borderTopRightRadius: 40,
-        maxHeight: "92%",
-        overflow: "hidden",
-      }}
-      keyboardAware
-      includeBottomInset={false}
-    >
+    <AnimatedPaperModal visible={visible} onDismiss={dismiss} dismissable={!busy} presentation="sheet"
+      contentContainerStyle={{ backgroundColor: theme.colors.background, borderTopLeftRadius: 40,
+        borderTopRightRadius: 40, height: "88%", maxHeight: "92%", overflow: "hidden" }}
+      contentWrapperStyle={{ flex: 1 }}
+      keyboardAware includeBottomInset={false}>
       <SettingsSheetHandle />
-      <SettingsHeader title="Export Backup" onBack={onDismiss} modal />
-
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: footerHeight + 16 },
-        ]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* ── File name — full width, no card ── */}
-        <SectionHeader label="File name" />
-        <TextInput
-          mode="outlined"
-          value={fileNameDraft}
-          onChangeText={(v) => {
-            setFileNameDraft(v);
-            setFileNameTouched(true);
-          }}
-          autoCapitalize="none"
-          autoCorrect={false}
-          outlineColor={theme.colors.outlineVariant}
-          activeOutlineColor={theme.colors.primary}
-          placeholder="e.g. nest-backup-june"
-          style={[styles.textInput, { backgroundColor: "transparent" }]}
-          outlineStyle={{ borderRadius: 14 }}
-          left={
-            <TextInput.Icon
-              icon="file-document-edit-outline"
-              color={theme.colors.onSurfaceVariant}
-            />
-          }
-        />
-
-        {/* ── Security ── */}
-        <SectionHeader label="Security" />
-        <Card>
-          <Pressable
-            onPress={() => {
-              if (!encryptionSupported) return;
-              handleToggleEncrypt(!encryptBackup);
-            }}
-            style={({ pressed }) => [
-              styles.toggleRow,
-              { opacity: pressed ? 0.88 : 1 },
-            ]}
-          >
-            <View
-              style={[
-                styles.toggleIcon,
-                {
-                  backgroundColor: encryptBackup
-                    ? theme.colors.primaryContainer
-                    : tonalButtonSurface(theme, theme.colors.elevation.level2),
-                },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name={encryptBackup ? "lock" : "lock-open-outline"}
-                size={22}
-                color={
-                  encryptBackup
-                    ? theme.colors.onPrimaryContainer
-                    : theme.colors.onSurfaceVariant
-                }
-              />
-            </View>
-            <View style={styles.toggleText}>
-              <Text
-                style={[styles.toggleTitle, { color: theme.colors.onSurface }]}
-              >
-                Encrypt backup
-              </Text>
-              <Text
-                style={[
-                  styles.toggleDesc,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                {encryptBackup
-                  ? "Password-protected · tap to change"
-                  : encryptionSupported
-                    ? "Password-protect the file"
-                    : "Not available in this build"}
-              </Text>
-            </View>
-            <Switch
-              value={encryptBackup}
-              disabled={!encryptionSupported}
-              onValueChange={handleToggleEncrypt}
-            />
-          </Pressable>
-        </Card>
-
-        {/* ── Security note — no card, just inline text ── */}
-        {!encryptBackup ? (
-          <View style={[styles.infoNote, { opacity: 0.7 }]}>
-            <MaterialCommunityIcons
-              name="alert-outline"
-              size={15}
-              color={theme.colors.error}
-            />
-            <Text
-              style={[
-                styles.infoText,
-                { color: theme.colors.onSurfaceVariant },
-              ]}
-            >
-              Saved as plain JSON — readable by anyone with access to the file.
-            </Text>
-          </View>
-        ) : (
-          <View style={[styles.infoNote, { opacity: 0.85 }]}>
-            <MaterialCommunityIcons
-              name="lock-check-outline"
-              size={15}
-              color={theme.colors.primary}
-            />
-            <Text
-              style={[
-                styles.infoText,
-                { color: theme.colors.onSurfaceVariant },
-              ]}
-            >
-              File will be AES-encrypted and locked with your password.
-            </Text>
-          </View>
-        )}
-
-        {exportIssue ? (
-          <View
-            style={{
-              padding: 16,
-              gap: 10,
-              borderRadius: 20,
-              backgroundColor: theme.colors.errorContainer,
-            }}
-          >
-            <Text
-              accessibilityRole="alert"
-              style={{
-                fontWeight: "800",
-                color: theme.colors.onErrorContainer,
-              }}
-            >
-              {exportIssue.reason}
-            </Text>
-            <Text style={{ color: theme.colors.onErrorContainer }}>
-              {exportIssue.recovery}
-            </Text>
-            <Button
-              mode="outlined"
-              disabled={isExporting}
-              onPress={() => void handleExport()}
-            >
-              Retry save
-            </Button>
-          </View>
-        ) : null}
+      <SettingsHeader title={step === 3 ? "Backup saved" : "Create backup"} searchTarget="Backup Export" onBack={dismiss} modal />
+      {step < 3 ? <View style={{ paddingHorizontal: 20, paddingBottom: 8, gap: 6 }}>
+        <Text style={{ fontSize: 13, fontWeight: "700", color: theme.colors.onSurfaceVariant }} accessibilityLiveRegion="polite">
+          {step + 1} of 3 · {["Contents", "File and security", "Review"][step]}
+        </Text>
+        <View style={{ flexDirection: "row", gap: 5 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {[0, 1, 2].map(index => <View key={index} style={{ flex: 1, height: 4, borderRadius: 2,
+            backgroundColor: index <= step ? theme.colors.primary : theme.colors.outlineVariant }} />)}
+        </View>
+      </View> : null}
+      <ScrollView key={step} style={{ flex: 1 }} contentContainerStyle={[styles.scrollContent, { paddingBottom: 18 }]}
+        showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        {step === 0 ? <SettingsStagger>
+        <SectionHeader label="Workspaces" />
+        <ScopeCard icon="briefcase-outline" label="Current workspace"
+          description="Back up the workspace you are using"
+          active={workspaceScope === "current"} onPress={() => setWorkspaceScope("current")} />
+        <ScopeCard icon="briefcase-variant-outline" label="All workspaces"
+          description="Package every workspace in one ZIP"
+          active={workspaceScope === "all"} onPress={() => setWorkspaceScope("all")} />
         <SectionHeader label="Backup contents" />
+        <Text style={{ color: theme.colors.onSurfaceVariant }}>
+          Appearance, layouts and reminders apply across the app. This option includes them once when selected.
+        </Text>
         <View
           style={{
             borderRadius: 20,
@@ -1275,46 +1047,13 @@ export function BackupExportModal({
             </Pressable>
           ))}
         </View>
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityLabel="Separate JSON files"
-          accessibilityState={{ checked: separateFiles }}
-          onPress={() => setSeparateFiles(!separateFiles)}
-          style={{
-            minHeight: 60,
-            padding: 12,
-            borderRadius: 20,
-            backgroundColor: theme.colors.surface,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-          }}
-        >
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text style={{ color: theme.colors.onSurface, fontWeight: "800" }}>
-              Separate files
-            </Text>
-            <Text
-              style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}
-            >
-              One JSON per selected section
-            </Text>
-          </View>
-          <Switch value={separateFiles} onValueChange={setSeparateFiles} />
-        </Pressable>
-        <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>
-          One complete JSON by default. Includes data from all workspaces.
-          Required workspace and category references travel with each file.
-          Drafts are off by default.
-        </Text>
-        {/* ── What to export — scope cards with inline pickers ── */}
         <SectionHeader label="Transaction period" />
         <View style={styles.scopeCards}>
           {/* All transactions + conjoined summary */}
           <ScopeCard
             icon="layers-outline"
             label="All time"
-            description="All selected data across your workspaces"
+            description="Include transactions from any date"
             active={exportScope === "all"}
             onPress={() => setExportScope("all")}
           >
@@ -1370,69 +1109,239 @@ export function BackupExportModal({
                 { color: theme.colors.onSurfaceVariant },
               ]}
             >
-              No months available yet. Use "All transactions" instead.
+              No months available yet. Choose "All time" to continue.
             </Text>
           </View>
         ) : null}
+        </SettingsStagger> : null}
+        {step === 1 ? <SettingsStagger>
+        <SectionHeader label="File name" />
+        <TextInput
+          mode="outlined"
+          value={fileNameDraft}
+          onChangeText={(v) => {
+            setFileNameDraft(v);
+            setFileNameTouched(true);
+          }}
+          autoCapitalize="none"
+          accessibilityLabel="Backup filename"
+          autoCorrect={false}
+          outlineColor={theme.colors.outlineVariant}
+          activeOutlineColor={theme.colors.primary}
+          placeholder="Backup filename"
+          style={[styles.textInput, { backgroundColor: "transparent" }]}
+          outlineStyle={{ borderRadius: 14 }}
+          left={
+            <TextInput.Icon
+              icon="file-document-edit-outline"
+              color={theme.colors.onSurfaceVariant}
+            />
+          }
+        />
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityLabel="Split by section"
+          accessibilityState={{ checked: separateFiles }}
+          onPress={() => setSeparateFiles(!separateFiles)}
+          style={{
+            minHeight: 60,
+            padding: 12,
+            borderRadius: 20,
+            backgroundColor: theme.colors.surface,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={{ color: theme.colors.onSurface, fontWeight: "800" }}>
+              Split by section
+            </Text>
+            <Text
+              style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}
+            >
+              One JSON per selected section inside the ZIP
+            </Text>
+          </View>
+          <SettingsSwitch accessibilityLabel="Separate files" value={separateFiles} onValueChange={setSeparateFiles} />
+        </Pressable>
+        <Text style={{ color: theme.colors.onSurfaceVariant, fontSize: 12 }}>
+          Required references travel with each section. Recurring schedules include their linked transactions.
+        </Text>
+        {/* ── Security ── */}
+        <SectionHeader label="Security" />
+        <Card>
+          <Pressable
+            onPress={() => {
+              if (!encryptionSupported) return;
+              setEncryptBackup(!encryptBackup);
+            }}
+            style={({ pressed }) => [
+              styles.toggleRow,
+              { opacity: pressed ? 0.88 : 1 },
+            ]}
+          >
+            <View
+              style={[
+                styles.toggleIcon,
+                {
+                  backgroundColor: encryptBackup
+                    ? theme.colors.primaryContainer
+                    : tonalButtonSurface(theme, theme.colors.elevation.level2),
+                },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={encryptBackup ? "lock" : "lock-open-outline"}
+                size={22}
+                color={
+                  encryptBackup
+                    ? theme.colors.onPrimaryContainer
+                    : theme.colors.onSurfaceVariant
+                }
+              />
+            </View>
+            <View style={styles.toggleText}>
+              <Text
+                style={[styles.toggleTitle, { color: theme.colors.onSurface }]}
+              >
+                Encrypt backup
+              </Text>
+              <Text
+                style={[
+                  styles.toggleDesc,
+                  { color: theme.colors.onSurfaceVariant },
+                ]}
+              >
+                {encryptBackup
+                  ? "Use the password below to open this backup"
+                  : encryptionSupported
+                    ? "Encrypt each JSON payload with a password"
+                    : "Not available in this build"}
+              </Text>
+            </View>
+            <SettingsSwitch
+              accessibilityLabel="Encrypt backup"
+              value={encryptBackup}
+              disabled={!encryptionSupported}
+              onValueChange={setEncryptBackup}
+            />
+          </Pressable>
+        </Card>
+
+        {/* ── Security note — no card, just inline text ── */}
+        {!encryptBackup ? (
+          <View style={[styles.infoNote, { opacity: 0.7 }]}>
+            <MaterialCommunityIcons
+              name="alert-outline"
+              size={15}
+              color={theme.colors.error}
+            />
+            <Text
+              style={[
+                styles.infoText,
+                { color: theme.colors.onSurfaceVariant },
+              ]}
+            >
+              Anyone with access to this backup can read its JSON files.
+            </Text>
+          </View>
+        ) : (
+          <View style={[styles.infoNote, { opacity: 0.85 }]}>
+            <MaterialCommunityIcons
+              name="lock-check-outline"
+              size={15}
+              color={theme.colors.primary}
+            />
+            <Text
+              style={[
+                styles.infoText,
+                { color: theme.colors.onSurfaceVariant },
+              ]}
+            >
+              Each JSON payload uses AES encryption. A ZIP holds those encrypted JSON files.
+            </Text>
+          </View>
+        )}
+        {encryptBackup ? <View style={{ gap: 10 }}>
+          <TextInput label="Backup password" mode="outlined" secureTextEntry autoCapitalize="none" autoCorrect={false}
+            value={exportPassword} onChangeText={setExportPassword} />
+          <TextInput label="Confirm password" mode="outlined" secureTextEntry autoCapitalize="none" autoCorrect={false}
+            value={confirmPassword} onChangeText={setConfirmPassword} error={passwordMismatch} />
+          {passwordMismatch ? <Text accessibilityRole="alert" style={{ color: theme.colors.error }}>Passwords do not match.</Text> : null}
+        </View> : null}
+        </SettingsStagger> : null}
+        {step === 2 ? (
+          <ExportReview fileName={fileNameDraft.trim()} workspaceScope={workspaceScope} exportScope={exportScope}
+            singleMonth={singleMonth} rangeStartDate={rangeStartDate} rangeEndDate={rangeEndDate}
+            encryptBackup={encryptBackup} selectedSections={sections} separateFiles={separateFiles} />
+        ) : null}
+        {step === 3 && exportResult ? <Card>
+          <View style={{ gap: 10, padding: 18, alignItems: "center" }}>
+            <MaterialCommunityIcons name="check-circle-outline" size={42} color={theme.colors.primary} />
+            <Text style={{ textAlign: "center", fontWeight: "700", color: theme.colors.onSurface }}>{exportResult.fileName}</Text>
+            {exportResult.encrypted ? <Text style={{ color: theme.colors.onSurfaceVariant }}>Password protected</Text> : null}
+          </View>
+        </Card> : null}
+        {step >= 2 ? <>
+        {exportIssue ? (
+          <View
+            style={{
+              padding: 16,
+              gap: 10,
+              borderRadius: 20,
+              backgroundColor: theme.colors.errorContainer,
+            }}
+          >
+            <Text
+              accessibilityRole="alert"
+              style={{
+                fontWeight: "800",
+                color: theme.colors.onErrorContainer,
+              }}
+            >
+              {exportIssue.reason}
+            </Text>
+            <Text style={{ color: theme.colors.onErrorContainer }}>
+              {exportIssue.recovery}
+            </Text>
+          </View>
+        ) : null}
+        {exportItems.length ? <Card>
+          {exportItems.map((item, index) => (
+            <View key={index} style={{ padding: 8, gap: 4 }}>
+              <Text accessibilityLiveRegion="polite" style={{ color: theme.colors.onSurface }}>
+                {item.name} · {item.status}
+              </Text>
+              {item.error ? <Text style={{ color: theme.colors.error }}>{item.error}</Text> : null}
+              {item.status === "failed" ? <Button disabled={isExporting} onPress={() => void retryItem(item.name)}>Retry {item.name}</Button> : null}
+            </View>
+          ))}
+        </Card> : null}
+        </> : null}
       </ScrollView>
 
-      {/* ── Sticky footer ── */}
-      <View
-        style={[
-          styles.stickyFooter,
-          {
-            backgroundColor: theme.colors.background,
-            borderTopColor: theme.colors.outlineVariant,
-            paddingBottom: Math.max(insets.bottom + 12, 16),
-          },
-        ]}
-      >
-        <Button
-          mode="contained"
-          onPress={() => setConfirmVisible(true)}
-          disabled={!canExport || isExporting}
-          loading={isExporting}
-          style={styles.exportBtn}
-          contentStyle={styles.exportBtnContent}
-        >
-          {isExporting ? "Saving…" : "Save backup"}
-        </Button>
+      <View style={[styles.stickyFooter, { backgroundColor: theme.colors.background,
+        borderTopColor: theme.colors.outlineVariant, paddingBottom: Math.max(insets.bottom + 12, 16) }]}>
+        {step === 2 ? (
+          <SlideConfirmControl label={isExporting ? "Saving…" : "Slide to save"}
+            buttonColor={theme.colors.primary} textColor={theme.colors.onPrimary}
+            disabled={isExporting || !canContinueContents || !canContinueFile}
+            onConfirm={async () => { await handleExport(); return false; }} />
+        ) : (
+          <Button mode="contained" style={styles.exportBtn} contentStyle={styles.exportBtnContent}
+            loading={step === 3 && isSharing}
+            disabled={step === 0 ? !canContinueContents : step === 1 ? !canContinueFile : isSharing}
+            onPress={step === 3 ? handleShare : next}>
+            {step === 3 ? "Share backup" : step === 1 ? "Review backup" : "Continue"}
+          </Button>
+        )}
+        {step === 1 || step === 2 ? <Button disabled={busy} onPress={previous}>Back</Button> : null}
+        {step === 3 ? <Button disabled={busy} onPress={dismiss}>Done</Button> : null}
       </View>
-
-      {PasswordPromptModal}
-
-      <ExportConfirmModal
-        visible={confirmVisible}
-        exportScope={exportScope}
-        singleMonth={singleMonth}
-        rangeStartDate={rangeStartDate}
-        rangeEndDate={rangeEndDate}
-        availableMonths={availableMonths}
-        encryptBackup={encryptBackup}
-        selectedSections={sections}
-        separateFiles={separateFiles}
-        onConfirm={() => {
-          setConfirmVisible(false);
-          void handleExport();
-        }}
-        onDismiss={() => setConfirmVisible(false)}
-      />
-
-      <ShareModal
-        visible={shareVisible}
-        exportResult={exportResult}
-        fileName={fileNameDraft}
-        isSharing={isSharing}
-        onShare={() => void handleShare()}
-        onDismiss={() => {
-          setShareVisible(false);
-          onDismiss();
-        }}
-      />
     </AnimatedPaperModal>
   );
 }
-
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
@@ -1652,12 +1561,9 @@ const styles = StyleSheet.create({
   infoText: { flex: 1, fontSize: 13, lineHeight: 19 },
   // Footer
   stickyFooter: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
     paddingHorizontal: 16,
     paddingTop: 12,
+    gap: 6,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   exportBtn: { borderRadius: 14 },

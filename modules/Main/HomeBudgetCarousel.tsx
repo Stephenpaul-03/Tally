@@ -23,7 +23,7 @@ import {
 import { categoryTone } from "@/theme/sage";
 import { mixHex } from "@/theme/expressivePalette";
 import { getCategoryColor, getCategoryIconName } from "@/utils/Helpers";
-import { useClassicHome, useHomeCardShape } from "./HomeCardContext";
+import { useHomeCardShape } from "./HomeCardContext";
 import type { HomeBudgetPanelData } from "./homeAttentionModel";
 import { ledgerMoney } from "./presentation";
 
@@ -47,7 +47,6 @@ export function HomeBudgetCarousel({
   pagePan: ReturnType<typeof Gesture.Pan>;
 }) {
   const { colors: c, dark } = useTheme();
-  const classic = useClassicHome();
   const homeCardShape = useHomeCardShape();
   const categoryColors = useAppSelector(selectCategoryColors);
   const categoryIcons = useAppSelector(selectCategoryIcons);
@@ -117,29 +116,22 @@ export function HomeBudgetCarousel({
         alignItems: "center",
         gap: 12,
         ...homeCardShape("nudge"),
-        backgroundColor: classic
-          ? mixHex(c.surface, c.primary, 0.07)
-          : c.secondaryContainer,
-        ...(classic
-          ? {
-              borderWidth: 0.5,
-              borderColor: mixHex(c.outlineVariant, c.primary, 0.2),
-            }
-          : {}),
+        backgroundColor: c.surface,
+        ...({}),
         opacity: pressed ? 0.75 : 1,
       })}
     >
       <Icon
         name="wallet-plus-outline"
         size={26}
-        color={classic ? c.onSurface : c.onSecondaryContainer}
+        color={c.onSurface}
       />
       <View style={{ flex: 1, gap: 4 }}>
         <Text
           style={{
             fontSize: compact ? 13 : 16,
             fontWeight: "800",
-            color: classic ? c.onSurface : c.onSecondaryContainer,
+            color: c.onSurface,
           }}
         >
           Set a budget
@@ -147,7 +139,7 @@ export function HomeBudgetCarousel({
         <Text
           style={{
             fontSize: 12,
-            color: classic ? c.onSurface : c.onSecondaryContainer,
+            color: c.onSurface,
           }}
         >
           Give your spending a limit and see what’s left.
@@ -156,7 +148,7 @@ export function HomeBudgetCarousel({
       <Icon
         name="chevron-right"
         size={22}
-        color={classic ? c.onSurface : c.onSecondaryContainer}
+        color={c.onSurface}
       />
     </Pressable>
   );
@@ -194,11 +186,6 @@ export function HomeBudgetCarousel({
               dark,
               getCategoryColor(nudge.category || "", "expense", categoryColors),
             );
-            const categoryAccent = getCategoryColor(
-              nudge.category || "",
-              "expense",
-              categoryColors,
-            );
             const percent = Math.floor(nudge.percent * 10) / 10;
             return (
               <Pressable
@@ -213,19 +200,8 @@ export function HomeBudgetCarousel({
                   justifyContent: "space-between",
                   gap: compact ? 6 : 14,
                   ...homeCardShape("nudge"),
-                  backgroundColor: classic
-                    ? mixHex(c.surface, categoryAccent, 0.07)
-                    : background,
-                  ...(classic
-                    ? {
-                        borderWidth: 0.5,
-                        borderColor: mixHex(
-                          c.outlineVariant,
-                          categoryAccent,
-                          0.2,
-                        ),
-                      }
-                    : {}),
+                  backgroundColor: c.surface,
+                  ...({}),
                   opacity: pressed ? 0.75 : 1,
                 })}
               >
@@ -264,7 +240,7 @@ export function HomeBudgetCarousel({
                       flex: 1,
                       fontSize: compact ? 13 : 16,
                       fontWeight: "800",
-                      color: classic ? c.onSurface : foreground,
+                      color: foreground,
                     }}
                   >
                     {nudge.label}
@@ -277,7 +253,7 @@ export function HomeBudgetCarousel({
                         fontSize: compact ? 22 : 28,
                         fontWeight: "800",
                         letterSpacing: -1,
-                        color: classic ? c.onSurface : foreground,
+                        color: foreground,
                       }}
                     >
                       {money(Math.abs(nudge.remaining))}
@@ -286,7 +262,7 @@ export function HomeBudgetCarousel({
                       style={{
                         fontSize: 11,
                         fontWeight: "700",
-                        color: classic ? c.onSurface : foreground,
+                        color: foreground,
                       }}
                     >
                       {nudge.remaining < 0
@@ -322,7 +298,7 @@ export function HomeBudgetCarousel({
                 >
                   <Text
                     style={{
-                      color: classic ? c.onSurface : foreground,
+                      color: foreground,
                       fontSize: 12,
                       fontWeight: "800",
                     }}
@@ -331,7 +307,7 @@ export function HomeBudgetCarousel({
                   </Text>
                   <Text
                     style={{
-                      color: classic ? c.onSurface : foreground,
+                      color: foreground,
                       fontSize: 12,
                     }}
                   >

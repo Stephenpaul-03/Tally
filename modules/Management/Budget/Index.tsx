@@ -1,19 +1,17 @@
 import { AlertModal } from "@/components/alert/AlertModal";
 import { toast } from "@/components/toast/ToastProvider";
 import { clearBudgetsAsync, selectCategoryBudgets, selectOverallBudget } from "@/modules/Core/Slices/TransactionSlice";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { settingsShape } from "@/theme/settingsShape";
 import { typography } from "@/theme/typography";
-import { useManagementEntrance } from "@/components/animations/UseManagementEntrance";
+import { SettingsEntranceItem } from "@/components/animations/SettingsCardEntrance";
 import { SettingsPage } from "@/modules/Settings/Components/SettingsPage";
 import { Disclosure } from "@/components/animations/Motion";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
-import { categoryTone } from "@/theme/sage";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 
 import { SortOptionSheet } from "@/components/SortOptionSheet";
-import { SectionLabel } from "@/components/SectionLabel";
+import { SectionLabel } from "@/modules/Settings/Components/SectionLabel";
 import { useAppDispatch, useAppSelector } from "@/hooks/Redux";
 import { useWorkspaceDefaults } from "@/hooks/use-workspace-defaults";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
@@ -23,7 +21,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
-import { Animated, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import { BudgetDetailsSheet } from "./Components/BudgetDetailsSheet";
@@ -119,15 +117,6 @@ const BUDGET_STATUS_GROUPS: {
   },
 ];
 
-function darkenHex(hex: string, amount = 0.18) {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return hex;
-  const num = parseInt(clean, 16);
-  const r = Math.max(0, Math.round(((num >> 16) & 0xff) * (1 - amount)));
-  const g = Math.max(0, Math.round(((num >> 8) & 0xff) * (1 - amount)));
-  const b = Math.max(0, Math.round((num & 0xff) * (1 - amount)));
-  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-}
 
 export function BudgetScreen() {
   const dispatch = useAppDispatch();
@@ -142,7 +131,7 @@ export function BudgetScreen() {
     useNavigation<NativeStackNavigationProp<SettingsStackParamList>>();
   const activeWorkspace = useAppSelector(selectActiveWorkspace);
   const { getWorkspaceDefaults } = useWorkspaceDefaults();
-  const { categoryEntries, minimalIconsEnabled, saveCategory, clearCategory } =
+  const { categoryEntries, saveCategory, clearCategory } =
     useBudgetManagement();
 
   const [selectedCategoryName, setSelectedCategoryName] = React.useState<
@@ -270,13 +259,6 @@ export function BudgetScreen() {
 
     return groups;
   }, [nearlyEmptyFromPercent, safeBelowPercent, sortedCategoryEntries]);
-  const animationIndexByName = React.useMemo(
-    () =>
-      Object.fromEntries(
-        sortedCategoryEntries.map((category, index) => [category.name, index]),
-      ),
-    [sortedCategoryEntries],
-  );
   const visibleGroups = React.useMemo(
     () =>
       BUDGET_STATUS_GROUPS.filter(
@@ -284,8 +266,6 @@ export function BudgetScreen() {
       ),
     [groupedCategoryEntries],
   );
-  const { getAnimStyle } = useManagementEntrance(sortedCategoryEntries.length);
-
   const handleOpenCategory = (category: (typeof categoryEntries)[number]) => {
     setSelectedCategoryName(category.name);
     setDetailsOpen(true);
@@ -302,13 +282,13 @@ export function BudgetScreen() {
       style={({ pressed }) => [
         budgetStyles.headerIconButton,
         {
-          width: theme.expressive ? 44 : 32,
-          height: theme.expressive ? 44 : 32,
+          width: 44,
+          height: 44,
           borderRadius: 99,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: theme.expressive ? tonalButtonSurface(theme) : c.surface,
-          borderWidth: theme.expressive ? 0 : 1,
+          backgroundColor: tonalButtonSurface(theme),
+          borderWidth: 0,
           borderColor: c.outlineVariant,
         },
       ]}
@@ -317,7 +297,7 @@ export function BudgetScreen() {
     >
       <MaterialCommunityIcons
         name="sort"
-        size={theme.expressive ? 21 : 20}
+        size={21}
         color={c.onSurfaceVariant}
       />
     </Pressable>
@@ -357,12 +337,9 @@ export function BudgetScreen() {
               color={group.color}
               entries={groupedCategoryEntries[group.id]}
               expanded
-              getAnimStyle={getAnimStyle}
               icon={group.icon}
-              indexByName={animationIndexByName}
               onOpenCategory={handleOpenCategory}
               onToggle={() => toggleSection(group.id)}
-              minimalIconsEnabled={minimalIconsEnabled}
               theme={theme}
               title={group.title}
             />
@@ -442,12 +419,9 @@ function BudgetStatusSection({
   color,
   entries,
   expanded,
-  getAnimStyle,
   icon,
-  indexByName,
   onOpenCategory,
   onToggle,
-  minimalIconsEnabled,
   theme,
   title,
 }: {
@@ -455,12 +429,9 @@ function BudgetStatusSection({
   color: string;
   entries: BudgetCategoryEntry[];
   expanded: boolean;
-  getAnimStyle: (index: number) => Record<string, unknown>;
   icon: string;
-  indexByName: Record<string, number>;
   onOpenCategory: (category: BudgetCategoryEntry) => void;
   onToggle: () => void;
-  minimalIconsEnabled: boolean;
   theme: ExtendedMD3Theme;
   title: string;
 }) {
@@ -474,6 +445,7 @@ function BudgetStatusSection({
 
   return (
     <View style={budgetStyles.budgetSection}>
+      <SettingsEntranceItem>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${collapsed ? "Expand" : "Collapse"} ${title}`}
@@ -487,11 +459,7 @@ function BudgetStatusSection({
           style={[
             budgetStyles.budgetSectionIcon,
             {
-              backgroundColor: minimalIconsEnabled
-                ? "transparent"
-                : theme.expressive
-                  ? categoryTone("", theme.dark, color)[0]
-                  : darkenHex(color, 0.08),
+              backgroundColor: "transparent",
               borderColor: "transparent",
               borderWidth: 0,
             },
@@ -501,11 +469,7 @@ function BudgetStatusSection({
             name={icon as any}
             size={15}
             color={
-              minimalIconsEnabled
-                ? color
-                : theme.expressive
-                  ? categoryTone("", theme.dark, color)[1]
-                  : "#FFFFFF"
+              color
             }
           />
         </View>
@@ -513,7 +477,7 @@ function BudgetStatusSection({
           style={[
             budgetStyles.budgetSectionTitle,
             {
-              color: minimalIconsEnabled ? theme.colors.onSurface : color,
+              color: theme.colors.onSurface,
             },
           ]}
         >
@@ -533,26 +497,20 @@ function BudgetStatusSection({
           color={theme.colors.onSurfaceVariant}
         />
       </Pressable>
+      </SettingsEntranceItem>
       <Disclosure open={!collapsed}>
         <View style={budgetStyles.categoryList}>
           {rows.map((row, rowIndex) => (
             <View key={rowIndex} style={budgetStyles.categoryGridRow}>
               {row.map((category) => (
-                <Animated.View
-                  key={category.name}
-                  style={[
-                    budgetStyles.categoryGridItem,
-                    getAnimStyle(indexByName[category.name] ?? 0),
-                  ]}
-                >
+                <SettingsEntranceItem key={category.name} style={budgetStyles.categoryGridItem}>
                   <BudgetCategoryRow
                     category={category}
-                    minimalIconsEnabled={minimalIconsEnabled}
                     theme={theme}
                     onPress={() => onOpenCategory(category)}
                     expanded={expanded}
                   />
-                </Animated.View>
+                </SettingsEntranceItem>
               ))}
               {row.length === 1 ? (
                 <View style={budgetStyles.categoryGridItem} />
@@ -567,7 +525,6 @@ function BudgetStatusSection({
 
 function BudgetCategoryRow({
   category,
-  minimalIconsEnabled,
   theme,
   onPress,
   expanded,
@@ -580,12 +537,10 @@ function BudgetCategoryRow({
     icon: string;
     color: string;
   };
-  minimalIconsEnabled: boolean;
   theme: ExtendedMD3Theme;
   onPress: () => void;
   expanded: boolean;
 }) {
-  const { tonalSettingsCardsEnabled } = useAddonPrefs();
   const hasBudget = category.budget > 0;
   const rawPercent = hasBudget
     ? Math.round((category.spent / category.budget) * 100)
@@ -598,7 +553,6 @@ function BudgetCategoryRow({
   const statusColor = isOverBudget ? theme.colors.error : category.color;
   const subtitle = `${formatInr(category.spent)} / ${formatInr(category.budget)}`;
 
-  const [cardBackground, cardForeground] = categoryTone(category.name, theme.dark, category.color);
   return (
     <Pressable
       accessibilityLabel={`${category.name} budget ${formatInr(
@@ -611,38 +565,20 @@ function BudgetCategoryRow({
         settingsShape(theme),
         !expanded && budgetStyles.accountLikeTileCompact,
         {
-          backgroundColor: theme.expressive && tonalSettingsCardsEnabled ? cardBackground : theme.colors.surface,
+          backgroundColor: theme.colors.surface,
           opacity: pressed ? 0.75 : 1,
         },
       ]}
     >
       <View style={budgetStyles.accountLikeTopRow}>
         <View style={budgetStyles.accountLikeLeading}>
-          {theme.expressive ? (
+          {(
             <CategoryIconBadge
               icon={category.icon as any}
               color={category.color}
               categoryName={category.name}
+              style={{ width: 24 }}
             />
-          ) : (
-            <View
-              style={[
-                budgetStyles.accountLikeIconBadge,
-                {
-                  backgroundColor: minimalIconsEnabled
-                    ? "transparent"
-                    : darkenHex(statusColor),
-                  borderColor: "transparent",
-                  borderWidth: 0,
-                },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name={category.icon as any}
-                size={20}
-                color={minimalIconsEnabled ? category.color : "#FFFFFF"}
-              />
-            </View>
           )}
           <View style={budgetStyles.accountLikeText}>
             <Text
@@ -650,8 +586,8 @@ function BudgetCategoryRow({
                 budgetStyles.accountLikeTitle,
                 typography.bodyBold,
                 {
-                  color: theme.expressive && tonalSettingsCardsEnabled ? cardForeground : theme.colors.onSurface,
-                  fontSize: theme.expressive ? 14 : 12,
+                  color: theme.colors.onSurface,
+                  fontSize: 14,
                 },
               ]}
               numberOfLines={1}

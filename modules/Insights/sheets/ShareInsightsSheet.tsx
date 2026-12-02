@@ -20,10 +20,10 @@ export function ShareInsightsSheet({ visible, onClose, onShare, sharing, canComp
   sharing: boolean; canCompareBudget: boolean; previousMonth: string; groups: ExpandableReportGroup[];
 }) {
   const { colors: c } = useTheme();
-  const { design, insightsStyle } = useMainDesign();
+  const { layouts } = useMainDesign();
   const [preferences, setSelection] = useState<ReportSelection>(() => ({ includeIncome: true, includeExpenses: true,
     includeAccounts: true, compareBudget: canCompareBudget, compareMonth: true,
-    layout: insightsStyle ?? design.layout, expanded: [] }));
+    layout: layouts.insights === "simple" ? "sage" : "classic", expanded: [] }));
   const sections = {
     includeIncome: groups.some(group => group.section === "includeIncome"),
     includeExpenses: groups.some(group => group.section === "includeExpenses"),

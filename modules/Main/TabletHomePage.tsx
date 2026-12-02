@@ -1,3 +1,4 @@
+import { useMainDesign } from "@/hooks/use-main-design";
 import React from "react";
 import { TabletCardStretchContext } from "@/components/CardWidthContext";
 import { Pressable, ScrollView, View } from "react-native";
@@ -23,7 +24,6 @@ import { monthLabel } from "@/modules/Insights/calculations";
 import type { Transaction } from "@/utils/Types";
 import type { RootParamList } from "@/navigation/types";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { typography } from "@/theme/typography";
 import { homeOverview } from "./homeOverview";
 import { ledgerMoney } from "./presentation";
 import { HomeWelcome } from "./HomeWelcome";
@@ -64,8 +64,9 @@ export function TabletHomePage({ active, raw, month, currency, symbol, onMonth, 
     occurrence: recurring.actionable.filter(item => item.templateId === template.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0] }))
     .sort((a, b) => (a.occurrence?.dueDate || a.template.nextDate).localeCompare(b.occurrence?.dueDate || b.template.nextDate)).slice(0, 3);
   const empty = (message: string) => <Text style={{ fontSize: 13, lineHeight: 20, color: c.onSurfaceVariant, paddingVertical: 8 }}>{message}</Text>;
-  const upcomingCard = upcoming.length > 0 ? <TabletCard title="Upcoming" onAction={() => navigation.navigate("Settings", { section: "recurring" })}>
-    {recurring.error ? empty("Upcoming payments could not be loaded. Open recurring to retry.") : !upcoming.length ? empty(recurring.loading ? "Loading upcoming payments…" : "No upcoming payments. Add a recurring transaction to see it here.") : upcoming.map(({ template, occurrence }) =>
+  const { homePreferences: cards } = useMainDesign();
+  const upcomingCard = !cards.recurring?.hidden && upcoming.length > 0 ? <TabletCard key="recurring" title="Upcoming" onAction={() => navigation.navigate("Settings", { section: "recurring" })}>
+    {recurring.error ? empty("Upcoming payments could not be loaded. Open recurring to retry.") : !upcoming.length ? empty(recurring.loading ? "Loading upcoming payments…" : "No upcoming payments. Add a recurring transaction to see it here.") : upcoming.slice(0, cards.recurring?.compact ? 1 : 3).map(({ template, occurrence }) =>
       <Pressable key={template.id} accessibilityRole="button" accessibilityLabel={`View ${template.form.title}`}
         onPress={() => occurrence ? setSelection({ template, occurrence }) : navigation.navigate("Settings", { section: "recurring" })}
         style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -77,9 +78,9 @@ export function TabletHomePage({ active, raw, month, currency, symbol, onMonth, 
         <Text style={{ fontSize: 13, fontWeight: "700", color: c.onSurface }}>{ledgerMoney(template.form.amount, template.form.currencyCode || currency, template.form.currencySymbol)}</Text>
       </Pressable>)}
   </TabletCard> : null;
-  const goalCard = goal ? <TabletCard title="Goals" action={goal ? "View all" : "Create"} onAction={() => navigation.navigate("Settings", { section: "goals" })}>
+  const goalCard = !cards.goals?.hidden && goal ? <TabletCard key="goals" title="Goals" action={goal ? "View all" : "Create"} onAction={() => navigation.navigate("Settings", { section: "goals" })}>
     {goalError ? empty("Goals could not be loaded. Open goals to retry.") : goal && progress ? <Pressable accessibilityRole="button" accessibilityLabel={`View ${goal.name}`}
-      onPress={() => navigation.navigate("Settings", { section: "goals" })} style={{ minHeight: 64, gap: 10 }}>
+      onPress={() => navigation.navigate("Settings", { section: "goals" })} style={{ minHeight: cards.goals?.compact ? 54 : 72, gap: cards.goals?.compact ? 6 : 12 }}>
       <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
         <Icon name={goal.icon as React.ComponentProps<typeof Icon>["name"]} size={24} color={c.primary} />
         <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -93,32 +94,32 @@ export function TabletHomePage({ active, raw, month, currency, symbol, onMonth, 
       </View>
     </Pressable> : empty("Set a savings goal and follow your progress here.")}
   </TabletCard> : null;
-  const recentCard = <TabletCard title="Recent transactions" onAction={() => shell.requestTab("calendar")}>
+  const recentCard = !cards.recent?.hidden ? <TabletCard key="recent" title="Recent transactions" onAction={() => shell.requestTab("calendar")}>
     <View style={{ gap: 4, flexGrow: landscape ? 1 : undefined }}>
     {recent.length ? recent.map((row, index) => <TransactionRow key={row.id} transaction={row} onPressTransaction={onEdit}
       compact grouped groupPosition={index === recent.length - 1 ? "last" : "middle"} secondaryLabelMode="date" />) : empty("No transactions recorded for this month.")}
     </View>
-  </TabletCard>;
-  const accountsCard = <TabletCard title="Accounts · Net this month">
+  </TabletCard> : null;
+  const accountsCard = !cards.accounts?.hidden ? <TabletCard key="accounts" title="Accounts · Net this month">
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
           {accounts.map(({ name, rows, net }) => {
-            const [background, foreground] = categoryTone("", theme.dark, getAccountColor(name, accountColors));
+            const [, foreground] = categoryTone("", theme.dark, getAccountColor(name, accountColors));
             return <Pressable key={name} accessibilityRole="button" accessibilityLabel={`View ${name} transactions`}
               onPress={() => setDetail({ title: name, description: monthLabel(month), transactions: rows, summary: { label: "Net", value: `${net < 0 ? "−" : ""}${money(net)}` } })}
-              style={{ width: "31%", flexGrow: 1, minWidth: 0, minHeight: 88, padding: 10, borderRadius: 16, backgroundColor: theme.expressive ? background : c.surfaceVariant, flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
-              <Icon name={getAccountIconName(name, accountIcons) as React.ComponentProps<typeof Icon>["name"]} size={22} color={theme.expressive ? foreground : c.primary} />
+              style={{ width: "31%", flexGrow: 1, minWidth: 0, minHeight: 88, padding: 10, borderRadius: 16, backgroundColor: c.surfaceVariant, flexDirection: "column", alignItems: "flex-start", gap: 8 }}>
+              <Icon name={getAccountIconName(name, accountIcons) as React.ComponentProps<typeof Icon>["name"]} size={22} color={foreground} />
               <View style={{ flex: 1, gap: 3 }}><Text style={{ fontSize: 12, color: c.onSurfaceVariant }}>{name}</Text>
                 <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 16, fontWeight: "700", color: net < 0 ? theme.semantic.expense : c.onSurface }}>{net < 0 ? "−" : ""}{money(net)}</Text></View>
             </Pressable>;
           })}
           {!accountNames.length ? empty("Add an account in Settings to see it here.") : null}
         </View>
-      </TabletCard>;
+      </TabletCard> : null;
   const categories = [...posted.filter(row => row.type === "expense").reduce((groups, row) => {
     groups.set(row.category, (groups.get(row.category) || 0) + Math.abs(row.amount));
     return groups;
   }, new Map<string, number>())].sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const spendingCard = categories.length ? <TabletCard title="Leading expenses" action="All" onAction={() => shell.requestTab("insights")}>
+  const spendingCard = !cards.expenses?.hidden && categories.length ? <TabletCard key="expenses" title="Leading expenses" action="All" onAction={() => shell.requestTab("insights")}>
     {categories.map(([name, amount]) => <Pressable key={name} accessibilityRole="button" accessibilityLabel={`View ${name} expenses`}
       onPress={() => setDetail({ title: name, description: monthLabel(month), transactions: posted.filter(row => row.type === "expense" && row.category === name), summary: { label: "Spent", value: money(amount) } })}
       style={{ gap: 8, paddingVertical: 10 }}>
@@ -136,8 +137,8 @@ export function TabletHomePage({ active, raw, month, currency, symbol, onMonth, 
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 24, gap: 16, paddingBottom: (landscape ? 24 : 112) + bottom }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text accessibilityRole="header" style={{ ...(theme.expressive ? { fontSize: 28, fontWeight: "800" } as const : typography.editorial.hero), color: c.onSurface }}>{theme.expressive ? "tally" : "TALLY"}</Text>
-          <HomeWelcome active={active} hour={new Date().getHours()} compact />
+          <Text accessibilityRole="header" style={{ ...({ fontSize: 28, fontWeight: "800" } as const), color: c.onSurface }}>{"tally"}</Text>
+          {!cards.welcome?.hidden && <HomeWelcome key="welcome" active={active} hour={new Date().getHours()} compact />}
         </View>
         <TabletWorkspaceButton />
         <Pressable accessibilityRole="button" accessibilityLabel="Choose Home month" onPress={() => setPicker(true)} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 12, borderRadius: 22, backgroundColor: c.surface }}>
@@ -149,18 +150,18 @@ export function TabletHomePage({ active, raw, month, currency, symbol, onMonth, 
         <HomeDraftAction active={active} currency={currency} symbol={symbol} />
         {!landscape ? <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => navigation.navigate("Settings")} style={{ padding: 10, minHeight: 44 }}><Icon name="cog-outline" size={22} color={c.onSurface} /></Pressable> : null}
       </View>
-      <TabletMetrics income={model.income} spent={model.spent} balance={model.left} money={money} onIncome={() => showType("income")} onSpent={() => showType("expense")} />
-      {landscape ? <View style={{ flexDirection: "row", gap: 16, alignItems: "stretch" }}>
-        <View style={{ flex: 1.4, minWidth: 0 }}><TabletCardStretchContext.Provider value={true}>{recentCard}</TabletCardStretchContext.Provider></View>
-        <View style={{ flex: 1, minWidth: 0, gap: 16 }}>{accountsCard}<TabletCardStretchContext.Provider value={true}>{spendingCard}</TabletCardStretchContext.Provider></View>
+      {!cards.balance?.hidden && <TabletMetrics key="balance" income={model.income} spent={model.spent} balance={model.left} money={money} onIncome={() => showType("income")} onSpent={() => showType("expense")} />}
+      {landscape ? (recentCard || accountsCard || spendingCard) && <View style={{ flexDirection: "row", gap: 16, alignItems: "stretch" }}>
+        {recentCard && <View style={{ flex: 1.4, minWidth: 0 }}><TabletCardStretchContext.Provider value={true}>{recentCard}</TabletCardStretchContext.Provider></View>}
+        {(accountsCard || spendingCard) && <View style={{ flex: 1, minWidth: 0, gap: 16 }}>{accountsCard}<TabletCardStretchContext.Provider value={true}>{spendingCard}</TabletCardStretchContext.Provider></View>}
       </View> : <>
         {recentCard}
         <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
-          <View style={{ flex: 1, minWidth: 0, gap: 16 }}>{accountsCard}{upcomingCard}</View>
+          {(accountsCard || upcomingCard) && <View style={{ flex: 1, minWidth: 0, gap: 16 }}>{accountsCard}{upcomingCard}</View>}
           {spendingCard || goalCard ? <View style={{ flex: 1, minWidth: 0, gap: 16 }}>{spendingCard}{goalCard}</View> : null}
         </View>
       </>}
-      {landscape && (upcomingCard || goalCard) ? <View style={{ flexDirection: "row", gap: 16 }}>{upcomingCard ? <View style={{ flex: 1 }}>{upcomingCard}</View> : null}{goalCard ? <View style={{ flex: 1 }}>{goalCard}</View> : null}</View> : null}
+      {landscape && (upcomingCard || goalCard) ? <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>{upcomingCard ? <View style={{ flex: 1, maxWidth: cards.recurring?.compact ? 340 : undefined }}>{upcomingCard}</View> : null}{goalCard ? <View style={{ flex: 1, maxWidth: cards.goals?.compact ? 340 : undefined }}>{goalCard}</View> : null}</View> : null}
 
     </ScrollView>
     <MonthPickerSheet visible={picker} month={month} onChange={onMonth} onDismiss={() => setPicker(false)} />

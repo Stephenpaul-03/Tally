@@ -10,9 +10,9 @@ const stable = (value: unknown): string =>
           .join(",")}}`
     : JSON.stringify(value);
 /** Merge complete or per-section files before any writes. Reject ambiguous copies. */
-export function mergeBackups(inputs: AppBackup[]): AppBackup {
-  if (!inputs.length) throw Error("Choose at least one backup file");
-  inputs.forEach(validateBackup);
+export function mergeBackups(raw: AppBackup[]): AppBackup {
+  if (!raw.length) throw Error("Choose at least one backup file");
+  const inputs = raw.map(validateBackup);
   const combined: AppBackup = {
     format: "tally-backup",
     version: 1,
@@ -22,6 +22,7 @@ export function mergeBackups(inputs: AppBackup[]): AppBackup {
     preferences: {},
   };
   const sections = new Set<BackupSection>();
+  const workspaceDefaults = new Map<string, unknown>();
   const mergeRows = (label: string, rows: any[], key: (row: any) => string) => {
     const result = new Map<string, any>();
     for (const row of rows) {
@@ -37,6 +38,14 @@ export function mergeBackups(inputs: AppBackup[]): AppBackup {
   for (const b of inputs) {
     b.sections.forEach((s) => sections.add(s));
     for (const [key, value] of Object.entries(b.preferences)) {
+      if (key === "tallyWorkspaceDefaults") {
+        for (const [id, defaults] of Object.entries(JSON.parse(value))) {
+          if (workspaceDefaults.has(id) && stable(workspaceDefaults.get(id)) !== stable(defaults))
+            throw Error("Conflicting defaults for a workspace");
+          workspaceDefaults.set(id, defaults);
+        }
+        continue;
+      }
       if (
         combined.preferences[key] !== undefined &&
         combined.preferences[key] !== value
@@ -97,6 +106,7 @@ export function mergeBackups(inputs: AppBackup[]): AppBackup {
       ),
     };
   }
+  if (workspaceDefaults.size) combined.preferences.tallyWorkspaceDefaults = JSON.stringify(Object.fromEntries(workspaceDefaults));
   combined.sections = [...sections];
   return validateBackup(combined);
 }

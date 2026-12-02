@@ -9,8 +9,9 @@ import { categoryTone } from "@/theme/sage";
 
 type IconName = React.ComponentProps<typeof Icon>["name"];
 export function HistorySuggestionPill({ visible, applied, availableWidth, category, categoryColor, categoryIcon,
-  account, accountColor, accountIcon, onApply }: {
+  account, accountColor, accountIcon, currentCategory, currentAccount, onApply }: {
   visible: boolean; applied: boolean; availableWidth: number; category: string; categoryColor: string; categoryIcon: IconName;
+  currentCategory: string; currentAccount: string;
   account: string; accountColor: string; accountIcon: IconName; onApply: () => void;
 }) {
   const theme = useTheme(), motion = useMotionEnabled();
@@ -21,6 +22,11 @@ export function HistorySuggestionPill({ visible, applied, availableWidth, catego
     return () => clearTimeout(timer);
   }, [applied, motion]);
   const shown = visible && !finished;
+  const replacements = [
+    currentCategory !== category ? (currentCategory || "Category") + " → " + category : "",
+    currentAccount !== account ? (currentAccount || "Account") + " → " + account : "",
+  ].filter(Boolean);
+  const replaceLabel = replacements.join(" · ");
   const width = useSharedValue(0);
   // Reserve one stable slot for both states. Flex reflow during an entrance or
   // exit adds horizontal movement to an otherwise vertical transition.
@@ -55,11 +61,11 @@ export function HistorySuggestionPill({ visible, applied, availableWidth, catego
           exiting={motion ? FadeOutDown.duration(240) : undefined}
           style={[{ position: "absolute", left: 0, top: 0 }, pillFrame]}>
           <Pressable accessibilityRole="button" disabled={applied} onPress={onApply}
-            accessibilityLabel={applied ? "Previous details applied" : `Use previous details: ${category}, ${account}`}
+            accessibilityLabel={applied ? "Previous details applied" : replaceLabel ? "Replace " + replaceLabel : "Use previous details"}
             style={({ pressed }) => ({ height: 44, borderRadius: 22, backgroundColor: background,
               paddingHorizontal: compactFeedback && applied ? 6 : 12, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: compactFeedback && applied ? 4 : 6, opacity: pressed ? 0.7 : 1 })}>
             <Icon name={applied ? "check-circle" : "history"} color={foreground} size={compactFeedback && applied ? 16 : 18} />
-            <Text numberOfLines={1} style={{ color: foreground, fontWeight: "700", fontSize: compactFeedback && applied ? 11 : 12, flexShrink: 1 }}>{applied ? "Applied" : "Use previous"}</Text>
+            <Text numberOfLines={2} style={{ color: foreground, fontWeight: "700", fontSize: compactFeedback && applied ? 11 : 12, flexShrink: 1 }}>{applied ? "Applied" : replaceLabel ? "Replace " + replaceLabel : "Use previous"}</Text>
           </Pressable>
         </Animated.View>
         {applied ? badge(categoryIcon, categoryColor, category, 70, targetWidth - badgeSize * 2 - 6) : null}

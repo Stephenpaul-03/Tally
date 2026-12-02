@@ -75,7 +75,7 @@ export function DatabaseSummaryScreen() {
   const report = useQuickShareInsights(reportData.summary, periodLabel, previousLabel, workspace?.name || "Summary", currency, symbol,
     reportData.expenseComparison, reportData.incomeComparison, undefined, undefined, undefined,
     `${periodLabel} · ${workspace?.name || "Workspace"} · ${currency}`, { accounts: reportData.accounts, transactions: reportData.transactions, reportTitle: "Summary", recordedPeriodDescription: `${periodLabel} · ${workspace?.name || "Workspace"} · ${currency}` });
-  const card = { backgroundColor: c.surface, borderRadius: theme.expressive ? 28 : 16, padding: 18, gap: 12 };
+  const card = { backgroundColor: c.surface, borderRadius: 28, padding: 18, gap: 12 };
   const overview = <View style={{ gap: 12 }}>
     {tablet ? <Text style={{ color: c.onSurfaceVariant, fontSize: 12 }}>WORKSPACE OVERVIEW</Text> : null}
         <Text style={{ color: c.onSurfaceVariant, fontSize: 12 }}>{workspace?.name || "Workspace"} · {periodLabel} · {currency}</Text>

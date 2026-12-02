@@ -6,14 +6,12 @@ import {
   type StyleProp,
   type TextStyle as NativeTextStyle,
 } from "react-native";
-import { useTheme } from "react-native-paper";
 import Animated, {
   FadeInDown,
   FadeOutDown,
   ReduceMotion,
 } from "react-native-reanimated";
 import { useMotionEnabled } from "@/components/animations/Motion";
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 
 type TextStyle = StyleProp<NativeTextStyle>;
 const enter = FadeInDown.duration(140).reduceMotion(ReduceMotion.System);
@@ -37,7 +35,6 @@ export const AnimatedAmountDisplay = React.memo(function AnimatedAmountDisplay({
   }) => React.ReactNode;
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const theme = useTheme<ExtendedMD3Theme>();
   const enabled = useMotionEnabled();
   const fontSize = Math.min(
     64,
@@ -50,7 +47,7 @@ export const AnimatedAmountDisplay = React.memo(function AnimatedAmountDisplay({
       lineHeight: fontSize * 1.15,
       fontVariant: ["tabular-nums"] as "tabular-nums"[],
     },
-    theme.expressive && {
+    {
       fontFamily: "Figtree-800",
       fontWeight: "normal" as const,
     },

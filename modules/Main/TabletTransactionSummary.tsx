@@ -14,7 +14,7 @@ export function TabletTransactionSummary({ rows, currency, symbol }: {
   const totals = separateLedgerTotals(rows, currency, symbol);
   return <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingBottom: 14 }}>
     {(["income", "expense"] as const).map(type => <View key={type} style={{ flex: 1, minWidth: 0,
-      borderRadius: theme.expressive ? 18 : 12, backgroundColor: c.surface, padding: 12, gap: 6 }}>
+      borderRadius: 18, backgroundColor: c.surface, padding: 12, gap: 6 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Icon name={type === "income" ? "arrow-bottom-left" : "arrow-top-right"} size={16} color={theme.semantic[type]} />
         <Text style={{ fontSize: 12, color: c.onSurfaceVariant }}>{type === "income" ? "Income" : "Expenses"}</Text>

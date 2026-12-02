@@ -85,7 +85,6 @@ const HANDLE_HEIGHT = 34;
 const CONTROL_BAR_SIDE_PADDING = 20;
 const APP_HEADER_FALLBACK_HEIGHT = 68;
 const TRANSACTION_OPEN_TOP_STOP = 0;
-const MIN_SYSTEM_BOTTOM_CLEARANCE = 28;
 const CUSTOM_TAB_BAR_BOTTOM_GAP = 0;
 
 // Once the control bar's buttons have fully faded out (see
@@ -357,10 +356,9 @@ export function GestureDualCardLayoutView({
   const entryControlsRef = useSpotlightTarget("entry-controls");
   const insightsControlsRef = useSpotlightTarget("insights-controls");
   const theme = useTheme();
-  const { tabBarEnabled, hideLabels } = useTabBarModePreference();
+  const { hideLabels } = useTabBarModePreference();
   const tabBarHeight = useTabBarHeight();
   // Hiding navigation for an overlay must not change the resting card split.
-  // A disabled tab bar still uses the separate tabBarEnabled branch below.
   const lastTabBarHeight = useRef(tabBarHeight);
   if (tabBarHeight > 0) lastTabBarHeight.current = tabBarHeight;
   const layoutTabBarHeight = tabBarHeight || lastTabBarHeight.current;
@@ -383,9 +381,7 @@ export function GestureDualCardLayoutView({
   const [headingControl, setHeadingControl] = useState<InsightsHeadingControl | null>(null);
   const [expandedControls, setExpandedControls] = useState<ExpandedControl[]>([]);
   const pendingScreenHeightRef = useRef<number | null>(null);
-  const resolvedBottomNavigationClearance = tabBarEnabled
-    ? layoutTabBarHeight + safeBottom + CUSTOM_TAB_BAR_BOTTOM_GAP
-    : Math.max(safeBottom, MIN_SYSTEM_BOTTOM_CLEARANCE);
+  const resolvedBottomNavigationClearance = layoutTabBarHeight + safeBottom + CUSTOM_TAB_BAR_BOTTOM_GAP;
   // The handle zone centers the grip between the card edge and tab bar.
   const resolvedBottomClearance =
     resolvedBottomNavigationClearance + HANDLE_HEIGHT;

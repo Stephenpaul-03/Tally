@@ -1,5 +1,6 @@
 import type { RawTemplate, RawOccurrence } from "@/modules/Recurring/repository";
-import { recurringSchema } from "@/modules/Recurring/schema";
+import { recurringFrequencyMigration, recurringSchema } from "@/modules/Recurring/schema";
+import { PROTECTED_ACCOUNTS } from "@/modules/Management/Account/Constants";
 import { sortCategories } from "@/utils/category-order";
 import { validateImport, needsReview, type ImportRow } from "@/modules/Core/import/validation";
 import { initializeOnboarding, isOnboardingComplete, resetOnboarding, saveOnboarding, getTourProgress, saveTourProgress, type OnboardingSetup } from "../../Onboarding/storage";
@@ -775,7 +776,14 @@ export class SQLiteWorkspaceRepository {
         if (!mapped) throw Error("Category could not be restored"); categoryIds.set(`${c.workspace_id}:${c.id}`,mapped.id);
       }
       for (const a of backup.accounts || []) await transaction.runAsync(`INSERT INTO accounts (workspace_id,name,icon,color,sort_order,is_deleted) VALUES (?,?,?,?,?,?) ON CONFLICT(workspace_id,name) DO UPDATE SET icon=excluded.icon,color=excluded.color,sort_order=excluded.sort_order,is_deleted=excluded.is_deleted ${overwrite.catalogs ? "" : "WHERE 0"}`,[a.workspace_id,a.name,a.icon ?? null,a.color ?? null,a.sort_order ?? 0,a.is_deleted]);
-      for (const t of backup.transactions || []) await transaction.runAsync(`INSERT INTO transactions (id,workspace_id,title,amount,date,category_id,type,account,currency_code,currency_symbol,currency_name,notes,tags,created_by,is_deleted,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET workspace_id=excluded.workspace_id,title=excluded.title,amount=excluded.amount,date=excluded.date,category_id=excluded.category_id,type=excluded.type,account=excluded.account,currency_code=excluded.currency_code,currency_symbol=excluded.currency_symbol,currency_name=excluded.currency_name,notes=excluded.notes,tags=excluded.tags,created_by=excluded.created_by,is_deleted=excluded.is_deleted,updated_at=excluded.updated_at`,[t.id,t.workspace_id,t.title,t.amount,t.date,categoryIds.get(`${t.workspace_id}:${t.category_id}`)!,t.type,t.account ?? null,t.currency_code ?? null,t.currency_symbol ?? null,t.currency_name ?? null,t.notes ?? null,t.tags ?? null,t.created_by ?? "Me",t.is_deleted,t.created_at ?? new Date().toISOString(),t.updated_at ?? new Date().toISOString()]);
+      for (const t of backup.transactions || []) {
+        const existing = await transaction.getFirstAsync<{ workspace_id: string }>(
+          "SELECT workspace_id FROM transactions WHERE id = ?", [t.id],
+        );
+        if (existing && existing.workspace_id !== t.workspace_id)
+          throw Error("A transaction ID already belongs to a different workspace.");
+        await transaction.runAsync(`INSERT INTO transactions (id,workspace_id,title,amount,date,category_id,type,account,currency_code,currency_symbol,currency_name,notes,tags,created_by,is_deleted,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET workspace_id=excluded.workspace_id,title=excluded.title,amount=excluded.amount,date=excluded.date,category_id=excluded.category_id,type=excluded.type,account=excluded.account,currency_code=excluded.currency_code,currency_symbol=excluded.currency_symbol,currency_name=excluded.currency_name,notes=excluded.notes,tags=excluded.tags,created_by=excluded.created_by,is_deleted=excluded.is_deleted,updated_at=excluded.updated_at`,[t.id,t.workspace_id,t.title,t.amount,t.date,categoryIds.get(`${t.workspace_id}:${t.category_id}`)!,t.type,t.account ?? null,t.currency_code ?? null,t.currency_symbol ?? null,t.currency_name ?? null,t.notes ?? null,t.tags ?? null,t.created_by ?? "Me",t.is_deleted,t.created_at ?? new Date().toISOString(),t.updated_at ?? new Date().toISOString()]);
+      }
       for (const recurring of backup.recurringTemplates || []) {
         const accountName=backup.accounts?.find(account=>account.id===recurring.account_id && account.workspace_id===recurring.workspace_id)?.name;
         const account=accountName ? await transaction.getFirstAsync<{id:number}>("SELECT id FROM accounts WHERE workspace_id=? AND name=?",[recurring.workspace_id,accountName]) : null;
@@ -791,6 +799,13 @@ export class SQLiteWorkspaceRepository {
       for (const b of backup.budgets || []) await transaction.runAsync(`INSERT INTO budgets (workspace_id,monthly_amount) VALUES (?,?) ON CONFLICT(workspace_id) DO UPDATE SET monthly_amount=excluded.monthly_amount`,[b.workspace_id,b.monthly_amount]);
       for (const b of backup.categoryBudgets || []) await transaction.runAsync(`INSERT INTO category_budgets (workspace_id,category_id,amount) VALUES (?,?,?) ON CONFLICT(workspace_id,category_id) DO UPDATE SET amount=excluded.amount`,[b.workspace_id,categoryIds.get(`${b.workspace_id}:${b.category_id}`)!,b.amount]);
     });
+  }
+
+  async getBackupTransactionMonths(): Promise<string[]> {
+    const rows = await db.getAllAsync<{ month: string }>(
+      "SELECT DISTINCT substr(date, 1, 7) AS month FROM transactions WHERE is_deleted = 0 ORDER BY month DESC",
+    );
+    return rows.map(row => row.month);
   }
 
   async getDatabaseBackup(): Promise<DatabaseBackup> {
@@ -884,7 +899,25 @@ migrateWorkspaceUniqueConstraints();
 
 try {
   db.execSync(schema);
-  db.execSync(recurringSchema);
+  const recurringTable = db.getFirstSync<{ sql: string }>(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'recurring_transactions'",
+  );
+  if (recurringTable && !recurringTable.sql.includes("'daily'")) {
+    db.execSync("PRAGMA foreign_keys = OFF;");
+    try {
+      db.execSync("BEGIN IMMEDIATE;");
+      db.execSync(recurringFrequencyMigration);
+      db.execSync(recurringSchema);
+      db.execSync("COMMIT;");
+    } catch (error) {
+      db.execSync("ROLLBACK;");
+      throw error;
+    } finally {
+      db.execSync("PRAGMA foreign_keys = ON;");
+    }
+  } else {
+    db.execSync(recurringSchema);
+  }
 } catch (error) {
   console.error("Failed to finalize database schema:", error);
   throw error;
@@ -1363,6 +1396,44 @@ export class SQLiteFinanceRepository implements FinanceRepository {
       "UPDATE categories SET is_deleted = 1 WHERE id = ? AND workspace_id = ?",
       [id, this.workspaceId],
     );
+  }
+
+  async getAccountUsage(): Promise<{ name: string; count: number; schedules: number }[]> {
+    return db.getAllAsync(`SELECT a.name,
+      (SELECT COUNT(*) FROM transactions t WHERE t.workspace_id = a.workspace_id AND t.account = a.name) AS count,
+      (SELECT COUNT(*) FROM recurring_transactions r WHERE r.workspace_id = a.workspace_id AND r.deleted = 0
+        AND (r.account_id = a.id OR (r.account_id IS NULL AND json_extract(r.data_json, '$.account') = a.name))) AS schedules
+      FROM accounts a WHERE a.workspace_id = ? AND a.is_deleted = 0 ORDER BY a.sort_order, a.id`, [this.workspaceId]);
+  }
+
+  async deleteAccounts(names: string[], destination?: string): Promise<void> {
+    const selected = new Set(names);
+    if (!selected.size) throw new Error("Select at least one account.");
+    if (names.some(name => PROTECTED_ACCOUNTS.has(name))) throw new Error("Cash and Card are kept as default accounts.");
+
+    await db.withExclusiveTransactionAsync(async transaction => {
+      const accounts = await transaction.getAllAsync<{ id: number; name: string }>(
+        "SELECT id, name FROM accounts WHERE workspace_id = ? AND is_deleted = 0", [this.workspaceId],
+      );
+      const deleting = accounts.filter(account => selected.has(account.name));
+      if (deleting.length !== selected.size) throw new Error("Some accounts changed. Refresh the list and try again.");
+      if (deleting.length === accounts.length) throw new Error("Keep at least one account.");
+      const target = accounts.find(account => account.name === destination && !selected.has(account.name));
+
+      for (const account of deleting) {
+        const recurringMatch = "workspace_id = ? AND deleted = 0 AND (account_id = ? OR (account_id IS NULL AND json_extract(data_json, '$.account') = ?))";
+        const recurringArgs = [this.workspaceId, account.id, account.name];
+        if (target) {
+          await transaction.runAsync("UPDATE transactions SET account = ? WHERE workspace_id = ? AND account = ?", [target.name, this.workspaceId, account.name]);
+          await transaction.runAsync(`UPDATE recurring_transactions SET account_id = ?, data_json = json_set(data_json, '$.account', ?) WHERE ${recurringMatch}`, [target.id, target.name, ...recurringArgs]);
+        } else {
+          const used = await transaction.getFirstAsync(`SELECT 1 FROM transactions WHERE workspace_id = ? AND account = ?
+            UNION ALL SELECT 1 FROM recurring_transactions WHERE ${recurringMatch} LIMIT 1`, [this.workspaceId, account.name, ...recurringArgs]);
+          if (used) throw new Error("Choose a remaining account for transactions and schedules. Nothing was deleted.");
+        }
+        await transaction.runAsync("UPDATE accounts SET is_deleted = 1 WHERE workspace_id = ? AND id = ?", [this.workspaceId, account.id]);
+      }
+    });
   }
 
   async getAccounts(): Promise<Account[]> {

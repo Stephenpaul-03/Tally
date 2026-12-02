@@ -1,7 +1,6 @@
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { SettingsDetailContext, SettingsDetailWidthContext } from "@/modules/Settings/Layouts/SettingsDetailContext";
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { sortCategories } from "@/utils/category-order";
 import { CategoryBulkDeleteModal } from "../Components/BulkDeleteModal";
 import {
@@ -11,9 +10,11 @@ import {
 import { SectionLabel } from "@/components/SectionLabel";
 import { SortOptionSheet } from "@/components/SortOptionSheet";
 import { TypeToggle } from "@/components/TypeToggle";
+import { useTypeToggleMotion, useTypeTogglePan } from "@/components/useTypeToggleMotion";
 import { UniversalSearchBar } from "@/components/UniversalSearchBar";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { useWorkspaceDefaults } from "@/hooks/use-workspace-defaults";
+import { getCategoryIconName } from "@/utils/Helpers";
+import { selectCategoryIcons } from "@/modules/Core/Slices/TransactionSlice";
 import { useAppSelector } from "@/hooks/Redux";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
 import { useCategoryManagement } from "@/hooks/use-category-manamgement";
@@ -23,9 +24,13 @@ import { typography } from "@/theme/typography";
 import type { TransactionType } from "@/utils/Types";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
-import { Animated, Pressable, useWindowDimensions, View } from "react-native";
+import { Keyboard, Pressable, useWindowDimensions, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { GestureDetector } from "react-native-gesture-handler";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { Text, TouchableRipple, type MD3Theme } from "react-native-paper";
+import { ActivityIndicator, Text, TouchableRipple, type MD3Theme } from "react-native-paper";
+import { useDebouncedCallback } from "use-debounce";
+import { ManagementSelectionFooter } from "../../Components/ManagementSelectionFooter";
 import { CategoryTile } from "../Components/CategoryTile";
 
 type CategoryListHeaderOptions = {
@@ -59,6 +64,7 @@ type ListScreenProps = {
 
 type CategorySortField = "name" | "usage";
 type CategorySortDirection = "asc" | "desc";
+type CategorySelection = { type: TransactionType; names: string[] };
 
 const CATEGORY_SORT_OPTIONS: {
   id: CategorySortField;
@@ -91,20 +97,36 @@ function CategoryListContent({
   onSelectCategory,
   renderHeader,
 }: ListScreenProps) {
-  const { minimalIconsEnabled } = useAddonPrefs();
   const tabletPicker = useTabletLayout() && pickerMode;
   const embedded = React.useContext(SettingsDetailContext);
   const detailWidth = React.useContext(SettingsDetailWidthContext);
   const { getWorkspaceDefaults } = useWorkspaceDefaults();
   const activeWorkspace = useAppSelector(selectActiveWorkspace);
+  const categoryIcons = useAppSelector(selectCategoryIcons);
+  const { incomeCategories: allIncome, expenseCategories: allExpenses, categoryStatsByType } = management;
   const c = theme.colors;
   const divider = c.outlineVariant;
   const { width, height } = useWindowDimensions();
   const tabletPortrait = embedded && height >= width;
   const [query, setQuery] = React.useState("");
+  const [settledQuery, setSettledQuery] = React.useState("");
+  const scheduleSearch = useDebouncedCallback(setSettledQuery, 200);
+  React.useEffect(() => () => scheduleSearch.cancel(), [scheduleSearch]);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [sortOpen, setSortOpen] = React.useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = React.useState(false);
+  const [selection, setSelection] = React.useState<CategorySelection | null>(null);
+  const toggleSelection = (type: TransactionType, name: string) => {
+    setSelection(previous => {
+      if (!previous) return { type, names: [name] };
+      if (previous.type !== type) return previous;
+      const names = previous.names.includes(name)
+        ? previous.names.filter(item => item !== name)
+        : [...previous.names, name];
+      return names.length ? { type, names } : null;
+    });
+  };
+  React.useEffect(() => setSelection(null), [activeWorkspace?.id]);
   const workspaceDefaults = getWorkspaceDefaults(
     activeWorkspace?.id ?? "personal",
   );
@@ -123,12 +145,24 @@ function CategoryListContent({
     workspaceDefaults.categorySortField,
   ]);
   const [useIntroAnimation, setUseIntroAnimation] = React.useState(true);
-  const pageProgress = React.useRef(
-    new Animated.Value(management.selectedType === "income" ? 1 : 0),
-  ).current;
   const [pageWidth, setPageWidth] = React.useState(0);
-  const effectivePageWidth = embedded && detailWidth !== null ? detailWidth : pageWidth || width;
-  const normalizedQuery = query.trim().toLowerCase();
+  const effectivePageWidth = pageWidth || (embedded ? detailWidth : null) || width;
+  const inputQuery = query.trim().toLowerCase();
+  const searching = !pickerMode && Boolean(inputQuery);
+  const normalizedQuery = pickerMode ? inputQuery : inputQuery && settledQuery;
+  const handleQueryChange = (value: string) => {
+    setQuery(value);
+    if (pickerMode) return;
+
+    const nextQuery = value.trim().toLowerCase();
+    if (nextQuery) {
+      scheduleSearch(nextQuery);
+    } else {
+      scheduleSearch.cancel();
+      setSettledQuery("");
+      setSelection(previous => previous?.type === management.selectedType ? previous : null);
+    }
+  };
 
   const count =
     management.selectedType === "income"
@@ -137,17 +171,14 @@ function CategoryListContent({
 
   const buildPage = React.useCallback(
     (type: TransactionType) => {
-      const rawCategories =
-        type === "income"
-          ? management.incomeCategories
-          : management.expenseCategories;
+      const rawCategories = type === "income" ? allIncome : allExpenses;
       const ordered = rawCategories.filter((name) =>
         normalizedQuery
           ? [
               name,
               type,
-              management.getCategoryIcon(name, type),
-              `${management.categoryStatsByType[type][name]?.count ?? 0} transactions`,
+              getCategoryIconName(name, type, categoryIcons),
+              `${categoryStatsByType[type][name]?.count ?? 0} transactions`,
             ]
               .join(" ")
               .toLowerCase()
@@ -162,13 +193,13 @@ function CategoryListContent({
           const result =
             sortField === "name"
               ? a.localeCompare(b)
-              : (management.categoryStatsByType[type][a]?.count ?? 0) -
-                (management.categoryStatsByType[type][b]?.count ?? 0);
+              : (categoryStatsByType[type][a]?.count ?? 0) -
+                (categoryStatsByType[type][b]?.count ?? 0);
           return sortDirection === "asc" ? result : -result;
         },
       );
     },
-    [management, normalizedQuery, sortDirection, sortField],
+    [allIncome, allExpenses, categoryIcons, categoryStatsByType, normalizedQuery, sortDirection, sortField],
   );
 
   const expenseCategories = React.useMemo(
@@ -190,21 +221,15 @@ function CategoryListContent({
     [management.categoryStatsByType],
   );
 
-  const buildRows = (items: string[]) => {
-    const rows: string[][] = [];
-    for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2));
-    return rows;
-  };
-
-  const expenseRows = React.useMemo(
-    () => buildRows(expenseCategories),
-    [expenseCategories],
-  );
-  const incomeRows = React.useMemo(
-    () => buildRows(incomeCategories),
-    [incomeCategories],
-  );
-  const pickerListHeight = tabletPicker ? Math.max(80, (management.selectedType === "income" ? incomeRows.length : expenseRows.length) * 72 + 8) : listHeight;
+  const currentCategories = management.selectedType === "income" ? incomeCategories : expenseCategories;
+  const categoryGroups = [
+    { type: "expense" as const, names: expenseCategories },
+    { type: "income" as const, names: incomeCategories },
+  ];
+  const searchGroups = !expenseCategories.length && incomeCategories.length
+    ? [...categoryGroups].reverse()
+    : categoryGroups;
+  const pickerListHeight = tabletPicker ? Math.max(80, Math.ceil(currentCategories.length / 2) * 72 + 8) : listHeight;
   const pickerViewportHeight = pickerListHeight + 36;
   const pickerModalHeight = pickerViewportHeight + 64;
 
@@ -214,60 +239,50 @@ function CategoryListContent({
     (type: TransactionType) => {
       if (type === management.selectedType) return;
       setUseIntroAnimation(false);
-      pageProgress.stopAnimation();
+      setSelection(null);
       management.handleSelectType(type);
     },
-    [management, pageProgress],
+    [management],
   );
+
+  const motion = useTypeToggleMotion(management.selectedType, handleSelectType);
+  const swipeDistance = useSharedValue(effectivePageWidth);
+  React.useLayoutEffect(() => {
+    swipeDistance.value = effectivePageWidth;
+  }, [effectivePageWidth, swipeDistance]);
+  const swipe = useTypeTogglePan(motion, swipeDistance, true, !pickerMode && !searching && !selection);
+  const { progress: pageProgress } = motion;
+  const pager = useAnimatedStyle(() => ({
+    transform: [{ translateX: -swipeDistance.value * pageProgress.value }],
+  }));
 
   const sortAccessory = !pickerMode ? (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      {embedded && !tabletPortrait ? <View style={{ width: 220 }}>
-        <TypeToggle value={management.selectedType} onChange={handleSelectType}
-          progressAnim={pageProgress} borderWidth={0} radius={24} height={44}
+      {embedded && !tabletPortrait && !searching ? <View style={{ width: 220, opacity: selection ? 0.5 : 1 }}
+        pointerEvents={selection ? "none" : "auto"} accessibilityElementsHidden={Boolean(selection)}
+        importantForAccessibility={selection ? "no-hide-descendants" : "auto"}>
+        <TypeToggle value={management.selectedType}
+          motion={motion} radius={24} height={44}
           trackBackgroundColor={c.elevation.level1} />
       </View> : null}
-      <TouchableRipple
-        accessibilityLabel="Delete multiple categories"
-        onPress={() => setBulkDeleteOpen(true)}
-        borderless
-        style={{
-          backgroundColor: (theme as ExtendedMD3Theme).expressive
-            ? tonalButtonSurface(theme)
-            : undefined,
-          width: (theme as ExtendedMD3Theme).expressive ? 44 : 32,
-          height: (theme as ExtendedMD3Theme).expressive ? 44 : 32,
-          borderRadius: 99,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <MaterialCommunityIcons
-          name="checkbox-multiple-marked-outline"
-          size={20}
-          color={c.onSurfaceVariant}
-        />
-      </TouchableRipple>
       <TouchableRipple
         onPress={() => setSortOpen(true)}
         borderless
         style={{
-          width: (theme as ExtendedMD3Theme).expressive ? 44 : 32,
-          height: (theme as ExtendedMD3Theme).expressive ? 44 : 32,
+          width: 44,
+          height: 44,
           borderRadius: 99,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: (theme as ExtendedMD3Theme).expressive
-            ? tonalButtonSurface(theme)
-            : c.surface,
-          borderWidth: (theme as ExtendedMD3Theme).expressive ? 0 : 1,
+          backgroundColor: tonalButtonSurface(theme),
+          borderWidth: 0,
           borderColor: c.outlineVariant,
         }}
         accessibilityLabel="Sort categories"
       >
         <MaterialCommunityIcons
           name="sort"
-          size={(theme as ExtendedMD3Theme).expressive ? 21 : 18}
+          size={21}
           color={c.onSurfaceVariant}
         />
       </TouchableRipple>
@@ -279,7 +294,7 @@ function CategoryListContent({
       <UniversalSearchBar
         bg={c.elevation.level1}
         value={query}
-        onChangeText={setQuery}
+        onChangeText={handleQueryChange}
         placeholder="Search categories"
         autoFocus={searchOpen}
         containerStyle={{
@@ -290,7 +305,7 @@ function CategoryListContent({
           expanded: searchOpen,
           onExpandedChange: (expanded) => {
             setSearchOpen(expanded);
-            if (!expanded) setQuery("");
+            if (!expanded) handleQueryChange("");
           },
           mode: "right",
           collapsedWidth: 36,
@@ -302,6 +317,19 @@ function CategoryListContent({
       {sortAccessory}
     </View>
   );
+  const gridProps = {
+    management,
+    pickerMode,
+    selectedValue,
+    selectedValues,
+    selection,
+    onToggleSelection: toggleSelection,
+    onSelectCategory,
+    showTransactionLabels: categoryHasActivity,
+    entranceProgress,
+    theme,
+    divider,
+  };
 
   return (
     <View
@@ -320,7 +348,7 @@ function CategoryListContent({
         iconName: "tag-multiple-outline",
         searchOpen,
         query,
-        onQueryChange: setQuery,
+        onQueryChange: handleQueryChange,
         onSearchOpenChange: setSearchOpen,
         searchPlaceholder: "Search categories",
         rightAccessory: searchAccessory,
@@ -332,103 +360,60 @@ function CategoryListContent({
       {pickerMode ? (
         <View style={{ height: pickerViewportHeight, overflow: "hidden" }}>
           <CategoryPage
+            {...gridProps}
             type={management.selectedType}
-            rows={
-              management.selectedType === "income" ? incomeRows : expenseRows
-            }
+            names={currentCategories}
             pageWidth={pageWidth}
             listHeight={pickerListHeight}
-            normalizedQuery={normalizedQuery}
-            selectedValue={selectedValue}
-              selectedValues={selectedValues}
-            pickerMode
-            onSelectCategory={onSelectCategory}
-            management={management}
-            minimalIconsEnabled={minimalIconsEnabled}
-            showTransactionLabels={categoryHasActivity}
-            entranceProgress={entranceProgress}
-            theme={theme}
-            divider={divider}
+            searching={Boolean(normalizedQuery)}
           />
         </View>
-      ) : (
-        <View
-          style={{
-            flex: 1,
-            minHeight: embedded ? 0 : listHeight,
-            overflow: "hidden",
-          }}
-          onLayout={(event) => setPageWidth(event.nativeEvent.layout.width)}
+      ) : searching ? (
+        <KeyboardAwareScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ gap: 16, paddingBottom: 8 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <Animated.View
-            style={{
-              flex: 1,
-              flexDirection: "row",
-              width: effectivePageWidth * 2,
-              transform: [
-                {
-                  translateX: pageProgress.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0, -effectivePageWidth],
-                  }),
-                },
-              ],
-            }}
+          {normalizedQuery ? searchGroups.map(group => (
+            <View key={group.type} style={{ gap: 6 }}>
+              <SectionLabel label={group.type === "income" ? "Income" : "Expenses"} />
+              <View style={{ marginHorizontal: 20 }}>
+                <CategoryGrid {...gridProps} {...group} searching animateEntrance={false} />
+              </View>
+            </View>
+          )) : <ActivityIndicator accessibilityLabel="Searching categories" style={{ marginTop: 16 }} />}
+        </KeyboardAwareScrollView>
+      ) : (
+        <GestureDetector gesture={swipe}>
+          <View
+            style={{ flex: 1, minHeight: embedded ? 0 : listHeight, overflow: "hidden" }}
+            onLayout={(event) => setPageWidth(event.nativeEvent.layout.width)}
           >
-            <CategoryPage
-              type="expense"
-              rows={expenseRows}
-              pageWidth={effectivePageWidth}
-              listHeight={listHeight}
-              normalizedQuery={normalizedQuery}
-              selectedValue={selectedValue}
-              selectedValues={selectedValues}
-              pickerMode={pickerMode}
-              onSelectCategory={onSelectCategory}
-              management={management}
-              minimalIconsEnabled={minimalIconsEnabled}
-              showTransactionLabels={categoryHasActivity}
-              entranceProgress={entranceProgress}
-              animateEntrance={
-                useIntroAnimation && management.selectedType === "expense"
-              }
-              theme={theme}
-              divider={divider}
-            />
-            <CategoryPage
-              type="income"
-              rows={incomeRows}
-              pageWidth={effectivePageWidth}
-              listHeight={listHeight}
-              normalizedQuery={normalizedQuery}
-              selectedValue={selectedValue}
-              selectedValues={selectedValues}
-              pickerMode={pickerMode}
-              onSelectCategory={onSelectCategory}
-              management={management}
-              minimalIconsEnabled={minimalIconsEnabled}
-              showTransactionLabels={categoryHasActivity}
-              entranceProgress={entranceProgress}
-              animateEntrance={
-                useIntroAnimation && management.selectedType === "income"
-              }
-              theme={theme}
-              divider={divider}
-            />
-          </Animated.View>
-        </View>
+            <Animated.View style={[{ flex: 1, flexDirection: "row", width: effectivePageWidth * 2 }, pager]}>
+              {categoryGroups.map(group => (
+                <CategoryPage
+                  key={group.type}
+                  {...gridProps}
+                  {...group}
+                  pageWidth={effectivePageWidth}
+                  listHeight={listHeight}
+                  animateEntrance={useIntroAnimation && management.selectedType === group.type}
+                />
+              ))}
+            </Animated.View>
+          </View>
+        </GestureDetector>
       )}
 
       {!pickerMode && (
-        <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: embedded ? 16 : 0, gap: 10,
-          ...(embedded ? { flexDirection: "row", alignItems: "center" } : {}) }}>
-          {!embedded || tabletPortrait ? <View style={tabletPortrait ? { flex: 1, maxWidth: 220 } : undefined}>
+        <ManagementSelectionFooter count={selection?.names.length ?? 0} embedded={embedded}
+          onCancel={() => setSelection(null)} onDelete={() => setBulkDeleteOpen(true)}>
+          {!searching && (!embedded || tabletPortrait) ? <View style={tabletPortrait ? { flex: 1, maxWidth: 220 } : undefined}>
           <TypeToggle
             value={management.selectedType}
-            onChange={handleSelectType}
-            progressAnim={pageProgress}
-            borderWidth={0}
-            radius={embedded || (theme as ExtendedMD3Theme).expressive ? 24 : undefined}
+            motion={motion}
+            radius={24}
             height={tabletPortrait ? 44 : undefined}
             trackBackgroundColor={c.elevation.level1}
           />
@@ -464,16 +449,19 @@ function CategoryListContent({
                 color: c.onPrimary,
               }}
             >
-              Add
+              Add new category
             </Text>
           </Pressable>
-        </View>
+        </ManagementSelectionFooter>
       )}
       {!pickerMode ? (
         <CategoryBulkDeleteModal
           visible={bulkDeleteOpen}
           onDismiss={() => setBulkDeleteOpen(false)}
           management={management}
+          type={selection?.type ?? management.selectedType}
+          selected={selection?.names ?? []}
+          onDeleted={() => setSelection(null)}
         />
       ) : null}
       <SortOptionSheet
@@ -616,46 +604,36 @@ export function CategoryListModal({
   );
 }
 
-function CategoryPage({
-  type,
-  rows,
-  pageWidth,
-  listHeight,
-  normalizedQuery,
-  selectedValue,
-  selectedValues,
-  pickerMode,
-  onSelectCategory,
-  management,
-  minimalIconsEnabled,
-  showTransactionLabels,
-  entranceProgress,
-  animateEntrance = true,
-  theme,
-  divider,
-}: {
+type CategoryGridProps = {
   type: TransactionType;
-  rows: string[][];
-  pageWidth: number;
-  listHeight: number;
-  normalizedQuery: string;
+  names: string[];
+  searching?: boolean;
   selectedValue?: string;
   selectedValues?: string[];
   pickerMode: boolean;
+  selection: CategorySelection | null;
+  onToggleSelection: (type: TransactionType, name: string) => void;
   onSelectCategory?: (name: string) => void;
   management: ReturnType<typeof useCategoryManagement>;
-  minimalIconsEnabled: boolean;
   showTransactionLabels: boolean;
   entranceProgress: ReturnType<typeof useManagementEntranceProgress>;
   animateEntrance?: boolean;
   theme: MD3Theme;
   divider: string;
+};
+
+function CategoryPage({ pageWidth, listHeight, ...gridProps }: CategoryGridProps & {
+  pageWidth: number;
+  listHeight: number;
 }) {
+  const { type, pickerMode, management } = gridProps;
   const embedded = React.useContext(SettingsDetailContext);
-  const c = theme.colors;
+  const hidden = !pickerMode && management.selectedType !== type;
 
   return (
-    <View style={{ flex: 1, width: pageWidth || "100%" }}>
+    <View style={{ flex: pickerMode ? 1 : 0, width: pageWidth || "100%" }}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}>
       <SectionLabel
         label={type === "income" ? "Income categories" : "Expense categories"}
       />
@@ -672,94 +650,107 @@ function CategoryPage({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
         >
-          {rows.length === 0 ? (
-            <View
-              style={{
-                borderRadius: 16,
-                padding: 24,
-                alignItems: "center",
-                gap: 10,
-                backgroundColor: c.elevation.level1,
-                borderWidth: 0.5,
-                borderColor: divider,
-              }}
-            >
-              <View
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 14,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: c.elevation.level2,
-                  borderWidth: 0.5,
-                  borderColor: divider,
-                }}
-              >
-                <MaterialCommunityIcons
-                  name="tag-outline"
-                  size={24}
-                  color={c.onSurfaceVariant}
-                />
-              </View>
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: "500",
-                  color: c.onSurfaceVariant,
-                }}
-              >
-                {normalizedQuery
-                  ? "No matching categories"
-                  : "No categories yet"}
-              </Text>
-            </View>
-          ) : (
-            rows.map((row, rowIdx) => (
-              <View key={rowIdx} style={{ flexDirection: "row", gap: 8 }}>
-                {row.map((name, itemIndex) => {
-                  const animatedIndex = rowIdx * 2 + itemIndex;
-                  return (
-                    <ManagementEntranceItem
-                      key={name}
-                      index={animatedIndex}
-                      progress={entranceProgress}
-                      animate={animateEntrance}
-                      style={{ flex: 1, maxWidth: "50%" }}
-                    >
-                      <CategoryTile
-                        categoryColorPreview={!pickerMode}
-                        name={name}
-                        icon={management.getCategoryIcon(name, type)}
-                        color={management.getCategoryColor(name, type)}
-                        transactionCount={
-                          management.categoryStatsByType[type][name]?.count ?? 0
-                        }
-                        showTransactionLabel={showTransactionLabels}
-                        iconColorOverride={
-                          minimalIconsEnabled ? management.getCategoryColor(name, type) : undefined
-                        }
-                        isSelected={pickerMode && (selectedValues ? selectedValues.includes(name) : selectedValue === name)}
-                        multiSelect={Boolean(selectedValues)}
-                        pickerMode={pickerMode}
-                        onPress={() =>
-                          pickerMode
-                            ? onSelectCategory?.(name)
-                            : management.handleEditCategory(name)
-                        }
-                        theme={theme}
-                      />
-                    </ManagementEntranceItem>
-                  );
-                })}
-                {row.length === 1 && (
-                  <View style={{ flex: 1, maxWidth: "50%" }} />
-                )}
-              </View>
-            ))
-          )}
+          <CategoryGrid {...gridProps} />
         </KeyboardAwareScrollView>
       </View>
+    </View>
+  );
+}
+
+function CategoryGrid({
+  type,
+  names,
+  searching = false,
+  selectedValue,
+  selectedValues,
+  pickerMode,
+  selection,
+  onToggleSelection,
+  onSelectCategory,
+  management,
+  showTransactionLabels,
+  entranceProgress,
+  animateEntrance = true,
+  theme,
+  divider,
+}: CategoryGridProps) {
+  const c = theme.colors;
+  const fallback = type === "income" ? "Other Income" : "Other Expense";
+  const selectingGroup = selection?.type === type;
+
+  if (!names.length) {
+    return (
+      <View style={{
+        borderRadius: 16,
+        padding: searching && !pickerMode ? 12 : 24,
+        alignItems: "center",
+        gap: 10,
+        backgroundColor: c.elevation.level1,
+        borderWidth: 0.5,
+        borderColor: divider,
+      }}>
+        {!searching || pickerMode ? (
+          <View style={{
+            width: 48,
+            height: 48,
+            borderRadius: 14,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: c.elevation.level2,
+            borderWidth: 0.5,
+            borderColor: divider,
+          }}>
+            <MaterialCommunityIcons name="tag-outline" size={24} color={c.onSurfaceVariant} />
+          </View>
+        ) : null}
+        <Text style={{ fontSize: 13, fontWeight: "500", color: c.onSurfaceVariant }}>
+          {searching ? "No matching categories" : "No categories yet"}
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between" }}>
+      {names.map((name, index) => {
+        const canSelect = !pickerMode && name !== fallback && (!selection || selectingGroup);
+        const isSelected = pickerMode
+          ? (selectedValues?.includes(name) ?? selectedValue === name)
+          : selectingGroup && selection.names.includes(name);
+
+        return (
+          <ManagementEntranceItem key={name} index={index} progress={entranceProgress}
+            animate={animateEntrance} animateLayout={false}
+            style={{ flexBasis: "48.5%", flexGrow: 1, maxWidth: "49%" }}>
+            <CategoryTile
+              name={name}
+              icon={management.getCategoryIcon(name, type)}
+              color={management.getCategoryColor(name, type)}
+              transactionCount={management.categoryStatsByType[type][name]?.count ?? 0}
+              showTransactionLabel={showTransactionLabels}
+              isSelected={isSelected}
+              multiSelect={Boolean(selectedValues) || (selectingGroup && canSelect)}
+              onLongPress={canSelect ? () => {
+                if (searching) Keyboard.dismiss();
+                onToggleSelection(type, name);
+              } : undefined}
+              pickerMode={pickerMode}
+              outlined={!pickerMode}
+              compactIcon={!pickerMode}
+              disabled={!pickerMode && Boolean(selection) && !canSelect}
+              onPress={() => {
+                if (pickerMode) onSelectCategory?.(name);
+                else if (selection) onToggleSelection(type, name);
+                else {
+                  if (searching) Keyboard.dismiss();
+                  management.handleEditCategory(name, type);
+                }
+              }}
+              theme={theme}
+            />
+          </ManagementEntranceItem>
+        );
+      })}
     </View>
   );
 }

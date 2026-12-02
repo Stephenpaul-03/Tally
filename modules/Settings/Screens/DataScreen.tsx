@@ -16,6 +16,7 @@ import { CommonActions, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { SettingsSearchHighlight } from "../Components/SettingsSearchHighlight";
 import { useTheme } from "react-native-paper";
 import { SettingsPage } from "../Components/SettingsPage";
 import { SectionLabel } from "../Components/SectionLabel";
@@ -26,6 +27,7 @@ import type { SettingsStackParamList } from "../Navigation";
 import { SettingsStyles } from "../Styles";
 
 export function DataScreen() {
+  const scrollRef = React.useRef<ScrollView>(null);
   const theme = useTheme();
   const dispatch = useAppDispatch();
   const navigation =
@@ -170,6 +172,7 @@ export function DataScreen() {
         onSearchOpenChange={setSearchOpen}
       />
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={SettingsStyles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
@@ -178,12 +181,13 @@ export function DataScreen() {
             <SectionLabel label="Backup & Restore" />
             <SheetCard theme={theme}>
               {backupRows.map((row) => (
+                <SettingsSearchHighlight key={row.label} target={row.label} scrollRef={scrollRef}>
                 <ActionRow
-                  key={row.label}
                   {...row}
                   theme={theme}
                   style={styles.dataRow}
                 />
+                </SettingsSearchHighlight>
               ))}
             </SheetCard>
           </>
@@ -200,8 +204,8 @@ export function DataScreen() {
               }}
             >
               {dangerRows.map((row, index) => (
+                <SettingsSearchHighlight key={row.label} target={row.label} scrollRef={scrollRef}>
                 <ActionRow
-                  key={row.label}
                   {...row}
                   theme={theme}
                   labelColor={theme.colors.onSurface}
@@ -214,6 +218,7 @@ export function DataScreen() {
                     },
                   ]}
                 />
+                </SettingsSearchHighlight>
               ))}
             </SheetCard>
           </>

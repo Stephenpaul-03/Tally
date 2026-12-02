@@ -1,16 +1,13 @@
+import { useMainDesign } from "@/hooks/use-main-design";
 import { HomeRecurring } from "./HomeRecurring";
 import { HomeGoals } from "./HomeGoals";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { MainEntrance } from "@/components/animations/MainEntrance";
 import { HomeDraftAction } from "./HomeDraftAction";
-import { ClassicHomeOverview } from "./ClassicHomeOverview";
 import { Gesture } from "react-native-gesture-handler";
 import {
-  HomePresentation,
-  useClassicHome,
   useHomeCardShape,
 } from "./HomeCardContext";
-import { typography } from "@/theme/typography";
 import { HomeAttention } from "./HomeAttentionCards";
 import { HomeGreetingCards } from "./HomeGreetingCards";
 import {
@@ -38,15 +35,10 @@ import { useTabletLandscape } from "@/hooks/use-tablet-landscape";
 import { TabletHomePage } from "./TabletHomePage";
 
 export function HomePage(
-  props: React.ComponentProps<typeof HomePageContent> & { classic?: boolean },
+  props: React.ComponentProps<typeof HomePageContent>,
 ) {
-  const theme = useTheme<ExtendedMD3Theme>();
   const tablet = useTabletLayout();
-  return (
-    <HomePresentation classic={Boolean(props.classic) && !theme.expressive}>
-      {tablet ? <TabletHomePage {...props} /> : <HomePageContent {...props} />}
-    </HomePresentation>
-  );
+  return tablet ? <TabletHomePage {...props} /> : <HomePageContent {...props} />;
 }
 
 function HomePageContent({
@@ -68,10 +60,10 @@ function HomePageContent({
   onMonth: (month: string) => void;
   onEdit: (id: string) => void;
 }) {
-  const classic = useClassicHome();
   const tablet = useTabletLayout();
   const columns = useTabletLandscape();
   const homeCardShape = useHomeCardShape();
+  const { homePreferences: cards } = useMainDesign();
   const theme = useTheme<ExtendedMD3Theme>();
   const { colors: c } = theme;
   const { bottom } = useSafeAreaInsets();
@@ -110,7 +102,7 @@ function HomePageContent({
       style={({ pressed }) => [
         s.iconButton,
         {
-          backgroundColor: classic ? "transparent" : tonalButtonSurface(theme),
+          backgroundColor: tonalButtonSurface(theme),
           opacity: pressed ? 0.65 : 1,
         },
       ]}
@@ -134,10 +126,9 @@ function HomePageContent({
           <Text
             style={[
               { fontSize: 22, fontWeight: "800", color: c.primary },
-              classic && { ...typography.editorial.hero, color: c.primary },
             ]}
           >
-            {classic ? "TALLY" : "tally"}
+            tally
           </Text>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <HomeDraftAction
@@ -152,44 +143,21 @@ function HomePageContent({
         </MainEntrance>
         <View style={{ flexDirection: columns ? "row" : "column", gap: 16, alignItems: "flex-start" }}>
         <View style={{ width: columns ? undefined : "100%", flex: columns ? 1 : undefined, minWidth: 0, gap: 14 }}>
-        <MainEntrance delay={110} duration={240} distance={8}>
+        {(!cards.welcome?.hidden || !cards.date?.hidden) && <MainEntrance key="greeting-row" delay={110} duration={240} distance={8}>
           <HomeGreetingCards
+            showGreeting={!cards.welcome?.hidden}
+            showDate={!cards.date?.hidden}
             active={active}
             onChooseMonth={() => setPicker(true)}
           />
-        </MainEntrance>
-        <MainEntrance delay={140} duration={240} distance={8}>
+        </MainEntrance>}
+        {!cards.balance?.hidden && <MainEntrance key="balance" delay={140} duration={240} distance={8}>
           <SpotlightTarget id="overview" enabled={active}>
-            {classic ? (
-              <ClassicHomeOverview
-                balance={balance}
-                received={received}
-                spent={spent}
-                money={money}
-                onIncome={() =>
-                  setDetail({
-                    title: "Income",
-                    description: monthLabel(month),
-                    transactions: income,
-                    summary: { label: "Income", value: money(received) },
-                  })
-                }
-                onSpent={() =>
-                  setDetail({
-                    title: "Spent",
-                    description: monthLabel(month),
-                    transactions: expenses,
-                    summary: { label: "Spent", value: money(spent) },
-                  })
-                }
-              />
-            ) : (
               <View
                 style={[
                   s.hero,
                   homeCardShape("balance", 40),
-                  { backgroundColor: classic ? c.surface : c.primaryContainer },
-                  classic && { padding: 18, gap: 10 },
+                  { backgroundColor: c.surface, borderTopWidth: 2, borderTopColor: c.primaryContainer },
                 ]}
               >
                 <View style={s.between}>
@@ -197,8 +165,7 @@ function HomePageContent({
                     style={{
                       fontSize: 16,
                       fontWeight: "700",
-                      ...(classic ? typography.editorial.sectionLabel : {}),
-                      color: classic ? c.onSurface : c.onPrimaryContainer,
+                      color: c.onSurface,
                     }}
                   >
                     Balance
@@ -230,13 +197,7 @@ function HomePageContent({
                   style={[
                     s.balance,
                     tablet && { fontSize: 52, lineHeight: 64, letterSpacing: -2 },
-                    classic && {
-                      ...typography.bodyStrong,
-                      fontSize: 42,
-                      lineHeight: 52,
-                      letterSpacing: -1.5,
-                    },
-                    { color: classic ? c.onSurface : c.onPrimaryContainer },
+                    { color: c.onSurface },
                   ]}
                 >
                   {balance < 0 ? "−" : ""}
@@ -264,24 +225,15 @@ function HomePageContent({
                       style={[
                         s.innerPill,
                         {
-                          backgroundColor: classic
-                            ? "transparent"
-                            : c.background,
+                          backgroundColor: c.background,
                         },
-                        classic && {
-                          borderRadius: 0,
-                          padding: 0,
-                          paddingVertical: 8,
-                        },
-                      ]}
+                          ]}
                     >
                       <View
                         style={[
                           s.smallIcon,
                           {
-                            backgroundColor: classic
-                              ? "transparent"
-                              : name === "Income"
+                            backgroundColor: name === "Income"
                                 ? c.secondaryContainer
                                 : c.errorContainer,
                           },
@@ -315,7 +267,7 @@ function HomePageContent({
                           style={{
                             fontSize: 17,
                             fontWeight: "800",
-                            color: classic ? c.onSurface : c.onPrimaryContainer,
+                            color: c.onSurface,
                           }}
                         >
                           {money(value)}
@@ -325,21 +277,20 @@ function HomePageContent({
                   ))}
                 </View>
               </View>
-            )}
           </SpotlightTarget>
-        </MainEntrance>
+        </MainEntrance>}
         </View>
         <View style={{ width: columns ? undefined : "100%", flex: columns ? 1 : undefined, minWidth: 0, gap: 14 }}>
-        <HomeGoals />
-        <HomeRecurring active={active} pagePan={pagePan} />
-        <MainEntrance delay={170} duration={240} distance={8}>
+        {!cards.goals?.hidden && <HomeGoals key="goals" compact={cards.goals?.compact} />}
+        {!cards.recurring?.hidden && <HomeRecurring key="recurring" active={active} pagePan={pagePan} compact={cards.recurring?.compact} />}
+        {!cards.recent?.hidden && <MainEntrance key="recent" delay={170} duration={240} distance={8}>
           <HomeAttention
             onTransaction={onEdit}
             raw={raw}
             month={month}
             currency={currency}
           />
-        </MainEntrance>
+        </MainEntrance>}
         </View>
         </View>
       </ScrollView>

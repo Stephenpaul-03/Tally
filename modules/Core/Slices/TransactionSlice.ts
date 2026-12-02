@@ -1534,6 +1534,25 @@ export const updateAccountAsync = createAsyncThunk(
   },
 );
 
+export const deleteAccountsAsync = createAsyncThunk<
+  void,
+  { names: string[]; destination?: string; workspaceId: string },
+  { state: RootState }
+>("transactions/deleteAccounts", async ({ names, destination, workspaceId }, { getState, dispatch }) => {
+  if (getState().workspace.activeWorkspaceId !== workspaceId) throw new Error("Workspace changed. Open the account list again.");
+  const repository = new SQLiteFinanceRepository(workspaceId);
+  await repository.deleteAccounts(names, destination);
+  try {
+    const [transactions, accounts] = await Promise.all([repository.getTransactions(), repository.getAccounts()]);
+    if (getState().workspace.activeWorkspaceId === workspaceId) {
+      dispatch(loadTransactions(transactions));
+      dispatch(fetchAccounts.fulfilled(accounts, "account-delete", undefined));
+    }
+  } catch {
+    throw new Error("Accounts were deleted, but the list could not refresh. Restart the app.");
+  }
+});
+
 export const deleteAccountAsync = createAsyncThunk(
   "transactions/deleteAccount",
   async ({ name, fallback }: { name: string; fallback?: string }) => {

@@ -1,3 +1,4 @@
+import { notificationService } from "@/src/services/notifications/notification.service";
 import { notifyRecurring } from "@/modules/Recurring/events";
 import { notificationStorage } from "@/src/services/notifications/notification.storage";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -63,7 +64,17 @@ export async function collectAppBackup(): Promise<AppBackup> {
 }
 export async function restoreAppBackup(raw: unknown) {
   const backup = validateBackup(raw);
-  const entries: [string, string][] = Object.entries(backup.preferences);
+  const preferences = { ...backup.preferences };
+  if (preferences.tallyWorkspaceDefaults) {
+    const previous = await AsyncStorage.getItem("tallyWorkspaceDefaults");
+    let existing = {};
+    try { existing = JSON.parse(previous || "{}") ?? {}; } catch { /* Replace malformed stored defaults. */ }
+    preferences.tallyWorkspaceDefaults = JSON.stringify({
+      ...existing,
+      ...JSON.parse(preferences.tallyWorkspaceDefaults),
+    });
+  }
+  const entries: [string, string][] = Object.entries(preferences);
   if (backup.goals) {
     await loadGoals();
     const existing = JSON.parse(
@@ -89,16 +100,9 @@ export async function restoreAppBackup(raw: unknown) {
     );
     throw error;
   }
-  if (backup.reminders) {
-    notificationStorage.setDailyFinanceReminder({
-      config: backup.reminders.daily,
-      schedule: notificationStorage.getDailyFinanceReminder().schedule,
-    });
-    notificationStorage.setMonthlyInsightPrompt({
-      config: backup.reminders.monthly,
-      schedule: notificationStorage.getMonthlyInsightPrompt().schedule,
-    });
-  }
+  const reminderWarnings = backup.reminders
+    ? await notificationService.restoreReminders(backup.reminders.daily, backup.reminders.monthly)
+    : [];
   // The data is committed. Refresh errors must not be reported as a failed import.
   try {
     notifyRecurring();
@@ -121,6 +125,7 @@ export async function restoreAppBackup(raw: unknown) {
       store.dispatch(fetchBudget()).unwrap(),
     ]);
   } catch {
-    throw Error("Backup restored. Reopen Tally to refresh the restored data.");
+    reminderWarnings.push("Reopen Tally to refresh the restored data.");
   }
+  return reminderWarnings;
 }

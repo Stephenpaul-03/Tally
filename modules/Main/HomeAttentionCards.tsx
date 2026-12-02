@@ -1,13 +1,12 @@
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
-import { typography } from "@/theme/typography";
 import { TransactionRow } from "@/modules/Management/Transaction/Components/TransactionRow";
 import { homeQuickFacts } from "./homeQuickFacts";
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { HomeText as Text } from "./HomeText";
 import type { Transaction } from "@/utils/Types";
-import { useClassicHome, useHomeCardShape } from "./HomeCardContext";
+import { useHomeCardShape } from "./HomeCardContext";
 
 export function HomeAttention({
   raw,
@@ -22,7 +21,6 @@ export function HomeAttention({
 }) {
   const theme = useTheme();
   const { colors: c } = theme;
-  const classic = useClassicHome();
   const homeCardShape = useHomeCardShape();
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -35,16 +33,12 @@ export function HomeAttention({
       {recent.length ? (
         <View
           style={{
-            ...(classic
-              ? {
-                  borderRadius: 20,
-                  borderWidth: StyleSheet.hairlineWidth,
-                  borderColor: c.outlineVariant,
-                }
-              : homeCardShape("greeting")),
+            ...(homeCardShape("greeting")),
             padding: 8,
             gap: 2,
-            backgroundColor: classic ? c.surface : tonalButtonSurface(theme),
+            backgroundColor: tonalButtonSurface(theme),
+            borderTopWidth: 2,
+            borderTopColor: c.primaryContainer,
           }}
         >
           <Text
@@ -52,7 +46,7 @@ export function HomeAttention({
               padding: 10,
               fontSize: 18,
               fontWeight: "800",
-              ...(classic ? typography.editorial.sectionLabel : {}),
+              ...({}),
               color: c.onSurface,
             }}
           >
@@ -62,14 +56,7 @@ export function HomeAttention({
             <View
               key={row.id}
               style={
-                classic
-                  ? {
-                      borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
-                      borderColor: c.outlineVariant,
-                      paddingHorizontal: 2,
-                      paddingVertical: 4,
-                    }
-                  : undefined
+                undefined
               }
             >
               <TransactionRow

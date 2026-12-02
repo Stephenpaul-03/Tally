@@ -492,58 +492,13 @@ function BasicTabBar({
 
 // ─── BottomTabBar (public API) ────────────────────────────────────────────────
 
-function DisabledTabBarActions({
-  activeActions,
-}: {
-  activeActions?: TabActionPair;
-}) {
-  const setTabBarHeight = useSetTabBarHeight();
-  const hidden = useTabBarHidden();
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-
-  useLayoutEffect(() => {
-    setTabBarHeight(0);
-  }, [setTabBarHeight]);
-
-  if (hidden || (!activeActions?.left && !activeActions?.right)) return null;
-
-  return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.actionOnlyContainer, { marginBottom: insets.bottom }]}
-    >
-      {activeActions.left ? (
-        <RaisedActionButton
-          action={activeActions.left}
-          visible
-          primaryColor={theme.colors.primary}
-          side="left"
-          detached
-        />
-      ) : null}
-      {activeActions.right ? (
-        <RaisedActionButton
-          action={activeActions.right}
-          visible
-          primaryColor={theme.colors.primary}
-          side="right"
-          detached
-        />
-      ) : null}
-    </View>
-  );
-}
-
 export function BottomTabBar({
   routes,
   activeIndex,
   activePosition,
   onTabPress,
   actionButtons,
-  forceVisible = false,
 }: {
-  forceVisible?: boolean;
   routes: BottomTabRoute[];
   activeIndex: number;
   activePosition?: number;
@@ -564,12 +519,6 @@ export function BottomTabBar({
    */
   actionButtons?: Partial<Record<string, TabActionPair>>;
 }) {
-  const { tabBarEnabled } = useTabBarModePreference();
-  const activeActions = getActiveActions(routes, activeIndex, actionButtons);
-
-  if (!tabBarEnabled && !forceVisible) {
-    return <DisabledTabBarActions activeActions={activeActions} />;
-  }
 
   return (
     <BasicTabBar

@@ -2,13 +2,12 @@ import React from "react";
 import { StyleSheet, type StyleProp, type TextStyle } from "react-native";
 import { Text, useTheme, type TextProps } from "react-native-paper";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-/** Keep explicit legacy typography in Classic; use matching local Figtree faces in Expressive. */
+/** Map explicit text styles to available Figtree weights. */
 export function resolveDesignTextStyle(
   theme: ExtendedMD3Theme,
   style?: StyleProp<TextStyle>,
   variant?: TextProps<string>["variant"],
 ): StyleProp<TextStyle> {
-  if (!theme.expressive) return style;
   const flat = StyleSheet.flatten(style);
   const family =
     flat?.fontFamily ??

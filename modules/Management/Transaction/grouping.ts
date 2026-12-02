@@ -7,6 +7,10 @@ export const TRANSACTION_GROUPINGS: { value: TransactionGrouping; label: string 
   { value: "type", label: "Type" }, { value: "matching", label: "Matching details" },
 ];
 
+export function normalizeTransactionGrouping(value: unknown): TransactionGrouping {
+  return TRANSACTION_GROUPINGS.find(option => option.value === value)?.value ?? "date";
+}
+
 /** Display groups never merge records or combine amounts across currencies. */
 export function groupTransactions(rows: readonly Transaction[], grouping: TransactionGrouping, fallbackCurrency: string) {
   const groups = new Map<string, { key: string; title: string; currencyCode: string; transactions: Transaction[] }>();

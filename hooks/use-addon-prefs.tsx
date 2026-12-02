@@ -14,11 +14,8 @@ type AddonPrefsContextValue = {
   setInsightsGroupingEnabled: (next: boolean) => void;
   guidedChatEnabled: boolean;
   betterAnalyticsEnabled: boolean;
-  minimalIconsEnabled: boolean;
   summaryWorkspaceEnabled: boolean;
   setSummaryWorkspaceEnabled: (next: boolean) => void;
-  tonalSettingsCardsEnabled: boolean;
-  setTonalSettingsCardsEnabled: (next: boolean) => void;
   interactionHintsEnabled: boolean;
   animationsEnabled: boolean;
   labsNoticeDismissed: boolean;
@@ -26,20 +23,17 @@ type AddonPrefsContextValue = {
   insightsCardOrder: InsightCardId[];
   setGuidedChatEnabled: (next: boolean) => void;
   setBetterAnalyticsEnabled: (next: boolean) => void;
-  setMinimalIconsEnabled: (next: boolean) => void;
   setInteractionHintsEnabled: (next: boolean) => void;
   setAnimationsEnabled: (next: boolean) => void;
   setLabsNoticeDismissed: (next: boolean) => void;
   setInsightsCardOrder: (next: InsightCardId[]) => void;
   toggleGuidedChatEnabled: () => void;
   toggleBetterAnalyticsEnabled: () => void;
-  toggleMinimalIconsEnabled: () => void;
   toggleAnimationsEnabled: () => void;
 };
 
 const GUIDED_CHAT_STORAGE_KEY = "addonsGuidedChatEnabled";
 const BETTER_ANALYTICS_STORAGE_KEY = "addonsBetterAnalyticsEnabled";
-const MINIMAL_ICONS_STORAGE_KEY = "addonsMinimalIconsEnabled";
 const INTERACTION_HINTS_STORAGE_KEY = "addonsInteractionHintsEnabled";
 const ANIMATIONS_STORAGE_KEY = "addonsAnimationsEnabled";
 const INSIGHTS_CARD_ORDER_STORAGE_KEY = "addonsInsightsCardOrder";
@@ -86,8 +80,6 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
   const [betterAnalyticsEnabled, setBetterAnalyticsEnabledState] =
     useState(false);
   const [summaryWorkspaceEnabled, setSummaryWorkspaceEnabled] = useState(false);
-  const [tonalSettingsCardsEnabled, setTonalSettingsCardsEnabled] = useState(true);
-  const [minimalIconsEnabled, setMinimalIconsEnabledState] = useState(false);
   const [interactionHintsEnabled, setInteractionHintsEnabledState] =
     useState(true);
   const [animationsEnabled, setAnimationsEnabledState] = useState(true);
@@ -98,14 +90,16 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
+    void AsyncStorage.multiRemove([
+      "addonsMinimalIconsEnabled",
+      "addonsTonalSettingsCardsEnabled",
+    ]).catch(() => {});
     let isMounted = true;
     (async () => {
       try {
         const [
           storedGuidedChat,
           storedBetterAnalytics,
-          storedMinimalIcons,
-          storedTonalSettingsCards,
           storedSummaryWorkspace,
           storedInteractionHints,
           storedLabsNoticeDismissed,
@@ -114,8 +108,6 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
         ] = await Promise.all([
           AsyncStorage.getItem(GUIDED_CHAT_STORAGE_KEY),
           AsyncStorage.getItem(BETTER_ANALYTICS_STORAGE_KEY),
-          AsyncStorage.getItem(MINIMAL_ICONS_STORAGE_KEY),
-          AsyncStorage.getItem("addonsTonalSettingsCardsEnabled"),
           AsyncStorage.getItem("summaryWorkspaceEnabled"),
           AsyncStorage.getItem(INTERACTION_HINTS_STORAGE_KEY),
           AsyncStorage.getItem(LABS_NOTICE_DISMISSED_STORAGE_KEY),
@@ -125,8 +117,7 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
 
         const parsedGuidedChat = parseStoredBoolean(storedGuidedChat);
         const parsedBetterAnalytics = parseStoredBoolean(storedBetterAnalytics);
-        const parsedMinimalIcons = parseStoredBoolean(storedMinimalIcons);
-        const parsedInteractionHints = parseStoredBoolean(
+            const parsedInteractionHints = parseStoredBoolean(
           storedInteractionHints,
         );
         const parsedLabsNoticeDismissed = parseStoredBoolean(
@@ -150,9 +141,6 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
         if (parsedBetterAnalytics != null)
           setBetterAnalyticsEnabledState(parsedBetterAnalytics);
         setSummaryWorkspaceEnabled(parseStoredBoolean(storedSummaryWorkspace) ?? false);
-        setTonalSettingsCardsEnabled(parseStoredBoolean(storedTonalSettingsCards) ?? true);
-        if (parsedMinimalIcons != null)
-          setMinimalIconsEnabledState(parsedMinimalIcons);
         if (parsedInteractionHints != null)
           setInteractionHintsEnabledState(parsedInteractionHints);
         if (parsedLabsNoticeDismissed != null)
@@ -180,11 +168,6 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isHydrated) return;
-    void AsyncStorage.setItem("addonsTonalSettingsCardsEnabled", String(tonalSettingsCardsEnabled));
-  }, [tonalSettingsCardsEnabled, isHydrated]);
-
-  useEffect(() => {
-    if (!isHydrated) return;
     const id = setTimeout(() => {
       void AsyncStorage.setItem(
         GUIDED_CHAT_STORAGE_KEY,
@@ -204,17 +187,6 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
     }, 150);
     return () => clearTimeout(id);
   }, [betterAnalyticsEnabled, isHydrated]);
-
-  useEffect(() => {
-    if (!isHydrated) return;
-    const id = setTimeout(() => {
-      void AsyncStorage.setItem(
-        MINIMAL_ICONS_STORAGE_KEY,
-        minimalIconsEnabled ? "true" : "false",
-      );
-    }, 150);
-    return () => clearTimeout(id);
-  }, [minimalIconsEnabled, isHydrated]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -265,9 +237,6 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
     setBetterAnalyticsEnabledState(next);
   }, []);
 
-  const setMinimalIconsEnabled = useCallback((next: boolean) => {
-    setMinimalIconsEnabledState(next);
-  }, []);
 
   const setInteractionHintsEnabled = useCallback((next: boolean) => {
     setInteractionHintsEnabledState(next);
@@ -294,9 +263,6 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
     setBetterAnalyticsEnabledState((prev) => !prev);
   }, []);
 
-  const toggleMinimalIconsEnabled = useCallback(() => {
-    setMinimalIconsEnabledState((prev) => !prev);
-  }, []);
 
   const toggleAnimationsEnabled = useCallback(() => {
     setAnimationsEnabledState(true);
@@ -308,11 +274,8 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
       setInsightsGroupingEnabled,
       guidedChatEnabled,
       betterAnalyticsEnabled,
-      minimalIconsEnabled,
       summaryWorkspaceEnabled,
       setSummaryWorkspaceEnabled,
-      tonalSettingsCardsEnabled,
-      setTonalSettingsCardsEnabled,
       interactionHintsEnabled,
       animationsEnabled,
       labsNoticeDismissed,
@@ -320,25 +283,20 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
       insightsCardOrder,
       setGuidedChatEnabled,
       setBetterAnalyticsEnabled,
-      setMinimalIconsEnabled,
       setInteractionHintsEnabled,
       setAnimationsEnabled,
       setLabsNoticeDismissed,
       setInsightsCardOrder,
       toggleGuidedChatEnabled,
       toggleBetterAnalyticsEnabled,
-      toggleMinimalIconsEnabled,
       toggleAnimationsEnabled,
     }),
     [
       insightsGroupingEnabled,
       guidedChatEnabled,
       betterAnalyticsEnabled,
-      minimalIconsEnabled,
       summaryWorkspaceEnabled,
       setSummaryWorkspaceEnabled,
-      tonalSettingsCardsEnabled,
-      setTonalSettingsCardsEnabled,
       interactionHintsEnabled,
       animationsEnabled,
       labsNoticeDismissed,
@@ -346,14 +304,12 @@ export function AddonPrefsProvider({ children }: { children: ReactNode }) {
       insightsCardOrder,
       setGuidedChatEnabled,
       setBetterAnalyticsEnabled,
-      setMinimalIconsEnabled,
       setInteractionHintsEnabled,
       setAnimationsEnabled,
       setLabsNoticeDismissed,
       setInsightsCardOrder,
       toggleGuidedChatEnabled,
       toggleBetterAnalyticsEnabled,
-      toggleMinimalIconsEnabled,
       toggleAnimationsEnabled,
     ],
   );

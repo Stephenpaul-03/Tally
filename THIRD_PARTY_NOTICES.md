@@ -18,3 +18,5 @@ Font names and their trademarks belong to their respective owners.
 ## Dependencies and icons
 
 JavaScript and native dependencies are listed in `package.json` and locked in `package-lock.json`. Their licenses and copyright notices remain in their upstream packages. Icons are provided through `@expo/vector-icons`; refer to the included icon families' upstream licenses when reusing them independently.
+
+- **fflate** handles ZIP backup packaging and reading. Copyright © 2026 Arjun Barrett. MIT License, retained in the installed package.

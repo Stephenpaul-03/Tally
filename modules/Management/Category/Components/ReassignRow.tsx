@@ -1,5 +1,4 @@
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, View } from "react-native";
@@ -37,23 +36,7 @@ export function ReassignRow({
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      {(theme as ExtendedMD3Theme).expressive ? <CategoryIconBadge categoryName={dest} icon={destIcon as React.ComponentProps<typeof MaterialCommunityIcons>["name"]} color={destColor} /> : (      <View
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 10,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: isSelected ? destColor : theme.colors.background,
-        }}
-      >
-        <MaterialCommunityIcons
-          name={destIcon as any}
-          size={18}
-          color={isSelected ? theme.colors.onPrimary : destColor}
-        />
-      </View>
-)}
+      {<CategoryIconBadge categoryName={dest} icon={destIcon as React.ComponentProps<typeof MaterialCommunityIcons>["name"]} color={destColor} />}
       <View style={{ flex: 1, gap: 1 }}>
         <Text
           style={{

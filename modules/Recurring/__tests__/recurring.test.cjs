@@ -13,6 +13,25 @@ async function fixture(frequency='monthly',date=form.date){
  return {...source,...recurring,original,id};
 }
 const count=source=>source.sqlite.prepare('SELECT count(*) AS count FROM transactions').get().count;
+test("empty workspaces have no schedule and template visuals follow the saved category", async () => {
+ const source=repository();
+ try {
+  const recurring=source.load('modules/Recurring/repository.ts');
+  const {getCategoryIconName,getCategoryColor}=source.load('utils/Helpers.ts');
+  assert.equal(recurring.hasRecurringSchedules('personal'),false);
+  assert.deepEqual(await recurring.loadRecurring('personal'),{templates:[],occurrences:[]});
+  const category=await source.repo.addCategory('Bills','expense');
+  await recurring.createRecurringTemplate('personal',form,'monthly');
+  assert.equal(recurring.hasRecurringSchedules('personal'),true);
+  let [template]=(await recurring.loadRecurring('personal')).templates;
+  assert.equal(template.icon,getCategoryIconName('Bills','expense'));
+  assert.equal(template.color,getCategoryColor('Bills','expense'));
+  await source.repo.updateCategory(category.id,'Bills','flash-outline','#AB4321');
+  [template]=(await recurring.loadRecurring('personal')).templates;
+  assert.equal(template.icon,'flash-outline');
+  assert.equal(template.color,'#AB4321');
+ } finally { source.sqlite.close(); }
+});
 test('monthly/yearly schedules retain their original anchor across short months and leap years',()=>{
  assert.equal(occurrenceDate('2026-01-31',1,'monthly'),'2026-02-28');
  assert.equal(occurrenceDate('2026-01-31',2,'monthly'),'2026-03-31');
@@ -185,4 +204,26 @@ test('standalone schedules keep the first due date and create no financial entry
  assert.ok(recorded.id);assert.equal(count(source),1);
  data=await recurring.loadRecurring('personal','2026-12-07');
  assert.equal(data.occurrences.find(item=>item.templateId===id && item.dueDate==='2026-12-10').status,'pending');
+});
+
+test("upgrades a legacy recurring table, preserving occurrences and allowing daily schedules", async () => {
+  const source = await fixture("weekly", "2026-12-24");
+  await source.loadRecurring("personal", "2026-12-31");
+  const previous = source.sqlite.prepare("SELECT * FROM recurring_occurrences ORDER BY due_date").all();
+  const { recurringFrequencyMigration, recurringSchema } = source.load("modules/Recurring/schema.ts");
+  source.sqlite.exec("PRAGMA foreign_keys = OFF");
+  source.sqlite.exec(recurringFrequencyMigration.replace("'daily',", ""));
+  source.sqlite.exec(recurringSchema.replace("'daily',", ""));
+  source.sqlite.exec("PRAGMA foreign_keys = ON");
+
+  const upgraded = repository(source.sqlite);
+  assert.deepEqual(source.sqlite.prepare("SELECT * FROM recurring_occurrences ORDER BY due_date").all(), previous);
+  assert.deepEqual(source.sqlite.prepare("PRAGMA foreign_key_check").all(), []);
+  const recurring = upgraded.load("modules/Recurring/repository.ts");
+  const id = await recurring.createRecurringTemplate("personal", { ...form, date: "2026-12-31" }, "daily");
+  const state = await recurring.loadRecurring("personal", "2026-12-31");
+  assert.equal(state.templates.find(item => item.id === id).frequency, "daily");
+  assert.deepEqual(state.occurrences.filter(item => item.templateId === id).map(item => item.dueDate).sort(),
+    ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05"]);
+  assert.equal(monthlyEstimate([{ form, frequency: "daily" }]).INR, form.amount * (365 / 12));
 });

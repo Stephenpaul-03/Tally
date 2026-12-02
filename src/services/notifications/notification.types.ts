@@ -115,8 +115,18 @@ export interface NotificationPermissionSnapshot {
 
 export interface NotificationsStateSnapshot {
   permission: NotificationPermissionSnapshot;
+  reminderReadiness: ReminderReadiness;
   dailyFinanceReminder: StoredNotificationPreference<DailyFinanceReminderConfig>;
   monthlyInsightPrompt: StoredNotificationPreference<MonthlyInsightPromptConfig>;
+}
+
+export type ReminderReadiness = {
+  status: "checking" | "ready" | "approximate" | "permission" | "channel" | "background" | "scheduler";
+  message: string;
+};
+
+export function canScheduleReminders(readiness: ReminderReadiness) {
+  return readiness.status === "ready" || readiness.status === "approximate";
 }
 
 export interface NotificationReceivedEnvelope {

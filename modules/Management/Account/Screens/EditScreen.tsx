@@ -1,5 +1,4 @@
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { EntityEditLayout, type IconGrid } from "@/components/EntityEditLayout";
 import { useAccountManagement } from "@/hooks/use-account-manangement";
 import { formatActivityLabel } from "@/modules/Management/Category/Components/CategoryTile";
@@ -59,7 +58,7 @@ function AccountEditContent({
   visible = true,
 }: Props) {
   const c = theme.colors;
-  const expressive = Boolean((theme as ExtendedMD3Theme).expressive);
+
   const wasEditingRef = React.useRef(false);
   const lastActivityCountRef = React.useRef(0);
   const wasProtectedRef = React.useRef(false);
@@ -90,19 +89,19 @@ function AccountEditContent({
           management.handleRequestDeleteAccount(management.editingAccount!.name)
         }
         style={{
-          width: expressive ? 44 : 36,
-          height: expressive ? 44 : 36,
-          borderRadius: expressive ? 22 : 10,
+          width: 44,
+          height: 44,
+          borderRadius: 22,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: c.errorContainer,
-          borderWidth: expressive ? 0 : 0.5,
+          borderWidth: 0,
           borderColor: `${c.error}55`,
         }}
       >
         <MaterialCommunityIcons
           name="delete-outline"
-          size={expressive ? 21 : 18}
+          size={21}
           color={c.error}
         />
       </TouchableRipple>
@@ -114,9 +113,9 @@ function AccountEditContent({
         borderless
         onPress={onClose}
         style={{
-          width: expressive ? 44 : 36,
-          height: expressive ? 44 : 36,
-          borderRadius: expressive ? 22 : 18,
+          width: 44,
+          height: 44,
+          borderRadius: 22,
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: tonalButtonSurface(theme),
@@ -124,7 +123,7 @@ function AccountEditContent({
       >
         <MaterialCommunityIcons
           name="close"
-          size={expressive ? 21 : 18}
+          size={21}
           color={c.onSurface}
         />
       </TouchableRipple>

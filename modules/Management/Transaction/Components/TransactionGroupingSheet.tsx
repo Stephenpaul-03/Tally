@@ -11,12 +11,13 @@ const metadata: Record<TransactionGrouping, { icon: string; description: string 
   matching: { icon: "layers-triple-outline", description: "Match title, category and account together" },
 };
 
-export function TransactionGroupingSheet({ visible, value, onApply, onDismiss }: {
+export function TransactionGroupingSheet({ visible, value, onApply, onDismiss, defaults = false }: {
+  defaults?: boolean;
   visible: boolean; value: TransactionGrouping; onApply: (value: TransactionGrouping) => void; onDismiss: () => void;
 }) {
-  return <SortOptionSheet visible={visible} title="Group transactions" subtitle="Choose how entries appear in Transactions."
+  return <SortOptionSheet visible={visible} title="Group" subtitle={defaults ? "Choose the grouping used when Transactions opens." : "Choose how entries appear in Transactions."}
     value={value} direction="asc" showDirection={false} sectionTitle="Group types" zIndex={1100}
     options={TRANSACTION_GROUPINGS.map(option => ({ id: option.value, label: option.label, ...metadata[option.value] }))}
     onChange={() => {}} onApply={next => onApply(next as TransactionGrouping)} onDismiss={onDismiss}
-    applyLabel="Use grouping" />;
+    />;
 }

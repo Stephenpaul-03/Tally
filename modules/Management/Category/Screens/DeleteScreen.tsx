@@ -3,7 +3,6 @@ import { SettingsSheetHandle } from "@/modules/Settings/Components/SettingsSheet
 import { useStagger } from "@/components/animations/UseStagger";
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import { SectionLabel } from "@/components/SectionLabel";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { useCategoryManagement } from "@/hooks/use-category-manamgement";
 import { SettingsHeader } from "@/modules/Settings/Components/SettingsHeader";
 import { typography } from "@/theme/typography";
@@ -51,7 +50,6 @@ function CategoryDeleteContent({
 }: CategoryDeleteContentProps) {
   const c = theme.colors;
   const divider = c.outlineVariant;
-  const { minimalIconsEnabled } = useAddonPrefs();
   const deletingIcon = management.getCategoryIcon(deletingName, deletingType);
   const deletingColor = management.getCategoryColor(deletingName, deletingType);
   const rows: string[][] = [];
@@ -180,11 +178,7 @@ function CategoryDeleteContent({
                             dest,
                             deletingType,
                           )}
-                          iconColorOverride={
-                            minimalIconsEnabled
-                              ? management.getCategoryColor(dest, deletingType)
-                              : undefined
-                          }
+
                           transactionCount={
                             management.categoryStats[dest]?.count ?? 0
                           }

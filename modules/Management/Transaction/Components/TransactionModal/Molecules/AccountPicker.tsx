@@ -1,6 +1,4 @@
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { useAccountManagement } from "@/hooks/use-account-manangement";
 import { AccountManagementModal } from "@/modules/Management/Account/Index";
 import { getAccountColor, getAccountIconName } from "@/utils/Helpers";
@@ -28,7 +26,6 @@ export function AccountPicker({
   maxWidth,
 }: AccountPickerProps) {
   const theme = useTheme<MD3Theme>();
-  const { minimalIconsEnabled } = useAddonPrefs();
   const [open, setOpen] = useState(false);
   const accountManagement = useAccountManagement();
 
@@ -56,14 +53,12 @@ export function AccountPicker({
             minWidth: 0,
           }}
         >
-          {(theme as ExtendedMD3Theme).expressive && selectedIconName ? <CategoryIconBadge icon={selectedIconName} color={selectedColor ?? theme.colors.primary} style={{ width: 36, height: 36, borderRadius: 10 }} /> : (          <View
+          {selectedIconName ? <CategoryIconBadge icon={selectedIconName} color={selectedColor ?? theme.colors.primary} style={{ width: 36, height: 36, borderRadius: 10 }} /> : (          <View
             style={{
               width: 36,
               height: 36,
               borderRadius: 10,
-              backgroundColor: minimalIconsEnabled ? "transparent" : selectedColor
-                ? `${selectedColor}22`
-                : theme.colors.elevation.level3,
+              backgroundColor: "transparent",
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -73,9 +68,7 @@ export function AccountPicker({
                 name={selectedIconName}
                 size={16}
                 color={
-                  minimalIconsEnabled
-                    ? selectedColor ?? theme.colors.primary
-                    : (selectedColor ?? theme.colors.onSurfaceVariant)
+                  selectedColor ?? theme.colors.primary
                 }
               />
             ) : (

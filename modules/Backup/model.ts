@@ -1,3 +1,8 @@
+import { HOME_CARD_PREFS_KEY } from "@/hooks/home-card-preferences";
+import { frequencies } from "@/modules/Recurring/model";
+import {
+  LEGACY_INSIGHTS_STYLE_KEY, LEGACY_MAIN_DESIGN_KEY, PAGE_LAYOUTS_KEY, readPageLayouts,
+} from "@/hooks/main-design-preference";
 import { validateRecurringBackup } from "@/modules/Recurring/backup";
 import type {
   DailyFinanceReminderConfig,
@@ -24,7 +29,7 @@ export const SECTION_LABELS: Record<BackupSection, string> = {
   goals: "Goals",
   recurring: "Recurring schedules and linked entries",
   workspaces: "Workspaces",
-  preferences: "Appearance and preferences",
+  preferences: "App preferences and reminders",
   drafts: "Unfinished drafts",
 };
 export const PREFERENCE_KEYS = [
@@ -32,23 +37,19 @@ export const PREFERENCE_KEYS = [
   "appThemeId",
   "appThemeTrueBlack",
   "themeModePreference",
-  "tally.mainDesign.v1",
-  "tally.insightsStyle.v1",
+  PAGE_LAYOUTS_KEY,
+  HOME_CARD_PREFS_KEY,
   "appTabBarMode",
-  "appTabBarEnabled",
   "appHideControlLabels",
+  "tabletNavigationSide",
   "addonsGuidedChatEnabled",
   "addonsBetterAnalyticsEnabled",
-  "addonsMinimalIconsEnabled",
-  "addonsTonalSettingsCardsEnabled",
   "summaryWorkspaceEnabled",
   "addonsInteractionHintsEnabled",
   "addonsAnimationsEnabled",
   "addonsInsightsCardOrder",
   "addonsLabsNoticeDismissed",
   "tally.homeWelcomeName.v1",
-  "transactionsDatePickerCalendarMode",
-  "tallyNotificationPreferences",
   "biometricLockTimeoutMs",
   "biometricLockEnabled",
 ];
@@ -72,8 +73,8 @@ const numeric = (v: unknown) => typeof v === "number" && Number.isFinite(v);
 const date = (v: unknown) =>
   str(v) &&
   /^\d{4}-\d{2}-\d{2}$/.test(v as string) &&
-  Number.isFinite(new Date(`${v}T12:00:00`).getTime()) &&
-  new Date(`${v}T12:00:00`).toISOString().slice(0, 10) === v;
+  Number.isFinite(new Date(`${v}T12:00:00Z`).getTime()) &&
+  new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v;
 export function validateBackup(raw: unknown): AppBackup {
   if (!raw || typeof raw !== "object") throw Error("Not a Tally backup");
   const b = raw as AppBackup;
@@ -94,6 +95,12 @@ export function validateBackup(raw: unknown): AppBackup {
     Array.isArray(b.preferences)
   )
     throw Error("Incomplete backup");
+  const preferences: Record<string, string> = Object.fromEntries(
+    Object.entries(b.preferences).filter(([key]) => ![
+      "addonsMinimalIconsEnabled", "addonsTonalSettingsCardsEnabled",
+      "tallyNotificationPreferences", "appTabBarEnabled", "transactionsDatePickerCalendarMode",
+    ].includes(key)),
+  );
   const db = b.database;
   for (const key of [
     "workspaces",
@@ -189,28 +196,48 @@ export function validateBackup(raw: unknown): AppBackup {
     )
   )
     throw Error("Invalid category budgets");
-  for (const [key, value] of Object.entries(b.preferences)) {
-    if (key === "tally.insightsStyle.v1" && value !== "classic" && value !== "sage")
+  for (const [key, value] of Object.entries(preferences)) {
+    if (key === LEGACY_INSIGHTS_STYLE_KEY && value !== "classic" && value !== "sage")
       throw Error(`Invalid preference: ${key}`);
     if (
-      ![...PREFERENCE_KEYS, "tallyWorkspaceDefaults"].includes(key) ||
+      ![...PREFERENCE_KEYS, LEGACY_MAIN_DESIGN_KEY, LEGACY_INSIGHTS_STYLE_KEY, "tallyWorkspaceDefaults"].includes(key) ||
       typeof value !== "string"
     )
       throw Error("Unsupported backup preference");
     if (
       [
-        "tally.mainDesign.v1",
+        PAGE_LAYOUTS_KEY,
+        LEGACY_MAIN_DESIGN_KEY,
         "tallyWorkspaceDefaults",
         "addonsInsightsCardOrder",
-        "tallyNotificationPreferences",
       ].includes(key)
     ) {
       try {
         const parsed = JSON.parse(value);
-        if (!parsed || typeof parsed !== "object") throw Error();
+        const valid = key === "addonsInsightsCardOrder"
+          ? Array.isArray(parsed) && parsed.every((item: unknown) => typeof item === "string")
+          : parsed && typeof parsed === "object" && !Array.isArray(parsed);
+        if (!valid) throw Error();
       } catch {
         throw Error(`Invalid preference: ${key}`);
       }
+    }
+  }
+  if ([PAGE_LAYOUTS_KEY, LEGACY_MAIN_DESIGN_KEY, LEGACY_INSIGHTS_STYLE_KEY].some(key => key in preferences)) {
+    preferences[PAGE_LAYOUTS_KEY] = JSON.stringify(readPageLayouts(preferences));
+    delete preferences[LEGACY_MAIN_DESIGN_KEY];
+    delete preferences[LEGACY_INSIGHTS_STYLE_KEY];
+  }
+  if (preferences.tallyWorkspaceDefaults) {
+    const defaults = JSON.parse(preferences.tallyWorkspaceDefaults) as Record<string, unknown>;
+    if (Object.entries(defaults).some(([id, value]) =>
+      !value || typeof value !== "object" || Array.isArray(value) || !workspaceIds.has(id)
+    )) {
+      // Older exports could contain defaults for deleted workspaces.
+      preferences.tallyWorkspaceDefaults = JSON.stringify(Object.fromEntries(
+        Object.entries(defaults).filter(([id, value]) => workspaceIds.has(id) &&
+          value && typeof value === "object" && !Array.isArray(value)),
+      ));
     }
   }
   if (b.reminders !== undefined) {
@@ -231,7 +258,7 @@ export function validateBackup(raw: unknown): AppBackup {
       d.reminders.length > 20 ||
       d.reminders.some((r) => !time(r.hour, r.minute)) ||
       !Array.isArray(d.weekdays) ||
-      d.weekdays.some((v) => !Number.isInteger(v) || v < 0 || v > 6) ||
+      d.weekdays.some((v) => !Number.isInteger(v) || v < 1 || v > 7) ||
       !["daily", "weekdays", "weekends"].includes(d.frequency) ||
       !["gentle", "direct", "minimal", "fun"].includes(d.tone) ||
       !d.quietHours ||
@@ -258,7 +285,7 @@ export function validateBackup(raw: unknown): AppBackup {
       b.drafts.entries.some(
         (d) =>
           !str(d.id) ||
-          (d.recurring !== undefined && (typeof d.recurring.enabled !== "boolean" || !["weekly","monthly","yearly"].includes(d.recurring.frequency))) ||
+          (d.recurring !== undefined && (typeof d.recurring.enabled !== "boolean" || !frequencies.includes(d.recurring.frequency))) ||
           d.isDraft !== true ||
           typeof d.amountInput !== "string" ||
           !numeric(d.amount) ||
@@ -275,12 +302,12 @@ export function validateBackup(raw: unknown): AppBackup {
     (((db.recurringTemplates?.length || 0) > 0 || (db.recurringOccurrences?.length || 0) > 0) && !b.sections.includes("recurring")) ||
     ((db.budgets ||
       db.categoryBudgets ||
-      b.preferences.tallyWorkspaceDefaults) &&
+      preferences.tallyWorkspaceDefaults) &&
       !b.sections.includes("budgets")) ||
     (b.goals && !b.sections.includes("goals")) ||
     (b.drafts && !b.sections.includes("drafts")) ||
     (b.reminders && !b.sections.includes("preferences")) ||
-    (Object.keys(b.preferences).some(
+    (Object.keys(preferences).some(
       (key) => key !== "tallyWorkspaceDefaults",
     ) &&
       !b.sections.includes("preferences"))
@@ -289,7 +316,7 @@ export function validateBackup(raw: unknown): AppBackup {
   const ids = (db.transactions || []).map((t) => t.id);
   if (new Set(ids).size !== ids.length)
     throw Error("Duplicate transaction IDs");
-  return b;
+  return { ...b, preferences };
 }
 export function selectBackupSections(
   source: AppBackup,

@@ -368,7 +368,7 @@ export function YearMonthlyTotals({
             accessibilityRole="button"
             accessibilityState={{ selected, disabled: row.future }}
             accessibilityLabel={`${monthLabel(row.month)}${row.isPartial ? ", so far" : ""}. ${row.future ? "Upcoming" : `Income ${row.incomeCount ? money(row.income) : "not recorded"}, spent ${row.expenseCount ? money(row.expense) : "not recorded"}. View month.`}`}
-            style={{ padding: 14, gap: 12, borderRadius: theme.expressive ? 24 : 16,
+            style={{ padding: 14, gap: 12, borderRadius: 24,
               backgroundColor: selected ? theme.colors.secondaryContainer : theme.colors.surface,
               opacity: row.future ? 0.5 : 1 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

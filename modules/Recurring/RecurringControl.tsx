@@ -8,9 +8,9 @@ import { DesignText as Text } from "@/components/DesignText";
 import { useMotionEnabled } from "@/components/animations/Motion";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { frequencyLabel, type Frequency } from "./model";
+import { frequencies, frequencyLabel, type Frequency } from "./model";
 
-const ICONS = { off: "repeat-off", weekly: "calendar-week", monthly: "calendar-month-outline", yearly: "calendar-range" } as const;
+const ICONS = { off: "repeat-off", daily: "calendar-today", weekly: "calendar-week", monthly: "calendar-month-outline", yearly: "calendar-range" } as const;
 export const RECURRING_PILL_WIDTH = 120;
 
 /** Expands horizontally beside the calculator; one UI-thread pill follows taps and drags. */
@@ -21,7 +21,7 @@ export function RecurringControl({ open, enabled, frequency, required, disabled,
 }) {
   const theme = useTheme<ExtendedMD3Theme>(), c = theme.colors;
   const motion = useMotionEnabled();
-  const options: (Frequency | null)[] = required ? ["weekly", "monthly", "yearly"] : [null, "weekly", "monthly", "yearly"];
+  const options: (Frequency | null)[] = required ? [...frequencies] : [null, ...frequencies];
   const { width } = useWindowDimensions();
   // Use the measured inner row, not screen width: the editor has nested padding.
   const budget = availableWidth || Math.min(width - 132, 300);

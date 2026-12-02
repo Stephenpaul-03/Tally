@@ -1,9 +1,10 @@
+import { SettingsStaggerScrollView } from "@/components/animations/SettingsCardEntrance";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 // Hooks/UsePasswordPrompt.ts
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Button, Text, TextInput, useTheme } from "react-native-paper";
 
 type PromptMode = "set" | "unlock";
@@ -99,7 +100,7 @@ export function usePasswordPrompt() {
         overflow: "hidden",
       }}
     >
-      <ScrollView
+      <SettingsStaggerScrollView
         style={styles.promptScroll}
         contentContainerStyle={{
           paddingHorizontal: 20,
@@ -316,7 +317,7 @@ export function usePasswordPrompt() {
             {isSetMode ? "Set password" : "Unlock"}
           </Button>
         </View>
-      </ScrollView>
+      </SettingsStaggerScrollView>
     </AnimatedPaperModal>
   ) : null;
 

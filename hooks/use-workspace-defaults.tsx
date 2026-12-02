@@ -1,3 +1,4 @@
+import { normalizeTransactionGrouping, type TransactionGrouping } from "../modules/Management/Transaction/grouping";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React from "react";
 
@@ -8,6 +9,7 @@ export type WorkspaceDefaults = {
   paydayDay: number | null;
   budgetSafeBelowPercent: number;
   budgetNearlyEmptyFromPercent: number;
+  transactionGrouping: TransactionGrouping;
   transactionSortField: TransactionSortFieldDefault;
   transactionSortDirection: TransactionSortDirectionDefault;
   accountSortField: AccountSortFieldDefault;
@@ -56,6 +58,7 @@ const EMPTY_DEFAULTS: WorkspaceDefaults = {
   paydayDay: null,
   budgetSafeBelowPercent: 70,
   budgetNearlyEmptyFromPercent: 70,
+  transactionGrouping: "date",
   transactionSortField: "date",
   transactionSortDirection: "desc",
   accountSortField: "name",
@@ -92,7 +95,7 @@ const BUDGET_SORT_FIELDS = [
 const WorkspaceDefaultsContext =
   React.createContext<WorkspaceDefaultsContextValue | null>(null);
 
-function normalizeDefaults(value: unknown): WorkspaceDefaults {
+export function normalizeDefaults(value: unknown): WorkspaceDefaults {
   if (!value || typeof value !== "object") return EMPTY_DEFAULTS;
   const maybe = value as Partial<WorkspaceDefaults> & {
     accountSortMode?: string;
@@ -133,6 +136,7 @@ function normalizeDefaults(value: unknown): WorkspaceDefaults {
         : null,
     budgetSafeBelowPercent: safeBelow,
     budgetNearlyEmptyFromPercent: nearlyFrom,
+    transactionGrouping: normalizeTransactionGrouping(maybe.transactionGrouping),
     transactionSortField:
       isOneOf(maybe.transactionSortField, TRANSACTION_SORT_FIELDS) ??
       EMPTY_DEFAULTS.transactionSortField,

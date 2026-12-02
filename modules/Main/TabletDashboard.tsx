@@ -9,7 +9,6 @@ import { useAppSelector } from "@/hooks/Redux";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
 import type { RootParamList } from "@/navigation/types";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { typography } from "@/theme/typography";
 import { ProgressRing } from "@/modules/Insights/components/ExpressiveOverview";
 import { TabletCardStretchContext } from "@/components/CardWidthContext";
 
@@ -18,10 +17,10 @@ export function TabletCard({ title, action, onAction, headerAction, children }: 
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
   const stretch = React.useContext(TabletCardStretchContext);
-  return <View style={{ flexGrow: stretch ? 1 : undefined, padding: 14, gap: 8, borderRadius: theme.expressive ? 24 : 16,
-    backgroundColor: theme.colors.surface, borderWidth: theme.expressive ? 0 : 0.5, borderColor: theme.colors.outlineVariant }}>
+  return <View style={{ flexGrow: stretch ? 1 : undefined, padding: 14, gap: 8, borderRadius: 24,
+    backgroundColor: theme.colors.surface, borderWidth: 0, borderColor: theme.colors.outlineVariant }}>
     <View style={{ flexDirection: "row", alignItems: "center", minHeight: 32, gap: 8 }}>
-      <Text accessibilityRole="header" style={{ ...(theme.expressive ? { fontSize: 17, fontWeight: "800" } as const : typography.editorial.sectionLabel), color: theme.colors.onSurface, flex: 1 }}>{title}</Text>
+      <Text accessibilityRole="header" style={{ ...({ fontSize: 17, fontWeight: "800" } as const), color: theme.colors.onSurface, flex: 1 }}>{title}</Text>
       {headerAction}
       {onAction ? <Pressable accessibilityRole="button" accessibilityLabel={`${action || "View all"} ${title.toLowerCase()}`}
         onPress={onAction} hitSlop={6} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 6 }}>
@@ -38,11 +37,11 @@ export function TabletWorkspaceButton({ calendarStyle = false }: { calendarStyle
   const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
   return <Pressable accessibilityRole="button" accessibilityLabel={`Switch workspace, ${workspace?.name || "Workspace"}`}
     onPress={() => navigation.navigate("Settings", { section: "workspaces" })}
-    style={{ minHeight: 44, maxWidth: 180, paddingHorizontal: 12, borderRadius: calendarStyle ? 24 : theme.expressive ? 22 : 12,
+    style={{ minHeight: 44, maxWidth: 180, paddingHorizontal: 12, borderRadius: calendarStyle ? 24 : 22,
       borderWidth: calendarStyle ? StyleSheet.hairlineWidth : 0, borderColor: theme.colors.outlineVariant,
       flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: theme.colors.surface }}>
     <Icon name={(workspace?.icon || "briefcase-outline") as React.ComponentProps<typeof Icon>["name"]} size={19} color={theme.colors.onSurface} />
-    <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: calendarStyle ? 14 : 13, fontWeight: theme.expressive || calendarStyle ? "800" : "600", color: theme.colors.onSurface }}>{workspace?.name || "Workspace"}</Text>
+    <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: calendarStyle ? 14 : 13, fontWeight: "800", color: theme.colors.onSurface }}>{workspace?.name || "Workspace"}</Text>
     <Icon name="chevron-down" size={calendarStyle ? 20 : 17} color={calendarStyle ? theme.colors.onSurface : theme.colors.onSurfaceVariant} />
   </Pressable>;
 }
@@ -88,8 +87,8 @@ export function TabletMetrics({ income, spent, balance, money, onIncome, onSpent
     {metrics.map(metric => <Pressable key={metric.label} onPress={metric.action} disabled={!metric.action}
       accessibilityRole={metric.action ? "button" : undefined} accessibilityLabel={`${metric.label}, ${metric.value < 0 ? "minus " : ""}${money(metric.value)}${metric.action ? ". View entries" : ""}`}
       style={{ flex: 1, minWidth: 0, padding: 14, gap: 8, minHeight: 88,
-        justifyContent: "center", borderRadius: theme.expressive ? 20 : 12,
-        backgroundColor: theme.expressive ? metric.background : c.surface, borderWidth: theme.expressive ? 0 : 0.5, borderColor: c.outlineVariant }}>
+        justifyContent: "center", borderRadius: 20,
+        backgroundColor: metric.background, borderWidth: 0, borderColor: c.outlineVariant }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Icon name={metric.icon} size={16} color={metric.color} />
         <Text style={{ fontSize: 12, fontWeight: "600", color: c.onSurfaceVariant }}>{metric.label}</Text>

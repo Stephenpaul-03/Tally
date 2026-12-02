@@ -44,11 +44,12 @@ import {
   getAccountColor,
   getAccountIconName,
   getCategoryColor,
+  getCategoryIconName,
 } from "@/utils/Helpers";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { SegmentedButtons, useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import Animated, {
   interpolate,
@@ -84,12 +85,12 @@ type InsightsProps = {
 };
 export function InsightsScreen(props: InsightsProps = {}) {
   const workspace = useAppSelector(selectActiveWorkspace);
-  const { design, insightsStyle } = useMainDesign();
-  const selectedStyle = insightsStyle ?? design.layout;
+  const { layouts } = useMainDesign();
+  const simple = layouts.insights === "simple";
   if (!workspace) return null;
-  return <InsightsLayoutContext.Provider value={selectedStyle === "sage"}>
+  return <InsightsLayoutContext.Provider value={simple}>
     <WorkspaceInsights key={workspace.id} workspaceCurrency={workspace.currencyCode}
-      {...props} standalone={props.standalone || selectedStyle === "classic"} expressive={selectedStyle === "sage"} />
+      {...props} standalone={props.standalone || !simple} expressive={simple} />
   </InsightsLayoutContext.Provider>;
 }
 
@@ -144,6 +145,7 @@ function WorkspaceInsights({
   const [activityType, setActivityType] = useState<"income" | "expense">(
     "expense",
   );
+  const [overviewPeriod, setOverviewPeriod] = useState<"month" | "year">("month");
   const activityProgress = useSharedValue(activityType === "income" ? 1 : 0);
   const [detail, setDetail] = useState<Detail | null>(null);
   const registerControls = useExpandedControls();
@@ -406,7 +408,7 @@ function WorkspaceInsights({
                         paddingVertical: 8,
                         paddingHorizontal: 8,
                         borderRadius: 12,
-                        backgroundColor: tablet && theme.expressive ? "transparent" : theme.colors.surfaceVariant,
+                        backgroundColor: tablet ? "transparent" : theme.colors.surfaceVariant,
                       }}
                     >
                       <CategoryIconBadge
@@ -509,31 +511,57 @@ function WorkspaceInsights({
       onTransaction={(id) => dispatch(openViewModal(id))}
     />
   );
-  const tabletDashboard = <TabletInsightsDashboard landscape={columns} expressive={theme.expressive}
+  const summaryInfo = <Pressable accessibilityRole="button" accessibilityLabel="Explore workspace summary"
+    onPress={() => navigation.navigate("DatabaseSummary", { currency: a.currency })}
+    hitSlop={8} style={{ padding: 6 }}><MaterialCommunityIcons name="information-outline" size={23} color={theme.colors.primary} /></Pressable>;
+  const simpleGrid = (type: "expense" | "income") => {
+    const groups = type === "expense" ? a.data.expenseCategories : a.data.incomeCategories;
+    return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+      {groups.slice(0, 9).map(group => <Pressable key={group.name} accessibilityRole="button"
+        accessibilityLabel={group.name + ", " + money(group.amount)} onPress={() => showCategory(group, type)}
+        style={({ pressed }) => ({ flexBasis: "31%", flexGrow: 1, maxWidth: "32%", padding: 6, minHeight: 76, gap: 5,
+          borderRadius: 12, backgroundColor: theme.colors.background, opacity: pressed ? 0.7 : 1 })}>
+        <MaterialCommunityIcons name={getCategoryIconName(group.name, type, a.icons) as React.ComponentProps<typeof MaterialCommunityIcons>["name"]}
+          size={18} color={getCategoryColor(group.name, type, a.colors)} />
+        <Text numberOfLines={1} style={{ color: theme.colors.onSurfaceVariant, fontSize: 11 }}>{group.name}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: theme.colors.onSurface, fontSize: 14, fontWeight: "800" }}>{money(group.amount)}</Text>
+      </Pressable>)}
+    </View>;
+  };
+  const showingYear = overviewPeriod === "year" && hasYearEntries;
+  const activityTypeControl = <ActivityTypeToggle pagePan={pagePan} dragProgress={activityProgress} value={activityType} onChange={setActivityType} />;
+  const activityOverview = <View style={{ gap: 12 }}>
+    {showingYear ? <YearOverview year={a.data.year} selectedMonth={a.month} money={money} onShowTotals={() => setBrowse("year")} />
+      : <ActivityHeatmap compact={tablet} days={a.data.days} type={activityType} dragProgress={activityProgress} money={money}
+          onDay={day => setDetail(dailyActivityDetail(day, activityType, money))} />}
+    <SegmentedButtons density="small" value={showingYear ? "year" : "month"}
+      onValueChange={value => setOverviewPeriod(value === "year" ? "year" : "month")}
+      buttons={[{ value: "month", label: "Month" }, { value: "year", label: "Year", disabled: !hasYearEntries }]} />
+  </View>;
+  const tabletDashboard = <TabletInsightsDashboard landscape={columns}
     monthly={hasEntries ? <TabletCard title="Month summary" headerAction={<Text style={{ fontSize: 13, fontWeight: "800", color: theme.colors.primary }}>{monthLabel(a.month)}</Text>}>
-      <TabletMetrics compact income={a.data.income} spent={a.data.expense} balance={a.data.remaining} money={money}
-        onIncome={showIncome} onSpent={showSpending} percent={a.data.usedPercent} />
+      {expressive ? overview : <TabletMetrics compact income={a.data.income} spent={a.data.expense} balance={a.data.remaining} money={money}
+        onIncome={showIncome} onSpent={showSpending} percent={a.data.usedPercent} />}
     </TabletCard> : null}
-    spending={showExpenses ? <TabletCard title={theme.expressive ? "Expense" : "Spending"} action={theme.expressive ? "All" : undefined} onAction={() => setBrowse("expense")}>
-      <ClassicSpending compact showChart={!expressive} groups={a.data.expenseCategories} total={a.data.expense} money={money}
-        icons={a.icons} colors={a.colors} onSelect={group => showCategory(group, "expense")} onShowAll={() => setBrowse("expense")} />
+    spending={showExpenses ? <TabletCard title={expressive ? "Expenses" : "Expense"} action={"All"} onAction={() => setBrowse("expense")}>
+      {expressive ? simpleGrid("expense") : <ClassicSpending compact showChart groups={a.data.expenseCategories} total={a.data.expense} money={money}
+        icons={a.icons} colors={a.colors} onSelect={group => showCategory(group, "expense")} onShowAll={() => setBrowse("expense")} />}
     </TabletCard> : null}
-    income={showIncomeCard ? <TabletCard title="Income" action={theme.expressive ? "All" : undefined} onAction={() => setBrowse("income")}>
-      <ClassicSpending compact showChart={!expressive} type="income" groups={a.data.incomeCategories} total={a.data.income} money={money}
-        icons={a.icons} colors={a.colors} onSelect={group => showCategory(group, "income")} onShowAll={() => setBrowse("income")} />
+    income={showIncomeCard ? <TabletCard title="Income" action={"All"} onAction={() => setBrowse("income")}>
+      {expressive ? simpleGrid("income") : <ClassicSpending compact showChart type="income" groups={a.data.incomeCategories} total={a.data.income} money={money}
+        icons={a.icons} colors={a.colors} onSelect={group => showCategory(group, "income")} onShowAll={() => setBrowse("income")} />}
     </TabletCard> : null}
-    activity={hasEntries ? <TabletCard title={theme.expressive ? "Monthly" : "Activity"} headerAction={<View style={{ flexShrink: 0 }}>
-        <ActivityTypeToggle pagePan={pagePan} dragProgress={activityProgress} value={activityType} onChange={setActivityType} />
-      </View>}>
-      <ActivityHeatmap compact days={a.data.days} type={activityType} dragProgress={activityProgress} money={money}
-        onDay={day => setDetail(dailyActivityDetail(day, activityType, money))} />
+    activity={hasEntries ? <TabletCard title={expressive ? "Overview" : "Monthly"} headerAction={!expressive || !showingYear ? activityTypeControl : undefined}>
+      {expressive ? activityOverview : <ActivityHeatmap compact days={a.data.days} type={activityType} dragProgress={activityProgress} money={money}
+        onDay={day => setDetail(dailyActivityDetail(day, activityType, money))} />}
     </TabletCard> : null}
-    accounts={accounts.length ? <TabletCard title={theme.expressive ? "Accounts" : "Accounts · Spent"} action={theme.expressive ? "All" : undefined} onAction={() => setBrowse("accounts")}>{accountRows()}</TabletCard> : null}
-    summary={<TabletCard title="Workspace summary" action="Explore" onAction={() => navigation.navigate("DatabaseSummary", { currency: a.currency })}>
+    accounts={accounts.length ? <TabletCard title={"Accounts"} action={"All"} onAction={() => setBrowse("accounts")}>{accountRows()}</TabletCard> : null}
+    summary={<TabletCard title={expressive ? "Summary" : "Workspace summary"} headerAction={expressive ? summaryInfo : undefined}
+      action={expressive ? undefined : "Explore"} onAction={expressive ? undefined : () => navigation.navigate("DatabaseSummary", { currency: a.currency })}>
 
-      <WorkspaceSummaryCard snapshot={workspaceOverview} contained compact fill money={money} />
+      <WorkspaceSummaryCard snapshot={workspaceOverview} contained compact fill minimal={expressive} money={money} />
     </TabletCard>}
-    year={hasEntries && hasYearEntries ? <TabletCard title="Yearly" action={a.data.year.label} onAction={() => setBrowse("year")}>
+    year={!expressive && hasEntries && hasYearEntries ? <TabletCard title="Yearly" action={a.data.year.label} onAction={() => setBrowse("year")}>
       <YearOverview year={a.data.year} selectedMonth={a.month} money={money} onShowTotals={() => setBrowse("year")} />
     </TabletCard> : null} />;
   return (
@@ -568,20 +596,18 @@ function WorkspaceInsights({
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 style={{
-                  ...(theme.expressive
-                    ? {
+                  ...({
                         fontSize: tablet ? 28 : 34,
                         fontWeight: "800" as const,
                         letterSpacing: -1,
-                      }
-                    : typography.editorial.hero),
+                      }),
                   color: theme.colors.onSurface,
                   flex: 1,
                 }}
               >
                 Insights
               </Text>
-              {tablet ? <TabletWorkspaceButton calendarStyle={!theme.expressive} /> : null}
+              {tablet ? <TabletWorkspaceButton calendarStyle={false} /> : null}
               <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Choose month, ${monthLabel(a.month)}`}
@@ -592,10 +618,8 @@ function WorkspaceInsights({
                   minHeight: 44,
                   paddingHorizontal: 12,
                   borderRadius: 24,
-                  backgroundColor: theme.expressive
-                    ? tonalButtonSurface(theme)
-                    : theme.colors.surface,
-                  borderWidth: theme.expressive ? 0 : StyleSheet.hairlineWidth,
+                  backgroundColor: tonalButtonSurface(theme),
+                  borderWidth: 0,
                   borderColor: theme.colors.outlineVariant,
                   flexDirection: "row",
                   alignItems: "center",
@@ -627,12 +651,10 @@ function WorkspaceInsights({
                 style={{
                   width: 44,
                   height: 44,
-                  borderRadius: tablet && !theme.expressive ? 24 : 22,
-                  borderWidth: tablet && !theme.expressive ? StyleSheet.hairlineWidth : 0,
+                  borderRadius: 22,
+                  borderWidth: 0,
                   borderColor: theme.colors.outlineVariant,
-                  backgroundColor: theme.expressive
-                    ? tonalButtonSurface(theme)
-                    : tablet ? theme.colors.surface : "transparent",
+                  backgroundColor: tonalButtonSurface(theme),
                   alignItems: "center",
                   justifyContent: "center",
                 }}
@@ -651,9 +673,7 @@ function WorkspaceInsights({
                   width: 44,
                   height: 44,
                   borderRadius: 22,
-                  backgroundColor: theme.expressive
-                    ? tonalButtonSurface(theme)
-                    : "transparent",
+                  backgroundColor: tonalButtonSurface(theme),
                   alignItems: "center",
                   justifyContent: "center",
                 }}
@@ -717,11 +737,11 @@ function WorkspaceInsights({
         >
           {tablet ? tabletDashboard : <TabletCardGrid columns={columns}>
           {columns && hasEntries ? <SpotlightTarget id="overview" enabled={activeTab === "insights"}>{overview}</SpotlightTarget> : null}
-          <InsightCard title="Workspace summary" icon="layers-triple-outline"
+          <InsightCard title={expressive ? "Summary" : "Workspace summary"} icon="layers-triple-outline" headerAction={expressive ? summaryInfo : undefined}
             active={expanded} initiallyVisible={expressive || standalone} headerGap={8}>
             <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{reportWorkspace?.name || "Workspace"} · All time · {a.currency}</Text>
-            <WorkspaceSummaryCard snapshot={workspaceOverview} contained
-              money={money} onPress={() => navigation.navigate("DatabaseSummary", { currency: a.currency })} />
+            <WorkspaceSummaryCard snapshot={workspaceOverview} contained minimal={expressive}
+              money={money} onPress={expressive ? undefined : () => navigation.navigate("DatabaseSummary", { currency: a.currency })} />
           </InsightCard>
           {showExpenses ? (
             <>
@@ -729,11 +749,12 @@ function WorkspaceInsights({
                 index={0}
                 active={expressive || standalone || activeTab === "insights"}
                 initiallyVisible={expressive || standalone}
-                title="Spending"
+                title={expressive ? "Expenses" : "Spending"}
+                headerAction={expressive ? <Chip label="All" onPress={() => setBrowse("expense")} /> : undefined}
                 icon="arrow-top-right"
                 color={theme.semantic.expense}
               >
-                {classicB ? (
+                {expressive ? simpleGrid("expense") : classicB ? (
                   <ClassicSpending
                     groups={a.data.expenseCategories}
                     total={a.data.expense}
@@ -756,10 +777,11 @@ function WorkspaceInsights({
                 active={expressive || standalone || activeTab === "insights"}
                 initiallyVisible={expressive || standalone}
                 title="Income"
+                headerAction={expressive ? <Chip label="All" onPress={() => setBrowse("income")} /> : undefined}
                 icon="arrow-bottom-left"
                 color={theme.semantic.income}
               >
-                {classicB ? (
+                {expressive ? simpleGrid("income") : classicB ? (
                   <ClassicSpending
                     type="income"
                     groups={a.data.incomeCategories}
@@ -793,29 +815,22 @@ function WorkspaceInsights({
               index={3}
               active={expressive || standalone || activeTab === "insights"}
               initiallyVisible={expressive || standalone}
-              title="Activity"
+              title={expressive ? "Overview" : "Activity"}
               headerGap={12}
               icon="calendar-blank-outline"
               color={theme.dark ? "#67C8E8" : "#087FA3"}
-              headerAction={
-                <ActivityTypeToggle
-                  pagePan={pagePan}
-                  dragProgress={activityProgress}
-                  value={activityType}
-                  onChange={setActivityType}
-                />
-              }
+              headerAction={!expressive || !showingYear ? activityTypeControl : undefined}
             >
-              <ActivityHeatmap
+              {expressive ? activityOverview : <ActivityHeatmap
                 days={a.data.days}
                 type={activityType}
                 dragProgress={activityProgress}
                 money={money}
                 onDay={(day) => setDetail(dailyActivityDetail(day, activityType, money))}
-              />
+              />}
             </InsightCard>
           ) : null}
-          {hasEntries && hasYearEntries ? (
+          {!expressive && hasEntries && hasYearEntries ? (
             <InsightCard
               index={4}
               active={expressive || standalone || activeTab === "insights"}

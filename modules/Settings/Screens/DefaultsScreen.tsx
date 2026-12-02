@@ -1,3 +1,5 @@
+import { TransactionGroupingSheet } from "@/modules/Management/Transaction/Components/TransactionGroupingSheet";
+import { TRANSACTION_GROUPINGS } from "@/modules/Management/Transaction/grouping";
 import { settingsShape } from "@/theme/settingsShape";
 import { typography } from "@/theme/typography";
 import {
@@ -5,10 +7,8 @@ import {
   type WorkspaceCurrency,
 } from "@/components/CurrencyPickerField";
 import { SettingsPage } from "@/modules/Settings/Components/SettingsPage";
-import { useManagementEntrance } from "@/components/animations/UseManagementEntrance";
-import type { useStagger } from "@/components/animations/UseStagger";
+import { SettingsEntranceItem, SettingsStagger } from "@/components/animations/SettingsCardEntrance";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { categoryTone } from "@/theme/sage";
 import { ActionRow } from "@/components/ActionRow";
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import { SheetCard } from "@/components/SheetCard";
@@ -17,7 +17,6 @@ import { toast } from "@/components/toast/ToastProvider";
 import { useAppDispatch, useAppSelector } from "@/hooks/Redux";
 import { useAccountManagement } from "@/hooks/use-account-manangement";
 import { useCategoryManagement } from "@/hooks/use-category-manamgement";
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import type {
   AccountSortFieldDefault,
   BudgetSortFieldDefault,
@@ -201,9 +200,7 @@ const clampPercent = (value: number) =>
   Math.max(0, Math.min(100, Math.round(value)));
 
 export function DefaultsScreen() {
-  const { getAnimStyle } = useManagementEntrance(10);
   const theme = useTheme<ExtendedMD3Theme>();
-  const { minimalIconsEnabled } = useAddonPrefs();
   const navigation =
     useNavigation<NativeStackNavigationProp<SettingsStackParamList>>();
   const dispatch = useAppDispatch();
@@ -214,6 +211,7 @@ export function DefaultsScreen() {
   const categoryColors = useAppSelector(selectCategoryColors);
   const { getWorkspaceDefaults, setWorkspaceDefaults } = useWorkspaceDefaults();
   const [picker, setPicker] = React.useState<PickerState>(null);
+  const [groupingOpen, setGroupingOpen] = React.useState(false);
   const [sortPicker, setSortPicker] = React.useState<SortPicker>(null);
   const [budgetThresholdOpen, setBudgetThresholdOpen] =
     React.useState<BudgetThreshold | null>(null);
@@ -342,6 +340,7 @@ export function DefaultsScreen() {
   const nearlyEmptyFromPercent = clampPercent(
     defaults.budgetNearlyEmptyFromPercent,
   );
+  const transactionGroupingLabel = TRANSACTION_GROUPINGS.find(option => option.value === defaults.transactionGrouping)?.label ?? "Date";
   const transactionSortValue = sortLabel(
     "transactions",
     defaults.transactionSortField,
@@ -414,6 +413,17 @@ export function DefaultsScreen() {
       description: "Default order for the main transactions tab",
       search: `sort transactions ${transactionSortValue}`,
       onPress: () => setSortPicker("transactions"),
+    },
+    {
+      id: "transaction-grouping",
+      section: "Sort",
+      icon: "layers-outline",
+      iconColor: sortColor("date"),
+      label: "Group transactions",
+      value: transactionGroupingLabel,
+      description: "Default grouping when Transactions opens",
+      search: `group transactions grouping ${transactionGroupingLabel}`,
+      onPress: () => setGroupingOpen(true),
     },
     {
       id: "account-sort",
@@ -510,7 +520,6 @@ export function DefaultsScreen() {
                   <DefaultOptionRow
                     key={item.id}
                     {...item}
-                    minimalIconsEnabled={minimalIconsEnabled}
                   />
                 ))
               ) : (
@@ -533,49 +542,16 @@ export function DefaultsScreen() {
             </SheetCard>
           </>
         ) : (
-          <>
-            <SectionLabel label="Transactions" />
-            <View style={styles.grid}>
-              {rows
-                .filter((item) => item.section === "Transactions")
-                .map((item, index) => (
-                  <DefaultOptionTile
-                    key={item.id}
-                    {...item}
-                    animationStyle={getAnimStyle(index)}
-                    minimalIconsEnabled={minimalIconsEnabled}
-                  />
+          (["Transactions", "Budget", "Sort"] as const).map(section => (
+            <React.Fragment key={section}>
+              <SectionLabel label={section} />
+              <View style={styles.grid}>
+                {rows.filter(item => item.section === section).map(item => (
+                  <DefaultOptionTile key={item.id} {...item} />
                 ))}
-            </View>
-
-            <SectionLabel label="Budget" />
-            <View style={styles.grid}>
-              {rows
-                .filter((item) => item.section === "Budget")
-                .map((item, index) => (
-                  <DefaultOptionTile
-                    key={item.id}
-                    {...item}
-                    animationStyle={getAnimStyle(index + 4)}
-                    minimalIconsEnabled={minimalIconsEnabled}
-                  />
-                ))}
-            </View>
-
-            <SectionLabel label="Sort" />
-            <View style={styles.grid}>
-              {rows
-                .filter((item) => item.section === "Sort")
-                .map((item, index) => (
-                  <DefaultOptionTile
-                    key={item.id}
-                    {...item}
-                    animationStyle={getAnimStyle(index + 6)}
-                    minimalIconsEnabled={minimalIconsEnabled}
-                  />
-                ))}
-            </View>
-          </>
+              </View>
+            </React.Fragment>
+          ))
         )}
       </ScrollView>
 
@@ -599,6 +575,15 @@ export function DefaultsScreen() {
         pickerMode
         selectedValue={defaults.defaultIncomeCategory ?? ""}
         onSelectCategory={handleSelect}
+      />
+      <TransactionGroupingSheet defaults visible={groupingOpen} value={defaults.transactionGrouping}
+        onDismiss={() => setGroupingOpen(false)}
+        onApply={(transactionGrouping) => {
+          if (!activeWorkspace) return;
+          setWorkspaceDefaults(activeWorkspace.id, { transactionGrouping });
+          setGroupingOpen(false);
+          toast.success("Grouping default updated");
+        }}
       />
       <SortDefaultsModal
         visible={sortPicker !== null}
@@ -689,7 +674,6 @@ function SortDefaultsModal({
           direction: direction,
         }}
         onChange={(next) => onApply(next.field, next.direction)}
-        onReset={() => undefined}
         onDismiss={onDismiss}
       />
     );
@@ -698,8 +682,8 @@ function SortDefaultsModal({
   return (
     <SortOptionSheet
       visible={visible}
-      title={`Default ${displayedKind === "budget" ? "budget" : displayedKind} sort`}
-      subtitle="Choose the order used when this section opens."
+      title="Sort"
+      subtitle={`Choose the default order for ${displayedKind}.`}
       options={
         displayedKind === "budget" ? BUDGET_SORT_OPTIONS : SIMPLE_SORT_OPTIONS
       }
@@ -708,7 +692,6 @@ function SortDefaultsModal({
       resetDirection={displayedKind === "budget" ? "desc" : "asc"}
       onChange={(next) => onApply(next)}
       onDismiss={onDismiss}
-      applyLabel="Save default"
       onApply={(next, nextDirection) => onApply(next, nextDirection)}
     />
   );
@@ -854,86 +837,88 @@ function BudgetThresholdModal({
         </Pressable>
       </View>
 
-      <View style={styles.thresholdSectionRow}>
-        <Text
-          style={[
-            styles.modalSectionLabel,
-            { color: theme.colors.onSurfaceVariant },
+      <SettingsStagger>
+        <View style={styles.thresholdSectionRow}>
+          <Text
+            style={[
+              styles.modalSectionLabel,
+              { color: theme.colors.onSurfaceVariant },
+            ]}
+          >
+            THRESHOLD
+          </Text>
+          <Text
+            style={[
+              styles.thresholdSectionValue,
+              { color: theme.colors.onSurface },
+            ]}
+          >
+            {displayedThreshold === "safeBelow" ? safeBelow : nearlyEmptyFrom}%
+          </Text>
+        </View>
+        {displayedThreshold === "safeBelow" ? (
+          <ThresholdSlider
+            value={safeBelow}
+            accent="#2E7D32"
+            onChange={changeSafeBelow}
+            minimumValue={0}
+            maximumValue={nearlyEmptyFrom}
+            onSlidingComplete={() => {
+              if (safeBelow === nearlyEmptyFrom) playWiggle();
+            }}
+            wiggleStyle={wiggleStyle}
+          />
+        ) : (
+          <ThresholdSlider
+            value={nearlyEmptyFrom}
+            accent="#C77700"
+            onChange={changeNearlyEmptyFrom}
+            minimumValue={safeBelow}
+            maximumValue={100}
+            onSlidingComplete={() => {
+              if (nearlyEmptyFrom === safeBelow) playWiggle();
+            }}
+            wiggleStyle={wiggleStyle}
+          />
+        )}
+
+        <Text style={styles.thresholdHint}>
+          {displayedThreshold === "safeBelow"
+            ? "Allowed up to the lower limit of Nearly empty (" +
+              nearlyEmptyFrom +
+              "%)."
+            : "Allowed down to the upper limit of Safe (" + safeBelow + "%)."}
+        </Text>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Save budget thresholds"
+          onPress={() =>
+            onSave(
+              displayedThreshold,
+              displayedThreshold === "safeBelow" ? safeBelow : nearlyEmptyFrom,
+            )
+          }
+          style={({ pressed }) => [
+            styles.saveButton,
+            {
+              backgroundColor: theme.colors.primary,
+              opacity: pressed ? 0.8 : 1,
+            },
           ]}
         >
-          THRESHOLD
-        </Text>
-        <Text
-          style={[
-            styles.thresholdSectionValue,
-            { color: theme.colors.onSurface },
-          ]}
-        >
-          {displayedThreshold === "safeBelow" ? safeBelow : nearlyEmptyFrom}%
-        </Text>
-      </View>
-      {displayedThreshold === "safeBelow" ? (
-        <ThresholdSlider
-          value={safeBelow}
-          accent="#2E7D32"
-          onChange={changeSafeBelow}
-          minimumValue={0}
-          maximumValue={nearlyEmptyFrom}
-          onSlidingComplete={() => {
-            if (safeBelow === nearlyEmptyFrom) playWiggle();
-          }}
-          wiggleStyle={wiggleStyle}
-        />
-      ) : (
-        <ThresholdSlider
-          value={nearlyEmptyFrom}
-          accent="#C77700"
-          onChange={changeNearlyEmptyFrom}
-          minimumValue={safeBelow}
-          maximumValue={100}
-          onSlidingComplete={() => {
-            if (nearlyEmptyFrom === safeBelow) playWiggle();
-          }}
-          wiggleStyle={wiggleStyle}
-        />
-      )}
-
-      <Text style={styles.thresholdHint}>
-        {displayedThreshold === "safeBelow"
-          ? "Allowed up to the lower limit of Nearly empty (" +
-            nearlyEmptyFrom +
-            "%)."
-          : "Allowed down to the upper limit of Safe (" + safeBelow + "%)."}
-      </Text>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Save budget thresholds"
-        onPress={() =>
-          onSave(
-            displayedThreshold,
-            displayedThreshold === "safeBelow" ? safeBelow : nearlyEmptyFrom,
-          )
-        }
-        style={({ pressed }) => [
-          styles.saveButton,
-          {
-            backgroundColor: theme.colors.primary,
-            opacity: pressed ? 0.8 : 1,
-          },
-        ]}
-      >
-        <MaterialCommunityIcons
-          name="check"
-          size={22}
-          color={theme.colors.onPrimary}
-        />
-        <Text
-          style={[styles.saveButtonText, { color: theme.colors.onPrimary }]}
-        >
-          SAVE
-        </Text>
-      </Pressable>
+          <MaterialCommunityIcons
+            name="check"
+            size={22}
+            color={theme.colors.onPrimary}
+          />
+          <Text
+            style={[styles.saveButtonText, { color: theme.colors.onPrimary }]}
+          >
+            SAVE
+          </Text>
+        </Pressable>
+      </SettingsStagger>
     </AnimatedPaperModal>
   );
 }
@@ -993,8 +978,6 @@ function DefaultOptionTile({
   onPress,
   value,
   valueIcon,
-  animationStyle,
-  minimalIconsEnabled,
 }: {
   icon: string;
   iconText?: string;
@@ -1003,19 +986,10 @@ function DefaultOptionTile({
   onPress: () => void;
   value: string;
   valueIcon?: string;
-  animationStyle: ReturnType<ReturnType<typeof useStagger>["getAnimStyle"]>;
-  minimalIconsEnabled: boolean;
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
-  const resolvedIconColor = iconColor ?? theme.colors.primary;
-  const { tonalSettingsCardsEnabled } = useAddonPrefs();
-  const [tonalBackground, tonalForeground] = categoryTone(
-    label === "Income" || label === "Expense" ? value : "",
-    theme.dark,
-    resolvedIconColor,
-  );
   return (
-    <Animated.View style={[styles.tileAnimated, animationStyle]}>
+    <SettingsEntranceItem style={styles.tileAnimated}>
       <Pressable
         accessibilityRole="button"
         onPress={onPress}
@@ -1023,7 +997,7 @@ function DefaultOptionTile({
           styles.optionTile,
           settingsShape(theme),
           {
-            backgroundColor: theme.expressive && tonalSettingsCardsEnabled ? tonalBackground : theme.colors.surface,
+            backgroundColor: theme.colors.surface,
             borderColor: theme.colors.outlineVariant,
             opacity: pressed ? 0.72 : 1,
           },
@@ -1033,11 +1007,7 @@ function DefaultOptionTile({
           style={[
             styles.tileIconWrap,
             {
-              backgroundColor: minimalIconsEnabled
-                ? "transparent"
-                : theme.expressive
-                  ? tonalBackground
-                  : resolvedIconColor,
+              backgroundColor: "transparent",
               borderColor: "transparent",
               borderWidth: 0,
             },
@@ -1048,11 +1018,7 @@ function DefaultOptionTile({
               style={[
                 styles.tileIconText,
                 {
-                  color: minimalIconsEnabled
-                    ? iconColor ?? theme.colors.primary
-                    : theme.expressive
-                      ? tonalForeground
-                      : "#FFFFFF",
+                  color: iconColor ?? theme.colors.primary,
                 },
               ]}
             >
@@ -1063,11 +1029,7 @@ function DefaultOptionTile({
               name={icon as any}
               size={22}
               color={
-                minimalIconsEnabled
-                  ? iconColor ?? theme.colors.primary
-                  : theme.expressive
-                    ? tonalForeground
-                    : "#FFFFFF"
+                iconColor ?? theme.colors.primary
               }
             />
           )}
@@ -1078,9 +1040,9 @@ function DefaultOptionTile({
               styles.tileLabel,
               typography.bodyBold,
               {
-                color: theme.expressive && tonalSettingsCardsEnabled ? tonalForeground : theme.colors.onSurface,
-                fontSize: theme.expressive ? 14 : 12,
-                lineHeight: theme.expressive ? 18 : 16,
+                color: theme.colors.onSurface,
+                fontSize: 14,
+                lineHeight: 18,
               },
             ]}
             numberOfLines={1}
@@ -1114,7 +1076,7 @@ function DefaultOptionTile({
           style={styles.tileChevron}
         />
       </Pressable>
-    </Animated.View>
+    </SettingsEntranceItem>
   );
 }
 
@@ -1127,7 +1089,6 @@ function DefaultOptionRow({
   onChangeText,
   onPress,
   value,
-  minimalIconsEnabled,
 }: {
   description: string;
   icon: string;
@@ -1137,33 +1098,18 @@ function DefaultOptionRow({
   onChangeText?: (value: string) => void;
   onPress?: () => void;
   value: string;
-  minimalIconsEnabled: boolean;
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
-  const { tonalSettingsCardsEnabled } = useAddonPrefs();
-  const [thresholdBackground, thresholdForeground] = categoryTone(
-    "",
-    theme.dark,
-    iconColor ?? theme.colors.primary,
-  );
-  const resolvedIconColor = minimalIconsEnabled
-    ? iconColor ?? theme.colors.primary
-    : theme.expressive
-      ? thresholdForeground
-      : (iconColor ?? theme.colors.primary);
+  const resolvedIconColor = iconColor ?? theme.colors.primary;
 
   if (onChangeText) {
     return (
-      <View style={[styles.thresholdRow, styles.defaultsRow, theme.expressive && tonalSettingsCardsEnabled && { backgroundColor: thresholdBackground, borderRadius: 24, paddingHorizontal: 12 }]}>
+      <View style={[styles.thresholdRow, styles.defaultsRow, false]}>
         <View
           style={[
             styles.thresholdIconWrap,
             {
-              backgroundColor: minimalIconsEnabled
-                ? "transparent"
-                : theme.expressive
-                  ? thresholdBackground
-                  : theme.colors.elevation.level1,
+              backgroundColor: "transparent",
               borderColor: "transparent",
               borderWidth: 0,
             },
@@ -1234,9 +1180,9 @@ function DefaultOptionRow({
         </Text>
       }
       theme={theme}
-      style={[styles.defaultsRow, theme.expressive && tonalSettingsCardsEnabled && { backgroundColor: thresholdBackground, borderRadius: 24 }]}
-      labelColor={theme.expressive && tonalSettingsCardsEnabled ? thresholdForeground : undefined}
-      descriptionColor={theme.expressive && tonalSettingsCardsEnabled ? thresholdForeground : undefined}
+      style={[styles.defaultsRow, false]}
+      labelColor={undefined}
+      descriptionColor={undefined}
       showChevron={Boolean(onPress)}
     />
   );

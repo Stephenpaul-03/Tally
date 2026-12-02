@@ -9,7 +9,13 @@ export function InlineCalendar({
   selectedDate,
   backgroundColor,
   onDateSelect,
+  minDate,
+  maxDate,
+  markSelected = true,
 }: {
+  markSelected?: boolean;
+  minDate?: string;
+  maxDate?: string;
   visible: boolean;
   selectedDate: string;
   backgroundColor: string;
@@ -31,15 +37,18 @@ export function InlineCalendar({
     <View style={[styles.calendarWrap, !visible && { height: 0, opacity: 0 }]}>
       <Calendar
         current={currentMonth}
-        markedDates={{
-          [selectedDate]: { selected: true, disableTouchEvent: true },
-        }}
+        minDate={minDate}
+        maxDate={maxDate}
+        disableAllTouchEventsForDisabledDays={Boolean(minDate || maxDate)}
+        markedDates={markSelected ? { [selectedDate]: { selected: true, disableTouchEvent: true } } : {}}
         theme={calendarTheme}
         hideExtraDays={false}
         enableSwipeMonths
         style={[styles.inlineCalendar, { backgroundColor }]}
         onDayPress={(day: { dateString: string }) => {
-          onDateSelect(day.dateString);
+          if ((!minDate || day.dateString >= minDate) && (!maxDate || day.dateString <= maxDate)) {
+            onDateSelect(day.dateString);
+          }
         }}
         onMonthChange={(month: { month: number; year: number }) => {
           setCalendarMonth(month.month - 1);

@@ -1,7 +1,8 @@
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { SettingsSheetHandle } from "@/modules/Settings/Components/SettingsSheetHandle";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
-import { MotionItem, useMotionEnabled } from "@/components/animations/Motion";
+import { useMotionEnabled } from "@/components/animations/Motion";
+import { SettingsEntranceItem } from "@/components/animations/SettingsCardEntrance";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { categoryTone } from "@/theme/sage";
 import { DesignText as Text } from "@/components/DesignText";
@@ -32,6 +33,7 @@ const SORT_OPTION_COLORS: Record<string, string> = {
   category: "#F97316",
   account: "#D97706",
   type: "#0891B2",
+  matching: "#8B509B",
   name: "#7C3AED",
   usage: "#059669",
   budget: "#0EA5E9",
@@ -84,6 +86,7 @@ export function SlidingPillToggle<T extends string>({
   const motionEnabled = useMotionEnabled();
   const [trackWidth, setTrackWidth] = React.useState(0);
   const slideAnim = React.useRef(new Animated.Value(0)).current;
+  const isDragging = React.useRef(false);
   const dragProgress = React.useRef(0);
   const hasInitialized = React.useRef(false);
   const trackPadding = 4;
@@ -93,14 +96,18 @@ export function SlidingPillToggle<T extends string>({
   );
   const tabWidth =
     options.length > 0 ? (trackWidth - trackPadding * 2) / options.length : 0;
-  const activeColor = options[activeIndex]?.color ?? theme.colors.primary;
+  const colorStops = options.length > 1 ? options.map(option => option.color) : [
+    options[0]?.color ?? theme.colors.primary,
+    options[0]?.color ?? theme.colors.primary,
+  ];
+  const colorRange = colorStops.map((_, index) => index);
+  const fill = slideAnim.interpolate({ inputRange: colorRange,
+    outputRange: colorStops.map(color => categoryTone("", theme.dark, color)[0]), extrapolate: "clamp" });
+  const border = slideAnim.interpolate({ inputRange: colorRange,
+    outputRange: colorStops.map(color => withOpacity(darkenHex(color), 0.45)), extrapolate: "clamp" });
 
   const slideTo = React.useCallback(
-    (nextValue: T) => {
-      const nextIndex = Math.max(
-        0,
-        options.findIndex((option) => option.key === nextValue),
-      );
+    (nextIndex: number) => {
       slideAnim.stopAnimation(() => {
         Animated.timing(slideAnim, {
           toValue: nextIndex,
@@ -110,7 +117,7 @@ export function SlidingPillToggle<T extends string>({
         }).start();
       });
     },
-    [options, slideAnim, motionEnabled],
+    [slideAnim, motionEnabled],
   );
 
   React.useEffect(() => {
@@ -122,12 +129,15 @@ export function SlidingPillToggle<T extends string>({
       return;
     }
 
-    slideTo(value);
-  }, [activeIndex, slideAnim, slideTo, trackWidth, value]);
+    slideTo(activeIndex);
+  }, [activeIndex, slideAnim, slideTo, trackWidth]);
 
   const panGesture = Gesture.Pan()
     .runOnJS(true)
-    .onBegin(() => {
+    .activeOffsetX([-5, 5])
+    .failOffsetY([-10, 10])
+    .onStart(() => {
+      isDragging.current = true;
       dragProgress.current = activeIndex;
       slideAnim.stopAnimation();
     })
@@ -143,8 +153,8 @@ export function SlidingPillToggle<T extends string>({
       );
       slideAnim.setValue(next);
     })
-    .onEnd((event) => {
-      if (tabWidth <= 0) return;
+    .onEnd((event, success) => {
+      if (!success || tabWidth <= 0) return;
       const maxIndex = Math.max(0, options.length - 1);
       const nextIndex = Math.max(
         0,
@@ -154,8 +164,12 @@ export function SlidingPillToggle<T extends string>({
         ),
       );
       const nextValue = options[nextIndex]?.key ?? value;
-      slideTo(nextValue);
+      slideTo(nextIndex);
       if (nextValue !== value) onChange(nextValue);
+    })
+    .onFinalize((_event, success) => {
+      if (isDragging.current && !success) slideTo(activeIndex);
+      isDragging.current = false;
     });
 
   const tapGesture = Gesture.Tap()
@@ -170,7 +184,7 @@ export function SlidingPillToggle<T extends string>({
         ),
       );
       const nextValue = options[nextIndex]?.key ?? value;
-      slideTo(nextValue);
+      slideTo(nextIndex);
       if (nextValue !== value) onChange(nextValue);
     });
 
@@ -181,16 +195,14 @@ export function SlidingPillToggle<T extends string>({
           style={[
             slidingStyles.track,
             {
-              backgroundColor: theme.expressive
-                ? tonalButtonSurface(theme)
-                : theme.colors.surface,
+              backgroundColor: tonalButtonSurface(theme),
               borderColor: theme.colors.outlineVariant,
               padding: trackPadding,
             },
           ]}
           onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
         >
-          {trackWidth > 0 ? (
+          {tabWidth > 0 ? (
             <Animated.View
               style={[
                 slidingStyles.slider,
@@ -199,14 +211,12 @@ export function SlidingPillToggle<T extends string>({
                   top: trackPadding,
                   bottom: trackPadding,
                   left: trackPadding,
-                  backgroundColor: theme.expressive
-                    ? theme.colors.secondaryContainer
-                    : neutralSlider
-                      ? theme.colors.elevation.level2
-                      : withOpacity(activeColor, 0.12),
+                  backgroundColor: neutralSlider
+                    ? theme.colors.elevation.level2
+                    : fill,
                   borderColor: neutralSlider
                     ? theme.colors.outlineVariant
-                    : withOpacity(darkenHex(activeColor), 0.45),
+                    : border,
                   transform: [
                     {
                       translateX: slideAnim.interpolate({
@@ -226,7 +236,7 @@ export function SlidingPillToggle<T extends string>({
             const selected = option.key === value;
             const contentColor =
               colorizeActive && selected
-                ? option.color
+                ? categoryTone("", theme.dark, option.color)[1]
                 : theme.colors.onSurfaceVariant;
 
             return (
@@ -239,12 +249,12 @@ export function SlidingPillToggle<T extends string>({
                 onAccessibilityTap={() => onChange(option.key)}
                 style={[
                   slidingStyles.tab,
-                  theme.expressive && { minHeight: 44 },
+                  { minHeight: 44 },
                 ]}
               >
                 <MaterialCommunityIcons
                   name={option.icon}
-                  size={theme.expressive ? 20 : 15}
+                  size={20}
                   color={contentColor}
                 />
                 <Text
@@ -253,8 +263,8 @@ export function SlidingPillToggle<T extends string>({
                   minimumFontScale={0.78}
                   style={[
                     slidingStyles.label,
-                    { color: contentColor },
-                    theme.expressive && {
+                    { color: selected ? theme.colors.onSurface : theme.colors.onSurfaceVariant },
+                    {
                       fontSize: 14,
                       lineHeight: 20,
                       fontWeight: "700",
@@ -283,9 +293,7 @@ export function SortOptionSheet({
   onChange,
   onDirectionChange,
   onDismiss,
-  applyLabel = "Apply sort",
   onApply,
-  onReset,
   children,
   showDirection = true,
   sectionTitle = "Sort types",
@@ -302,9 +310,7 @@ export function SortOptionSheet({
   onChange: (value: string) => void;
   onDirectionChange?: (direction: "asc" | "desc") => void;
   onDismiss: () => void;
-  applyLabel?: string;
   onApply?: (value: string, direction: "asc" | "desc") => void;
-  onReset?: () => void;
   children?: React.ReactNode;
   showDirection?: boolean;
   sectionTitle?: string;
@@ -325,10 +331,14 @@ export function SortOptionSheet({
     }
   }, [direction, value, visible]);
 
-  const handleApply = () => {
-    onDirectionChange?.(draftDirection);
-    if (onApply) onApply(draftValue, draftDirection);
-    else onChange(draftValue);
+  const closeAndApply = () => {
+    if (draftValue !== value || draftDirection !== direction) {
+      if (onApply) onApply(draftValue, draftDirection);
+      else {
+        if (draftDirection !== direction) onDirectionChange?.(draftDirection);
+        if (draftValue !== value) onChange(draftValue);
+      }
+    }
     onDismiss();
   };
 
@@ -336,7 +346,7 @@ export function SortOptionSheet({
     <AnimatedPaperModal
       scrollable
       visible={visible}
-      onDismiss={onDismiss}
+      onDismiss={closeAndApply}
       dismissable={!suspended}
       escapeEnabled={!suspended}
       zIndex={zIndex}
@@ -358,16 +368,16 @@ export function SortOptionSheet({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Close ${title}`}
-            onPress={onDismiss}
+            onPress={closeAndApply}
             style={({ pressed }) => [
               styles.headerButton,
-              theme.expressive && { width: 44, height: 44, borderRadius: 22 },
+              { width: 44, height: 44, borderRadius: 22 },
               { backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 },
             ]}
           >
             <MaterialCommunityIcons
               name="close"
-              size={theme.expressive ? 21 : 18}
+              size={21}
               color={c.onSurfaceVariant}
             />
           </Pressable>
@@ -377,7 +387,7 @@ export function SortOptionSheet({
               style={[
                 styles.title,
                 { color: c.onSurface },
-                theme.expressive && { fontSize: 28, letterSpacing: -0.8 },
+                { fontSize: 28, letterSpacing: -0.8 },
               ]}
             >
               {title}
@@ -387,7 +397,7 @@ export function SortOptionSheet({
               style={[
                 styles.subtitle,
                 { color: c.onSurfaceVariant },
-                theme.expressive && { fontSize: 14, lineHeight: 20 },
+                { fontSize: 14, lineHeight: 20 },
               ]}
             >
               {subtitle}
@@ -399,49 +409,48 @@ export function SortOptionSheet({
             onPress={() => {
               setDraftValue(options[0]?.id ?? value);
               setDraftDirection(resetDirection);
-              onReset?.();
             }}
             style={({ pressed }) => [
               styles.headerButton,
-              theme.expressive && { width: 44, height: 44, borderRadius: 22 },
+              { width: 44, height: 44, borderRadius: 22 },
               { backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 },
             ]}
           >
             <MaterialCommunityIcons
               name="restore"
-              size={theme.expressive ? 21 : 18}
+              size={21}
               color={c.onSurfaceVariant}
             />
           </Pressable>
         </View>
 
         {children}
-        {showDirection ? <>
-        <Text style={[styles.sectionLabel, { color: c.onSurfaceVariant }]}>
-          Direction
-        </Text>
-        <SlidingPillToggle
-          value={draftDirection}
-          onChange={setDraftDirection}
-          options={[
-            {
-              key: "asc",
-              label: "Ascending",
-              icon: "sort-ascending",
-              color: theme.expressive ? c.primary : "#14B8A6",
-            },
-            {
-              key: "desc",
-              label: "Descending",
-              icon: "sort-descending",
-              color: theme.expressive ? c.primary : "#1D85E1",
-            },
-          ]}
-        />
-        </> : null}
-        <Text style={[styles.sectionLabel, { color: c.onSurfaceVariant }]}>
-          {sectionTitle}
-        </Text>
+        {showDirection ? <SettingsEntranceItem index={0}>
+          <Text style={[styles.sectionLabel, { color: c.onSurfaceVariant, marginBottom: 10 }]}>
+            Direction
+          </Text>
+          <SlidingPillToggle
+            value={draftDirection}
+            onChange={setDraftDirection}
+            options={[
+              {
+                key: "asc",
+                label: "Ascending",
+                icon: "sort-ascending",
+                color: "#087F70",
+              },
+              {
+                key: "desc",
+                label: "Descending",
+                icon: "sort-descending",
+                color: "#3769BA",
+              },
+            ]}
+          />
+        </SettingsEntranceItem> : null}
+        <SettingsEntranceItem index={1}>
+          <Text style={[styles.sectionLabel, { color: c.onSurfaceVariant }]}>{sectionTitle}</Text>
+        </SettingsEntranceItem>
         <ScrollView
           style={{ flexShrink: 1 }}
           contentContainerStyle={styles.optionGrid}
@@ -451,12 +460,11 @@ export function SortOptionSheet({
             const selected = draftValue === id;
             const optionColor = SORT_OPTION_COLORS[id] ?? c.primary;
             return (
-              <MotionItem
+              <SettingsEntranceItem
                 key={id}
-                index={index}
-                active={visible}
+                index={index + 2}
                 style={{
-                  width: tablet ? "31%" : theme.expressive ? "48.5%" : "31.6%",
+                  width: tablet ? "31%" : "48.5%",
                   flexGrow: 1,
                 }}
               >
@@ -467,7 +475,7 @@ export function SortOptionSheet({
                   style={({ pressed }) => [
                     styles.option,
                     { width: "100%" },
-                    theme.expressive && {
+                    {
                       borderRadius: 28,
                       aspectRatio: undefined,
                       minHeight: 148,
@@ -476,14 +484,8 @@ export function SortOptionSheet({
                     },
                     tablet && { aspectRatio: undefined, height: 128, minHeight: 128, padding: 10 },
                     {
-                      backgroundColor:
-                        theme.expressive && selected
-                          ? c.primaryContainer
-                          : c.elevation.level1,
-                      borderColor:
-                        theme.expressive && selected
-                          ? c.primary
-                          : "transparent",
+                      backgroundColor: selected ? categoryTone("", theme.dark, optionColor)[0] : c.surface,
+                      borderColor: selected ? optionColor : c.outlineVariant,
                       opacity: pressed ? 0.72 : 1,
                     },
                   ]}
@@ -492,15 +494,13 @@ export function SortOptionSheet({
                     <View
                       style={[
                         styles.iconShell,
-                        theme.expressive && {
+                        {
                           width: 44,
                           height: 44,
                           borderRadius: 16,
                         },
                         {
-                          backgroundColor: theme.expressive
-                            ? categoryTone("", theme.dark, optionColor)[0]
-                            : optionColor,
+                          backgroundColor: categoryTone("", theme.dark, optionColor)[0],
                         },
                       ]}
                     >
@@ -508,9 +508,7 @@ export function SortOptionSheet({
                         name={icon as any}
                         size={22}
                         color={
-                          theme.expressive
-                            ? categoryTone("", theme.dark, optionColor)[1]
-                            : "#FFFFFF"
+                          categoryTone("", theme.dark, optionColor)[1]
                         }
                         style={styles.sortIcon}
                       />
@@ -523,7 +521,7 @@ export function SortOptionSheet({
                         style={[
                           styles.optionTitle,
                           { color: c.onSurface },
-                          theme.expressive && { fontSize: 16, lineHeight: 22 },
+                          { fontSize: 16, lineHeight: 22 },
                         ]}
                       >
                         {label}
@@ -532,7 +530,7 @@ export function SortOptionSheet({
                         numberOfLines={2}
                         style={[
                           styles.optionDescription,
-                          theme.expressive && { fontSize: 12, lineHeight: 16 },
+                          { fontSize: 12, lineHeight: 16 },
                           { color: c.onSurfaceVariant },
                         ]}
                       >
@@ -547,32 +545,11 @@ export function SortOptionSheet({
                     color={selected ? optionColor : c.onSurfaceVariant}
                   />
                 </Pressable>
-              </MotionItem>
+              </SettingsEntranceItem>
             );
           })}
         </ScrollView>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={applyLabel}
-          onPress={handleApply}
-          style={({ pressed }) => [
-            styles.applyButton,
-            theme.expressive && { minHeight: 56, borderRadius: 24 },
-            { backgroundColor: c.primary, opacity: pressed ? 0.82 : 1 },
-          ]}
-        >
-          <MaterialCommunityIcons name="check" size={18} color={c.onPrimary} />
-          <Text
-            style={[
-              styles.applyText,
-              { color: c.onPrimary },
-              theme.expressive && { fontSize: 16 },
-            ]}
-          >
-            {applyLabel}
-          </Text>
-        </Pressable>
       </View>
     </AnimatedPaperModal>
   );
@@ -713,18 +690,5 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 8,
     top: 8,
-  },
-  applyButton: {
-    alignItems: "center",
-    borderRadius: 14,
-    flexDirection: "row",
-    gap: 8,
-    justifyContent: "center",
-    minHeight: 44,
-    paddingHorizontal: 16,
-  },
-  applyText: {
-    fontSize: 13,
-    fontWeight: "800",
   },
 });

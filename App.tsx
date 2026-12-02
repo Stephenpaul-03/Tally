@@ -1,5 +1,4 @@
-import { sageTheme } from "@/theme/sage";
-import { useMainDesign, MainDesignProvider } from "@/hooks/use-main-design";
+import { MainDesignProvider } from "@/hooks/use-main-design";
 import { TabBarProvider } from "@/components/tabbar/TabBarContext";
 import { ToastProvider } from "@/components/toast/ToastProvider";
 import { AddonPrefsProvider } from "@/hooks/use-addon-prefs";
@@ -9,7 +8,6 @@ import {
   useBiomettricLock,
 } from "@/hooks/use-biometric-lock";
 import { ThemeModeProvider, useThemeMode } from "@/hooks/use-theme-mode";
-import { TransactionUiPrefsProvider } from "@/hooks/use-transaction-ui-prefs";
 import { WorkspaceDefaultsProvider } from "@/hooks/use-workspace-defaults";
 import { store } from "@/modules/Core/Store";
 import { AppNavigator } from "@/navigation/AppNavigator";
@@ -55,10 +53,7 @@ function AppInner() {
     };
   }, []);
 
-  const { design } = useMainDesign();
-  const baseTheme = getPaperTheme({ mode, themeId, trueBlack });
-  const paperTheme =
-    design.style === "sage" ? sageTheme(baseTheme, trueBlack) : baseTheme;
+  const paperTheme = React.useMemo(() => getPaperTheme({ mode, themeId, trueBlack }), [mode, themeId, trueBlack]);
   const navigationTheme = getNavigationTheme(paperTheme);
   useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -129,7 +124,6 @@ export default function App() {
         <AppThemeProvider>
           <MainDesignProvider>
             <TabBarModePreferenceProvider>
-              <TransactionUiPrefsProvider>
                 <AddonPrefsProvider>
                   <WorkspaceDefaultsProvider>
                     <BiometricLockProvider>
@@ -137,7 +131,6 @@ export default function App() {
                     </BiometricLockProvider>
                   </WorkspaceDefaultsProvider>
                 </AddonPrefsProvider>
-              </TransactionUiPrefsProvider>
             </TabBarModePreferenceProvider>
           </MainDesignProvider>
         </AppThemeProvider>

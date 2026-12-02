@@ -1,23 +1,4 @@
-/**
- * buildPaperTheme.ts
- *
- * Neutral-base + accent-only theming system for react-native-paper (MD3).
- *
- * Philosophy:
- *   - ALL surfaces, backgrounds, and text stay neutral across every theme.
- *   - ONLY accent slots (primary, secondary, tertiary + containers) change per theme.
- *   - Adding a new theme = add one entry to ACCENTS. Nothing else changes.
- *
- * Base surfaces (mode-level, not accent-level):
- *   - Light  → true white, cool-neutral. Reads like a printed page in daylight.
- *   - Dark   → deep charcoal, not black. Comfortable for long reading sessions.
- *   - Amoled → true black. Opt-in "true black" switch, only available in dark mode.
- *              Battery-friendly on OLED screens, maximum contrast for night reading.
- *
- * Aesthetic target: Linear / Raycast / Arc — premium minimal, NOT colorful fintech.
- * Themed minimalism for a Bible app: quiet surfaces, one accent, nothing fighting the text.
- */
-
+/** React Native Paper theme with shared neutral surfaces and selectable accents. */
 import color from "color";
 import { Appearance } from "react-native";
 import type { MD3Theme } from "react-native-paper";
@@ -74,7 +55,6 @@ export type SemanticColors = {
 };
 
 export type ExtendedMD3Theme = MD3Theme & {
-  expressive?: boolean;
   semantic: SemanticColors;
 };
 
@@ -107,23 +87,23 @@ type BaseSurfaces = {
  * Separate page, card and control tones keep groups visible without shadows.
  */
 const BASE_LIGHT: BaseSurfaces = {
-  background: "#F2F2F5",
-  onBackground: "#0A0A0B",
+  background: "#F1F1F1",
+  onBackground: "#161616",
   surface: "#FFFFFF",
-  onSurface: "#0A0A0B",
-  surfaceVariant: "#ECECF0", // chips/input fills — cool light gray, not warm
-  onSurfaceVariant: "#4A4A52",
-  outline: "#9A9AA8",
-  outlineVariant: "#DDDDE2",
+  onSurface: "#161616",
+  surfaceVariant: "#E8E8E8", // chips/input fills — cool light gray, not warm
+  onSurfaceVariant: "#454545",
+  outline: "#919191",
+  outlineVariant: "#D4D4D4",
   error: "#C0392B",
   onError: "#FFFFFF",
   errorContainer: "#FDECEA",
   onErrorContainer: "#7B1D1D",
-  inverseSurface: "#16161A",
-  inverseOnSurface: "#F1F3F5",
+  inverseSurface: "#161616",
+  inverseOnSurface: "#F1F1F1",
   shadow: "#000000",
   scrim: "#000000",
-  elevationOverlay: "#6E7191",
+  elevationOverlay: "#000000",
 };
 
 /**
@@ -133,20 +113,20 @@ const BASE_LIGHT: BaseSurfaces = {
  * pure black.
  */
 const BASE_DARK: BaseSurfaces = {
-  background: "#121214",
+  background: "#141414",
   onBackground: "#EDEDED",
-  surface: "#242428",
+  surface: "#232323",
   onSurface: "#EDEDED",
-  surfaceVariant: "#303036",
-  onSurfaceVariant: "#A1A1A8",
-  outline: "#525259",
-  outlineVariant: "#3B3B43",
+  surfaceVariant: "#333333",
+  onSurfaceVariant: "#B5B5B5",
+  outline: "#585858",
+  outlineVariant: "#404040",
   error: "#F87171",
   onError: "#7F1D1D",
   errorContainer: "#991B1B",
   onErrorContainer: "#FEE2E2",
   inverseSurface: "#F4F4F5",
-  inverseOnSurface: "#2A2A2E",
+  inverseOnSurface: "#2A2A2A",
   shadow: "#000000",
   scrim: "#000000",
   elevationOverlay: "#FAFAFA",
@@ -161,12 +141,12 @@ const BASE_DARK: BaseSurfaces = {
 const BASE_AMOLED: BaseSurfaces = {
   background: "#000000",
   onBackground: "#F2F2F2",
-  surface: "#141416",
+  surface: "#161616",
   onSurface: "#F2F2F2",
-  surfaceVariant: "#222226",
-  onSurfaceVariant: "#AAAAB2",
-  outline: "#505058",
-  outlineVariant: "#303036",
+  surfaceVariant: "#252525",
+  onSurfaceVariant: "#B6B6B6",
+  outline: "#535353",
+  outlineVariant: "#333333",
   error: "#F87171",
   onError: "#7F1D1D",
   errorContainer: "#5C1717",
@@ -263,32 +243,32 @@ const ACCENTS: Record<ThemeId, { light: AccentPalette; dark: AccentPalette }> =
     // ── Ink Blue — Technical ──────────────────────
     inkBlue: {
       light: {
-        primary: "#3730A3",
+        primary: "#1757A8",
         onPrimary: "#FFFFFF",
-        primaryContainer: "#E0E7FF",
-        onPrimaryContainer: "#1E1A5E",
-        secondary: "#4F46A3",
+        primaryContainer: "#D8E9FF",
+        onPrimaryContainer: "#0C3668",
+        secondary: "#375D83",
         onSecondary: "#FFFFFF",
-        secondaryContainer: "#E8E7F8",
-        onSecondaryContainer: "#26234E",
-        tertiary: "#6366A8",
+        secondaryContainer: "#DFECFA",
+        onSecondaryContainer: "#153653",
+        tertiary: "#365F79",
         onTertiary: "#FFFFFF",
-        tertiaryContainer: "#ECEEF9",
-        onTertiaryContainer: "#2E2F58",
+        tertiaryContainer: "#E0EDF4",
+        onTertiaryContainer: "#183B51",
       },
       dark: {
-        primary: "#A5B4FC",
-        onPrimary: "#1E1A5E",
-        primaryContainer: "#3730A3",
-        onPrimaryContainer: "#E0E7FF",
-        secondary: "#9FA3E8",
-        onSecondary: "#26234E",
-        secondaryContainer: "#38357A",
-        onSecondaryContainer: "#E8E7F8",
-        tertiary: "#A8AADF",
-        onTertiary: "#2E2F58",
-        tertiaryContainer: "#464888",
-        onTertiaryContainer: "#ECEEF9",
+        primary: "#9CCBFF",
+        onPrimary: "#0C3668",
+        primaryContainer: "#1757A8",
+        onPrimaryContainer: "#D8E9FF",
+        secondary: "#AAC8E8",
+        onSecondary: "#153653",
+        secondaryContainer: "#264A70",
+        onSecondaryContainer: "#DFECFA",
+        tertiary: "#A8CBDD",
+        onTertiary: "#183B51",
+        tertiaryContainer: "#284F65",
+        onTertiaryContainer: "#E0EDF4",
       },
     },
 
@@ -656,7 +636,7 @@ export type BuildPaperThemeInput = {
 export function buildPaperTheme(input: BuildPaperThemeInput): ExtendedMD3Theme {
   const resolvedMode = resolveThemeMode(input.mode);
   const themeId: ThemeId =
-    input.themeId && input.themeId in ACCENTS ? input.themeId : "slate";
+    input.themeId && Object.hasOwn(ACCENTS, input.themeId) ? input.themeId : "mono";
   const isDark = resolvedMode === "dark";
   const isAmoled = isDark && Boolean(input.trueBlack);
 
@@ -711,9 +691,11 @@ export function buildPaperTheme(input: BuildPaperThemeInput): ExtendedMD3Theme {
 
   return {
     ...baseTheme,
-    roundness: 12,
+    roundness: 6,
     colors: merged,
-    fonts: paperFonts,
+    fonts: Object.fromEntries(Object.entries(paperFonts).map(([key, value]) => [
+      key, { ...value, fontFamily: "Figtree-" + (key.startsWith("display") || key.startsWith("headline") ? 800 : key.startsWith("title") ? 700 : key.startsWith("label") ? 600 : 400) },
+    ])) as typeof paperFonts,
     semantic,
   };
 }
@@ -742,7 +724,7 @@ export const THEME_PRESETS: Record<
   },
   slate: {
     label: "Slate",
-    mood: "Default",
+    mood: "Cool neutral",
     description: "Cool blue-gray — calm, neutral, never competes with content",
     primarySeed: "#3F4C60",
     secondarySeed: "#556070",
@@ -750,9 +732,9 @@ export const THEME_PRESETS: Record<
   inkBlue: {
     label: "Ink Blue",
     mood: "Technical",
-    description: "Deep indigo for a focused workspace",
-    primarySeed: "#3730A3",
-    secondarySeed: "#4F46A3",
+    description: "Clear blue for a focused workspace",
+    primarySeed: "#1757A8",
+    secondarySeed: "#375D83",
   },
   amethyst: {
     label: "Amethyst",

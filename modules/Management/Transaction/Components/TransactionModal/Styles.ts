@@ -173,7 +173,6 @@ export const categoryPicker = StyleSheet.create({
 
 export const createMainContentStyles = (
   colors: MD3Theme["colors"],
-  expressive = false,
   dark = false,
 ) =>
   StyleSheet.create({
@@ -214,7 +213,7 @@ export const createMainContentStyles = (
     },
     iosSegmentedControl: {
       alignItems: "center",
-      backgroundColor: (expressive && !dark ? colors.surface : colors.surfaceVariant),
+      backgroundColor: (!dark ? colors.surface : colors.surfaceVariant),
       borderColor: colors.outlineVariant,
       borderRadius: 26,
       borderWidth: 12,
@@ -252,14 +251,14 @@ export const createMainContentStyles = (
       width: 36,
     },
     iosCard: {
-      backgroundColor: expressive ? "transparent" : colors.surface,
+      backgroundColor: "transparent",
       borderRadius: 26,
       gap: 10,
       padding: 20,
-      elevation: expressive ? 0 : 4,
+      elevation: 0,
       shadowColor: colors.shadow,
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: expressive ? 0 : 0.18,
+      shadowOpacity: 0,
       shadowRadius: 12,
     },
     iosAccountRow: {
@@ -324,8 +323,8 @@ export const createMainContentStyles = (
     },
     iosAmountWrap: {
       backgroundColor: "transparent",
-      borderRadius: expressive ? 28 : 0,
-      paddingHorizontal: expressive ? 12 : 0,
+      borderRadius: 28,
+      paddingHorizontal: 12,
       alignItems: "center",
       gap: 2,
       paddingTop: 15,
@@ -340,11 +339,11 @@ export const createMainContentStyles = (
       textAlign: "center",
     },
     iosConvertedPill: {
-      borderRadius: expressive ? 16 : 0,
-      minHeight: expressive ? 32 : undefined,
+      borderRadius: 16,
+      minHeight: 32,
       alignItems: "center",
       alignSelf: "center",
-      backgroundColor: (expressive && !dark ? colors.surface : colors.surfaceVariant),
+      backgroundColor: (!dark ? colors.surface : colors.surfaceVariant),
       flexDirection: "row",
       gap: 6,
       overflow: "hidden",
@@ -367,9 +366,7 @@ export const createMainContentStyles = (
     },
     iosDatePill: {
       alignItems: "center",
-      backgroundColor: expressive
-        ? colors.secondaryContainer
-        : (expressive && !dark ? colors.surface : colors.surfaceVariant),
+      backgroundColor: colors.secondaryContainer,
       borderColor: colors.outlineVariant,
       borderRadius: 26,
       borderWidth: 0,
@@ -379,7 +376,7 @@ export const createMainContentStyles = (
       paddingHorizontal: 14,
     },
     iosDateText: {
-      color: expressive ? colors.onSecondaryContainer : colors.onSurface,
+      color: colors.onSecondaryContainer,
       fontSize: 16,
       fontWeight: "800",
       lineHeight: 20,
@@ -387,7 +384,7 @@ export const createMainContentStyles = (
     },
     iosUtilityButton: {
       alignItems: "center",
-      backgroundColor: expressive && !dark ? colors.surface : colors.surfaceVariant,
+      backgroundColor: !dark ? colors.surface : colors.surfaceVariant,
       borderColor: colors.outlineVariant,
       borderRadius: 26,
       borderWidth: 1,
@@ -399,10 +396,8 @@ export const createMainContentStyles = (
       marginLeft: "auto",
     },
     iosTitleInput: {
-      backgroundColor: expressive
-        ? (expressive && !dark ? colors.surface : colors.surfaceVariant)
-        : colors.elevation.level1,
-      borderRadius: expressive ? 20 : 14,
+      backgroundColor: !dark ? colors.surface : colors.surfaceVariant,
+      borderRadius: 20,
       color: colors.onSurface,
       flex: 1,
       fontSize: 13,
@@ -410,11 +405,11 @@ export const createMainContentStyles = (
       height: 48,
     },
     iosTitleOutline: {
-      borderRadius: expressive ? 20 : 14,
+      borderRadius: 20,
       borderWidth: 0,
     },
     iosNotesInput: {
-      backgroundColor: (expressive && !dark ? colors.surface : colors.surfaceVariant),
+      backgroundColor: (!dark ? colors.surface : colors.surfaceVariant),
       borderRadius: 26,
       color: colors.onSurface,
       fontSize: 14,
@@ -432,10 +427,8 @@ export const createMainContentStyles = (
     },
     iosKey: {
       alignItems: "center",
-      backgroundColor: expressive
-        ? (expressive && !dark ? colors.surface : colors.surfaceVariant)
-        : colors.elevation.level1,
-      borderRadius: expressive ? 20 : 14,
+      backgroundColor: !dark ? colors.surface : colors.surfaceVariant,
+      borderRadius: 20,
       flex: 1,
       height: 57,
       justifyContent: "center",
@@ -445,9 +438,7 @@ export const createMainContentStyles = (
       backgroundColor: "transparent",
     },
     iosClearKey: {
-      backgroundColor: expressive
-        ? colors.errorContainer
-        : withAlpha(colors.errorContainer, 0.72),
+      backgroundColor: colors.errorContainer,
       borderColor: colors.error,
       borderWidth: 0,
     },

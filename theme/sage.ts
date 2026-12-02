@@ -1,61 +1,4 @@
-import { expressiveSurfaces, mixHex } from "./expressivePalette";
-import type { ExtendedMD3Theme } from "./buildPaperTheme";
-export const sageType = {
-  fontFamily: "Figtree-400",
-  fontVariant: ["tabular-nums"] as "tabular-nums"[],
-};
-export function sageTheme(
-  base: ExtendedMD3Theme,
-  trueBlack = false,
-): ExtendedMD3Theme {
-  const colors = {
-    ...expressiveSurfaces(base.colors.primary, base.dark, trueBlack),
-    primary: base.colors.primary,
-    onPrimary: base.colors.onPrimary,
-    primaryContainer: base.colors.primaryContainer,
-    onPrimaryContainer: base.colors.onPrimaryContainer,
-    secondaryContainer: base.colors.secondaryContainer,
-    onSecondaryContainer: base.colors.onSecondaryContainer,
-    error: base.dark ? "#FFB4AB" : "#BA1A1A",
-    errorContainer: base.dark ? "#93000A" : "#FFDAD6",
-    onErrorContainer: base.dark ? "#FFDAD6" : "#410002",
-  };
-  const fonts = Object.fromEntries(
-    Object.entries(base.fonts).map(([key, value]) => [
-      key,
-      {
-        ...value,
-        fontFamily: `Figtree-${key.startsWith("display") || key.startsWith("headline") ? 800 : key.startsWith("title") ? 700 : key.startsWith("label") ? 600 : 400}`,
-        fontWeight: "normal",
-      },
-    ]),
-  );
-  return {
-    ...base,
-    expressive: true,
-    roundness: 6,
-    semantic: {
-      ...base.semantic,
-      income: base.dark ? "#C4EFB5" : "#226A2B",
-      expense: colors.error,
-    },
-    fonts: fonts as typeof base.fonts,
-    colors: {
-      ...base.colors,
-      ...colors,
-      onBackground: colors.onSurface,
-      elevation: {
-        ...base.colors.elevation,
-        level1: colors.surface,
-        level0: "transparent",
-        level2: colors.surfaceVariant,
-        level3: mixHex(colors.surfaceVariant, colors.primary, 0.035),
-        level4: mixHex(colors.surfaceVariant, colors.primary, 0.06),
-        level5: mixHex(colors.surfaceVariant, colors.primary, 0.08),
-      },
-    },
-  };
-}
+import { mixHex } from "./expressivePalette";
 const tones: Record<string, [string, string, string, string]> = {
   Fruits: ["#FFDAD6", "#410002", "#73332E", "#FFDAD6"],
   "Domestic Help": ["#DDE1FF", "#001159", "#2E3A6B", "#DDE1FF"],
@@ -79,8 +22,4 @@ export function categoryTone(
   }
   const tone = tones[name] ?? ["#E2EAE4", "#161D1A", "#252B28", "#DDE4DF"];
   return dark ? [tone[2], tone[3]] : [tone[0], tone[1]];
-}
-
-export function isExpressiveTheme(theme: { expressive?: boolean }): boolean {
-  return theme.expressive === true;
 }

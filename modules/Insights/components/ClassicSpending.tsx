@@ -3,7 +3,6 @@ import { useCardWidth } from "@/components/CardWidthContext";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { richerCategoryColor } from "@/theme/expressivePalette";
 import { categoryTone } from "@/theme/sage";
-import { colorTreatment } from "@/theme/colorTreatment";
 import { View, useWindowDimensions } from "react-native";
 import { useTheme } from "react-native-paper";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
@@ -123,9 +122,7 @@ export function ClassicSpending({
   const segments = spendingRingSegments(groups);
   const palette = segments.map((item) => {
     const color = getCategoryColor(item.label, type, colors);
-    const chartColor = theme.expressive
-      ? categoryTone(item.label, theme.dark, color)[0]
-      : colorTreatment(color, theme.dark, false, c.surface).foregroundColor;
+    const chartColor = categoryTone(item.label, theme.dark, color)[0];
     return theme.dark ? chartColor : richerCategoryColor(chartColor);
   });
   const arcs = ringArcs(segments.map((item) => item.share));
@@ -234,7 +231,6 @@ export function ClassicSpending({
                 }
                 color={categoryColors[index]}
                 categoryName={item.group?.name}
-                richerBackground={!theme.dark}
                 style={{ width: 28, height: 28, borderRadius: 9 }}
               />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>

@@ -5,10 +5,12 @@ import { SheetCard } from "@/components/SheetCard";
 import type { THEME_PRESETS, ThemeId } from "@/theme/presets";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import { SectionLabel } from "../Components/SectionLabel";
+import { SettingsSearchHighlight } from "../Components/SettingsSearchHighlight";
+import { SettingsSwitch } from "../Components/SettingsSwitch";
 import { SettingsHeader } from "../Components/SettingsHeader";
 import { useSettings } from "../hooks";
 import { SettingsStyles } from "../Styles";
@@ -46,6 +48,7 @@ type AppearanceSectionProps = {
   disabled?: boolean;
   compact?: boolean;
   section?: "mode" | "colors" | "all";
+  scrollRef?: React.RefObject<ScrollView | null>;
 };
 
 export function AppearanceSection({
@@ -59,6 +62,7 @@ export function AppearanceSection({
   disabled = false,
   compact = false,
   section = "all",
+  scrollRef,
 }: AppearanceSectionProps) {
   const theme = useTheme();
   const embedded = React.useContext(SettingsDetailContext);
@@ -82,7 +86,8 @@ export function AppearanceSection({
               compact && { marginBottom: 8 },
             ]}
           >
-            <View style={SettingsStyles.segRow}>
+            <SettingsSearchHighlight target="Theme Mode" scrollRef={scrollRef}>
+              <View style={SettingsStyles.segRow}>
               {MODE_OPTIONS.map((opt) => {
                 const active = activeModeId === opt.id;
                 return (
@@ -129,13 +134,9 @@ export function AppearanceSection({
                   </Pressable>
                 );
               })}
-            </View>
-            <View
-              style={[
-                appearanceStyles.cardDivider,
-                { backgroundColor: theme.colors.outlineVariant },
-              ]}
-            />
+              </View>
+            </SettingsSearchHighlight>
+            <SettingsSearchHighlight target="AMOLED Dark Mode" scrollRef={scrollRef}>
             <Pressable
               disabled={disabled}
               accessibilityRole="switch"
@@ -175,13 +176,14 @@ export function AppearanceSection({
                   </Text>
                 </View>
               </View>
-              <Switch
+              <SettingsSwitch
                 accessibilityLabel="AMOLED dark mode"
                 disabled={disabled}
                 value={trueBlack}
                 onValueChange={onTrueBlackChange}
               />
             </Pressable>
+            </SettingsSearchHighlight>
           </SheetCard>
         </>
       ) : null}
@@ -295,6 +297,7 @@ function SheetShell({
 
 function AppearanceContent({ modal = false, onBack }: ContentProps) {
   const embedded = React.useContext(SettingsDetailContext);
+  const scrollRef = React.useRef<ScrollView>(null);
   const {
     activeModeId,
     handleModeSelect,
@@ -309,7 +312,7 @@ function AppearanceContent({ modal = false, onBack }: ContentProps) {
     onModeSelect: handleModeSelect,
     themeId,
     onThemeSelect: setThemeId,
-    themeOptions,
+    themeOptions: themeOptions.filter(([id]) => !["slate", "terracotta", "sage"].includes(id)),
     trueBlack,
     onTrueBlackChange: setTrueBlack,
   };
@@ -318,11 +321,12 @@ function AppearanceContent({ modal = false, onBack }: ContentProps) {
     <>
       <SettingsHeader title="Appearance" onBack={onBack} modal={modal} />
       <ScrollView
+        ref={scrollRef}
         style={embedded ? { flex: 1, minHeight: 0 } : { flexGrow: 0 }}
         contentContainerStyle={SettingsStyles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <AppearanceSection {...appearanceProps} section="all" />
+        <AppearanceSection {...appearanceProps} section="all" scrollRef={scrollRef} />
       </ScrollView>
     </>
   );
@@ -368,9 +372,5 @@ const appearanceStyles = StyleSheet.create({
   },
   cardContent: {
     padding: 10,
-  },
-  cardDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: 10,
   },
 });

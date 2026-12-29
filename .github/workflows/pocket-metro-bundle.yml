@@ -1,0 +1,67 @@
+name: Pocket Metro Bundler
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Branch, tag or commit to export
+        required: true
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout selected source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install required fonts
+        run: bash scripts/install-ci-fonts.sh
+      - name: Export Android JavaScript and assets
+        env:
+          CI: 'true'
+          EXPO_NO_TELEMETRY: '1'
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          npx expo export --platform android --no-bytecode --dump-assetmap --output-dir pocket-metro-export
+          npx expo config --json --type public > pocket-metro-export/app.config.json
+          test -s pocket-metro-export/metadata.json
+          test -s pocket-metro-export/assetmap.json
+          test -s pocket-metro-export/app.config.json
+          node scripts/validate-pocket-metro.mjs pocket-metro-export
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          const config = JSON.parse(readFileSync('pocket-metro-export/app.config.json', 'utf8'));
+          const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+          writeFileSync('pocket-metro-export/pocket-metro.json', JSON.stringify({
+            package: config.android.package,
+            appName: config.name,
+            scheme: config.scheme,
+            branch: process.env.SOURCE_REF,
+            gitSha: git('rev-parse', 'HEAD'),
+            commitMessage: git('log', '-1', '--format=%s'),
+            createdAt: new Date().toISOString()
+          }, null, 2));
+          NODE
+          (cd pocket-metro-export && zip -q -r ../tally-pocket-metro.zip .)
+          unzip -tq tally-pocket-metro.zip
+      - name: Upload Pocket Metro ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: tally-pocket-metro
+          path: tally-pocket-metro.zip
+          if-no-files-found: error
+          retention-days: 7

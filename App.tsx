@@ -1,3 +1,4 @@
+import { attachWidgetRefresh } from "@/modules/Widgets/refresh";
 import { MainDesignProvider } from "@/hooks/use-main-design";
 import { TabBarProvider } from "@/components/tabbar/TabBarContext";
 import { ToastProvider } from "@/components/toast/ToastProvider";
@@ -44,11 +45,13 @@ function AppInner() {
   useEffect(() => {
     void notificationService.initializeAsync();
     const detach = notificationService.attachListeners();
+    const detachWidgets = attachWidgetRefresh();
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") void notificationService.initializeAsync();
     });
     return () => {
       detach();
+      detachWidgets();
       subscription.remove();
     };
   }, []);
@@ -80,7 +83,10 @@ function AppInner() {
                       backgroundColor: paperTheme.colors.background,
                     }}
                   >
-                    <AppNavigator />
+                    <View style={{ flex: 1 }} pointerEvents={biometricLock.isLocked || !biometricLock.isHydrated ? "none" : "auto"} accessibilityElementsHidden={biometricLock.isLocked || !biometricLock.isHydrated} importantForAccessibility={biometricLock.isLocked || !biometricLock.isHydrated ? "no-hide-descendants" : "auto"}>
+                      <AppNavigator />
+                    </View>
+                    {!biometricLock.isHydrated ? <View style={[StyleSheet.absoluteFillObject,{backgroundColor:paperTheme.colors.background,zIndex:10000}]} /> : null}
                     {biometricLock.isLocked ? (
                       <BiometricLockOverlay
                         isAuthenticating={biometricLock.isAuthenticating}

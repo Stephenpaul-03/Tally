@@ -1,12 +1,12 @@
 import { SettingsEntranceItem, SettingsStagger } from "@/components/animations/SettingsCardEntrance";
 import { DesignText as Text } from "@/components/DesignText";
 import { AnimatedPaperModal } from "@/components/modal/modal";
-import { categoryTone } from "@/theme/sage";
+import { SheetCard } from "@/components/SheetCard";
 import React from "react";
 import { Alert, Linking, ScrollView, StyleSheet, View } from "react-native";
 import { Button, useTheme } from "react-native-paper";
 import { SettingsSearchHighlight } from "../Components/SettingsSearchHighlight";
-import { InformationArtwork, type InformationArtworkKind } from "../Components/InformationArtwork";
+import { type InformationArtworkKind } from "../Components/InformationArtwork";
 import { SettingsHeader } from "../Components/SettingsHeader";
 import { SettingsSheetHandle } from "../Components/SettingsSheetHandle";
 import { InlineSettingsModalContext } from "../Layouts/SettingsDetailContext";
@@ -21,8 +21,9 @@ export function InformationModal({ visible, onDismiss, title, artwork, accent, c
   link?: string | null;
   action?: string;
 }) {
-  const { colors, dark } = useTheme();
-  const [illustration, ink] = categoryTone("", dark, accent);
+  const theme = useTheme();
+  const { colors } = theme;
+  void artwork; void accent;
   return (
     <InlineSettingsModalContext.Provider value={false}>
       <AnimatedPaperModal visible={visible} onDismiss={onDismiss} presentation="sheet" keyboardAware zIndex={1200}
@@ -31,16 +32,10 @@ export function InformationModal({ visible, onDismiss, title, artwork, accent, c
         <SettingsSheetHandle />
         <SettingsHeader title={title} centerContent={<View />} onBack={onDismiss} modal />
         <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <SettingsEntranceItem>
-            <SettingsSearchHighlight target={title}>
-              <View style={[styles.hero, { backgroundColor: illustration }]}>
-                <InformationArtwork kind={artwork} ink={ink} surface={colors.surface} tint={illustration} />
-                <Text accessibilityRole="header" style={[styles.title, { color: ink }]}>{title}</Text>
-              </View>
-            </SettingsSearchHighlight>
-          </SettingsEntranceItem>
           <SettingsStagger>
-            {children}
+            <SettingsEntranceItem>
+              <SettingsSearchHighlight target={title}><SheetCard theme={theme} style={{marginHorizontal:0,padding:16,gap:12}}>{children}</SheetCard></SettingsSearchHighlight>
+            </SettingsEntranceItem>
             {link && action ? <Button mode="contained" onPress={() => {
               void Linking.openURL(link).catch(() => Alert.alert("Couldn't open the link", "Please try again."));
             }}>{action}</Button> : null}

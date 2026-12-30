@@ -1,8 +1,10 @@
 import type { Transaction, TransactionDraft } from "@/utils/Types";
 type Row = Transaction | TransactionDraft;
 export const EXPRESSIVE_TABS = [
+  "planning",
   "calendar",
   "transactions",
+  "overview",
   "insights",
 ] as const;
 // Reuse expensive Intl formatters when a transaction list mounts.

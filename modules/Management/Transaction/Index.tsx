@@ -10,6 +10,7 @@ import { separateLedgerTotals } from "@/modules/Main/presentation";
 import { DesignText as Text } from "@/components/DesignText";
 import { MotionItem } from "@/components/animations/Motion";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
+import { TransactionStyleModal } from "@/modules/Settings/Modals/DesignModal";
 import { useMainDesign } from "@/hooks/use-main-design";
 import { SageMainScreen } from "@/modules/Main/SageMainScreen";
 import { AlertModal } from "@/components/alert/AlertModal";
@@ -23,7 +24,6 @@ import {
 } from "@/components/SortOptionSheet";
 import {
   useSetTabBarEdgeButton,
-  useSetTabBarHidden,
   useTabBarHeight,
 } from "@/components/tabbar/TabBarContext";
 import { useAppSelector } from "@/hooks/Redux";
@@ -474,8 +474,8 @@ function FilterSelectCard({
           alignItems: "stretch",
           backgroundColor: theme.colors.elevation.level1,
           ...({
-                aspectRatio: 1,
-                borderRadius: 16,
+                minHeight: 76,
+                borderRadius: 24,
                 justifyContent: "space-between",
                 padding: 12,
                 gap: 8,
@@ -1393,7 +1393,6 @@ export default function Transactions({
   const transactionDrafts = useAppSelector(selectTransactionDrafts);
   const isFocused = useIsFocused();
   const setTabBarEdgeButton = useSetTabBarEdgeButton();
-  const setTabBarHidden = useSetTabBarHidden();
   const tabBarHeight = useTabBarHeight();
   const tabletLandscape = useTabletLandscape();
   const { bottom } = useSafeAreaInsets();
@@ -1402,6 +1401,7 @@ export default function Transactions({
   const [filtersVisible, setFiltersVisible] = React.useState(false);
   const [sortVisible, setSortVisible] = React.useState(false);
   const [groupingVisible, setGroupingVisible] = React.useState(false);
+  const [styleVisible, setStyleVisible] = React.useState(false);
   const groupingDefault = workspaceDefaults.transactionGrouping;
   const groupingWorkspace = activeWorkspace?.id ?? "personal";
   const [groupingOverride, setGroupingOverride] = React.useState<{
@@ -1460,13 +1460,6 @@ export default function Transactions({
   }, [isFocused, shellActiveTab]);
   useEffect(() => { addDateRef.current = null; }, [activeWorkspace?.id, initialSelectedDate]);
 
-  useEffect(() => {
-    if (!isFocused) return;
-
-    setTabBarHidden(filtersVisible || sortVisible);
-
-    return () => setTabBarHidden(false);
-  }, [filtersVisible, sortVisible, isFocused, setTabBarHidden]);
 
   const [selectedDateOverride, setSelectedDateOverride] = React.useState<
     string | null
@@ -1884,6 +1877,7 @@ export default function Transactions({
             onMonth={(month) => setSelectedDateOverride(`${month}-01`)}
             onAdd={handleAddTransaction}
             onEdit={handleEdit}
+            onStyle={() => setStyleVisible(true)}
             onSort={handleOpenSort}
             onGroup={() => setGroupingVisible(true)}
             onFilter={handleOpenFilters}
@@ -1895,6 +1889,7 @@ export default function Transactions({
             onFold={handleToggleAllDaySections}
             ledgerPage={layouts.transactions === "ledger" ? (
               <LedgerTransactionPage
+                onStyle={() => setStyleVisible(true)}
                 entryCount={monthSections.reduce((count, section) => count + section.transactions.filter(row => !("isDraft" in row)).length, 0)}
                 month={selectedMonthKey}
                 onMonth={(month) => setSelectedDateOverride(`${month}-01`)}
@@ -1959,6 +1954,7 @@ export default function Transactions({
         </TransactionMutationScope>
       </View>
 
+      <TransactionStyleModal visible={styleVisible} onDismiss={() => setStyleVisible(false)} />
       <LazyModalContent visible={isModalOpen}>
         <TransactionModal
           nested={shellActiveTab === "insights"}
@@ -2116,20 +2112,19 @@ const local = StyleSheet.create({
     textTransform: "uppercase",
   },
   filterScrollFrame: {
-    maxHeight: 440,
+    maxHeight: 480,
   },
   filterScroll: {
     gap: 12,
     paddingBottom: 2,
   },
   filterChoiceGrid: {
-    flexDirection: "row",
+    flexDirection: "column",
     gap: 10,
   },
   filterSelectCard: {
     alignItems: "center",
-    borderRadius: 16,
-    flex: 1,
+    borderRadius: 24,
     flexDirection: "row",
     gap: 4,
     minHeight: 80,

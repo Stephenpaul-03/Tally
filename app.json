@@ -13,6 +13,7 @@
     },
     "android": {
       "softwareKeyboardLayoutMode": "resize",
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "adaptiveIcon": {
         "backgroundColor": "#18181B",
         "foregroundImage": "./assets/images/icon-foreground-Gold.png",

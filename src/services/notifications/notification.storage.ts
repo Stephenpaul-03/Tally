@@ -289,6 +289,8 @@ function getStoredPreference<TConfig>(
 }
 
 export const notificationStorage = {
+  getScheduleTiming: () => storage.getString("notification.scheduleTiming"),
+  setScheduleTiming: (value: string) => storage.set("notification.scheduleTiming", value),
   clearDailyFinanceReminder() {
     storage.delete(STORAGE_KEYS.dailyReminderNotificationId);
   },

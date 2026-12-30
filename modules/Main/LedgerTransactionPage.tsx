@@ -25,7 +25,8 @@ type Controls = {
   rightMiddle?: GestureControlButtonConfig;
   right?: GestureControlButtonConfig;
 };
-export function LedgerTransactionPage({ month, onMonth, entryCount, controlButtons, children }: {
+export function LedgerTransactionPage({ month, onMonth, entryCount, controlButtons, children, onStyle }: {
+  onStyle: () => void;
   month: string;
   onMonth: (month: string) => void;
   entryCount: number;
@@ -112,7 +113,7 @@ export function LedgerTransactionPage({ month, onMonth, entryCount, controlButto
             paddingBottom: 12,
           }}
         >
-          {tablet ? <View style={{ marginHorizontal: -24 }}><TabletTransactionHeading month={month} count={entryCount} onMonth={() => setPicker(true)} /></View> : <>
+          {tablet ? <View style={{ marginHorizontal: -24 }}><TabletTransactionHeading month={month} count={entryCount} onMonth={() => setPicker(true)} onStyle={onStyle} /></View> : <>
           <View
             style={{
               flexDirection: "row",
@@ -177,6 +178,7 @@ export function LedgerTransactionPage({ month, onMonth, entryCount, controlButto
                 color={c.onSurfaceVariant}
               />
             </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Transaction style" onPress={onStyle} style={{width:44,height:44,alignItems:"center",justifyContent:"center"}}><Icon name="view-dashboard-outline" size={21} color={c.primary}/></Pressable>
             {!sidebar ? <Pressable
               accessibilityRole="button"
               accessibilityLabel="Settings"

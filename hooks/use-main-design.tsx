@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React from "react";
-import { HOME_CARD_PREFS_KEY, readHomeCardPreferences, type HomeCardId, type HomeCardPreferences } from "./home-card-preferences";
+import { HOME_CARD_PREFS_KEY, type HomeCardId, type HomeCardPreferences } from "./home-card-preferences";
 import {
   LEGACY_INSIGHTS_STYLE_KEY,
   LEGACY_MAIN_DESIGN_KEY,
@@ -29,7 +29,7 @@ export function MainDesignProvider({ children }: { children: React.ReactNode }) 
         if (!mounted) return;
         const next = readPageLayouts(Object.fromEntries(entries));
         update(next);
-        setHomePreferences(readHomeCardPreferences(Object.fromEntries(entries)[HOME_CARD_PREFS_KEY]));
+        setHomePreferences({});
         await AsyncStorage.setItem(PAGE_LAYOUTS_KEY, JSON.stringify(next));
         await AsyncStorage.multiRemove([LEGACY_MAIN_DESIGN_KEY, LEGACY_INSIGHTS_STYLE_KEY]);
       })

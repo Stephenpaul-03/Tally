@@ -17,7 +17,7 @@ import {
 let isForegroundHandlerConfigured = false;
 type ReminderDeviceStatus = { backgroundRestricted: boolean; exactAlarmsAllowed: boolean; alarmServiceAvailable: boolean };
 const reminderDevice = Platform.OS === "android"
-  ? requireOptionalNativeModule<{ getStatus(): ReminderDeviceStatus | null }>("TallyReminderDevice")
+  ? requireOptionalNativeModule<{ getStatus(): ReminderDeviceStatus | null; openExactAlarmSettings?(): boolean }>("TallyReminderDevice")
   : null;
 type NativeExpoPermissionResponse = {
   canAskAgain: boolean;
@@ -197,6 +197,10 @@ export async function requestPermissionsAsync(): Promise<NativePermissionSnapsho
   };
 }
 
+export function openExactAlarmSettings() {
+  return reminderDevice?.openExactAlarmSettings?.() ?? false;
+}
+
 export async function getReminderSchedulingReadiness(): Promise<ReminderReadiness> {
   let exact = true;
   if (Platform.OS === "android") {
@@ -226,7 +230,7 @@ export async function getReminderSchedulingReadiness(): Promise<ReminderReadines
   }
   return exact
     ? { status: "ready", message: "Reminder scheduling is available." }
-    : { status: "approximate", message: "Reminders can be scheduled. Android may deliver them later than the selected time." };
+    : { status: "approximate", message: "Allow Alarms & reminders in Android settings for exact delivery. Until then, reminders may arrive late." };
 }
 
 export async function scheduleNotificationAsync(

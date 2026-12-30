@@ -118,7 +118,7 @@ const BUDGET_STATUS_GROUPS: {
 ];
 
 
-export function BudgetScreen() {
+export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) {
   const dispatch = useAppDispatch();
   const budgets = useAppSelector(selectCategoryBudgets);
   const overall = useAppSelector(selectOverallBudget);
@@ -312,7 +312,7 @@ export function BudgetScreen() {
     >
       <SettingsSearchHeader
         title="Budget"
-        onBack={() => navigation.goBack()}
+        onBack={planning ? undefined : () => navigation.goBack()}
         query={query}
         onQueryChange={setQuery}
         searchOpen={searchOpen}

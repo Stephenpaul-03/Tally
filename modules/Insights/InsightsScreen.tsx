@@ -1,11 +1,9 @@
+import { CustomRangeCard } from "./components/CustomRangeCard";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
-import { TabletCard, TabletMetrics, TabletWorkspaceButton } from "@/modules/Main/TabletDashboard";
+import { TabletCard, TabletWorkspaceButton } from "@/modules/Main/TabletDashboard";
 import { TabletInsightsDashboard } from "./components/TabletInsightsDashboard";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
-import { WorkspaceSummaryCard } from "@/modules/Summary/WorkspaceSummaryCard";
-import { workspaceSnapshot } from "@/modules/Summary/snapshot";
 import { InsightsLayoutContext } from "./components/InsightsLayoutContext";
-import { useMainDesign } from "@/hooks/use-main-design";
 import { useTabletLandscape } from "@/hooks/use-tablet-landscape";
 import { TabletCardGrid } from "@/components/TabletCardGrid";
 import { useQuickShareInsights } from "@/hooks/use-quickshare-insights";
@@ -16,12 +14,10 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootParamList } from "@/navigation/types";
 import { TonalSummaryTile } from "./components/TonalSummaryTile";
 import { categoryTone } from "@/theme/sage";
-import { ExpressiveOverview } from "./components/ExpressiveOverview";
 import { ActivityTypeToggle } from "./components/ActivityTypeToggle";
 import { ShareInsightsSheet } from "./sheets/ShareInsightsSheet";
 import { reportComparisonMode, reportDetailKey } from "./reportSelection";
 import { dailyActivityDetail } from "./dailyActivityDetail";
-import { SpotlightTarget } from "@/modules/Onboarding/SpotlightTour";
 import { useAppShell } from "@/components/AppShellContext";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
 import {
@@ -66,7 +62,7 @@ import {
 import { InsightsEmptyState } from "./components/InsightsEmptyState";
 import { CategorySection } from "./components/CategorySection";
 import { MotionPressable } from "./components/Motion";
-import { InsightCard, MoneyHero } from "./components/Overview";
+import { InsightCard } from "./components/Overview";
 import { Chip, styles } from "./components/Primitives";
 import { useInsights } from "./hooks/useInsights";
 import { MonthPickerSheet } from "@/modules/Main/MonthPickerSheet";
@@ -85,8 +81,7 @@ type InsightsProps = {
 };
 export function InsightsScreen(props: InsightsProps = {}) {
   const workspace = useAppSelector(selectActiveWorkspace);
-  const { layouts } = useMainDesign();
-  const simple = layouts.insights === "simple";
+  const simple = false;
   if (!workspace) return null;
   return <InsightsLayoutContext.Provider value={simple}>
     <WorkspaceInsights key={workspace.id} workspaceCurrency={workspace.currencyCode}
@@ -107,7 +102,7 @@ function WorkspaceInsights({
 }) {
   const columns = useTabletLandscape();
   const tablet = useTabletLayout();
-  const { activeTab, requestTab } = useAppShell();
+  const { activeTab } = useAppShell();
   const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
   const dispatch = useAppDispatch();
   const theme = useTheme<ExtendedMD3Theme>();
@@ -171,8 +166,6 @@ function WorkspaceInsights({
   }, [registerControls]);
   const money = (value: number) => formatInsightAmount(value, a.currency);
   const reportWorkspace = useAppSelector(selectActiveWorkspace);
-  const workspaceOverview = React.useMemo(() => workspaceSnapshot(a.transactions, a.currency, workspaceCurrency),
-    [a.transactions, a.currency, workspaceCurrency]);
   const reportSummary = React.useMemo(
     () => ({
       incomeTotal: a.data.income,
@@ -237,10 +230,7 @@ function WorkspaceInsights({
   );
   const showExpenses = a.data.hasSpending;
   const showIncomeCard = a.data.hasIncome;
-  const hasBudget =
-    a.canCompareBudget &&
-    Number.isFinite(a.overallBudget) &&
-    a.overallBudget > 0;
+
   const closeSheet = () => {
     setDetail(null);
     setPanel(null);
@@ -251,23 +241,6 @@ function WorkspaceInsights({
     a.setMonth(month);
     scroll.current?.scrollTo({ y: 0, animated: false });
   };
-  const showSpending = () =>
-    setDetail({
-      title: "Monthly spending",
-      description: a.data.periodLabel,
-      summary: { label: "Spending recorded", value: money(a.data.expense) },
-      budget: hasBudget
-        ? { amount: a.overallBudget, spent: a.data.expense }
-        : undefined,
-      transactions: a.data.current.filter((row) => row.type === "expense"),
-    });
-  const showIncome = () =>
-    setDetail({
-      title: "Monthly income",
-      description: a.data.periodLabel,
-      summary: { label: "Income recorded", value: money(a.data.income) },
-      transactions: a.data.current.filter((row) => row.type === "income"),
-    });
   const showCategory = (group: Group, type: "income" | "expense") => {
     const budget =
       type === "expense" && a.canCompareBudget
@@ -308,23 +281,6 @@ function WorkspaceInsights({
       (left, right) =>
         right.expense - left.expense || left.name.localeCompare(right.name),
     );
-  const overview = expressive ? (
-    <ExpressiveOverview
-      data={a.data}
-      money={money}
-      onIncome={showIncome}
-      onSpending={showSpending}
-    />
-  ) : (
-    <MoneyHero
-      contained={classicB}
-      data={a.data}
-      money={money}
-      onIncome={expanded ? showIncome : () => requestTab("insights")}
-      onSpending={expanded ? showSpending : () => requestTab("insights")}
-    />
-  );
-
   const categoryRows = (type: "expense" | "income", showAll = false) => (
     <CategorySection
       key={a.month + a.currency + type + (showAll ? "all" : "preview")}
@@ -511,9 +467,6 @@ function WorkspaceInsights({
       onTransaction={(id) => dispatch(openViewModal(id))}
     />
   );
-  const summaryInfo = <Pressable accessibilityRole="button" accessibilityLabel="Explore workspace summary"
-    onPress={() => navigation.navigate("DatabaseSummary", { currency: a.currency })}
-    hitSlop={8} style={{ padding: 6 }}><MaterialCommunityIcons name="information-outline" size={23} color={theme.colors.primary} /></Pressable>;
   const simpleGrid = (type: "expense" | "income") => {
     const groups = type === "expense" ? a.data.expenseCategories : a.data.incomeCategories;
     return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -539,10 +492,6 @@ function WorkspaceInsights({
       buttons={[{ value: "month", label: "Month" }, { value: "year", label: "Year", disabled: !hasYearEntries }]} />
   </View>;
   const tabletDashboard = <TabletInsightsDashboard landscape={columns}
-    monthly={hasEntries ? <TabletCard title="Month summary" headerAction={<Text style={{ fontSize: 13, fontWeight: "800", color: theme.colors.primary }}>{monthLabel(a.month)}</Text>}>
-      {expressive ? overview : <TabletMetrics compact income={a.data.income} spent={a.data.expense} balance={a.data.remaining} money={money}
-        onIncome={showIncome} onSpent={showSpending} percent={a.data.usedPercent} />}
-    </TabletCard> : null}
     spending={showExpenses ? <TabletCard title={expressive ? "Expenses" : "Expense"} action={"All"} onAction={() => setBrowse("expense")}>
       {expressive ? simpleGrid("expense") : <ClassicSpending compact showChart groups={a.data.expenseCategories} total={a.data.expense} money={money}
         icons={a.icons} colors={a.colors} onSelect={group => showCategory(group, "expense")} onShowAll={() => setBrowse("expense")} />}
@@ -556,11 +505,7 @@ function WorkspaceInsights({
         onDay={day => setDetail(dailyActivityDetail(day, activityType, money))} />}
     </TabletCard> : null}
     accounts={accounts.length ? <TabletCard title={"Accounts"} action={"All"} onAction={() => setBrowse("accounts")}>{accountRows()}</TabletCard> : null}
-    summary={<TabletCard title={expressive ? "Summary" : "Workspace summary"} headerAction={expressive ? summaryInfo : undefined}
-      action={expressive ? undefined : "Explore"} onAction={expressive ? undefined : () => navigation.navigate("DatabaseSummary", { currency: a.currency })}>
-
-      <WorkspaceSummaryCard snapshot={workspaceOverview} contained compact fill minimal={expressive} money={money} />
-    </TabletCard>}
+    summary={null}
     year={!expressive && hasEntries && hasYearEntries ? <TabletCard title="Yearly" action={a.data.year.label} onAction={() => setBrowse("year")}>
       <YearOverview year={a.data.year} selectedMonth={a.month} money={money} onShowTotals={() => setBrowse("year")} />
     </TabletCard> : null} />;
@@ -711,12 +656,6 @@ function WorkspaceInsights({
             ))}
           </View>
         ) : null}
-        {!tablet && !columns ? <SpotlightTarget
-          id="overview"
-          enabled={(!expressive && !standalone) || activeTab === "insights"}
-        >
-          {hasEntries ? overview : null}
-        </SpotlightTarget> : null}
         {!hasEntries ? (
           <InsightsEmptyState
             expanded={expanded}
@@ -736,13 +675,6 @@ function WorkspaceInsights({
           style={[{ gap: 12, paddingTop: 14 }, bodyMotion]}
         >
           {tablet ? tabletDashboard : <TabletCardGrid columns={columns}>
-          {columns && hasEntries ? <SpotlightTarget id="overview" enabled={activeTab === "insights"}>{overview}</SpotlightTarget> : null}
-          <InsightCard title={expressive ? "Summary" : "Workspace summary"} icon="layers-triple-outline" headerAction={expressive ? summaryInfo : undefined}
-            active={expanded} initiallyVisible={expressive || standalone} headerGap={8}>
-            <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{reportWorkspace?.name || "Workspace"} · All time · {a.currency}</Text>
-            <WorkspaceSummaryCard snapshot={workspaceOverview} contained minimal={expressive}
-              money={money} onPress={expressive ? undefined : () => navigation.navigate("DatabaseSummary", { currency: a.currency })} />
-          </InsightCard>
           {showExpenses ? (
             <>
               <InsightCard
@@ -848,6 +780,8 @@ function WorkspaceInsights({
             </InsightCard>
           ) : null}
           </TabletCardGrid>}
+          {activeTab === "insights" && <CustomRangeCard transactions={a.transactions} currency={a.currency} fallbackCurrency={workspaceCurrency} month={a.month} money={money}
+            icons={a.icons} colors={a.colors} onSelect={(group,type,description)=>setDetail({ title:group.name, description, transactions:group.transactions, categoryType:type })} />}
         </Animated.View>
       </ScrollView>
       {details}

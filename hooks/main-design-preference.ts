@@ -12,13 +12,11 @@ export function normalizePageLayouts(
   legacyLayout?: unknown,
   legacyInsights?: unknown,
 ): PageLayouts {
-  const insights = legacyInsights === "classic" || legacyInsights === "sage"
-    ? legacyInsights : legacyLayout;
+  void legacyInsights;
   return {
     transactions: value?.transactions === "modern" || value?.transactions === "ledger"
       ? value.transactions : legacyLayout === "classic" ? "ledger" : "modern",
-    insights: value?.insights === "simple" || value?.insights === "detailed"
-      ? value.insights : insights === "classic" ? "detailed" : "simple",
+    insights: "detailed",
   };
 }
 

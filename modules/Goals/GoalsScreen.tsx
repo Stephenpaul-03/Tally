@@ -23,7 +23,7 @@ import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { toast } from "@/components/toast/ToastProvider";
 import { adjustGoalProgress, type Goal } from "./model";
 import { updateGoals, useGoals } from "./store";
-export function GoalsScreen() {
+export function GoalsScreen({ planning = false }: { planning?: boolean } = {}) {
   const theme = useTheme<ExtendedMD3Theme>();
   const c = theme.colors;
   const { width, height, isMobileLayout } = useBreakpoint();
@@ -199,7 +199,7 @@ export function GoalsScreen() {
     <SettingsPage style={{ backgroundColor: c.background }}>
       <SettingsHeader
         title="Goals"
-        onBack={() => navigation.goBack()}
+        onBack={planning ? undefined : () => navigation.goBack()}
       />
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, padding: 16, gap: 14, paddingBottom: 96, justifyContent: goals.length ? "flex-start" : "center" }}

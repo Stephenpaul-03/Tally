@@ -95,6 +95,8 @@ export function AboutModal({ visible, onDismiss }: Props) {
               theme={theme}
               showChevron
             />
+            <ActionRow icon="file-certificate-outline" label="Terms and Conditions" description="Conditions for using Tally" onPress={() => setDestination("terms")} theme={theme} showChevron />
+            <ActionRow icon="database-lock-outline" label="Data Handling" description="Local records, exports and widgets" onPress={() => setDestination("data")} theme={theme} showChevron />
             <ActionRow
               icon="file-document-outline"
               label="Open Source Licenses"
@@ -148,7 +150,7 @@ export function AboutModal({ visible, onDismiss }: Props) {
         }}
       />
 
-      {(["app", "developer", "privacy", "licenses"] as const).map(key => {
+      {(["app", "developer", "privacy", "terms", "data", "licenses"] as const).map(key => {
         const Modal = destinationModals[key];
         return <Modal key={key} visible={destination === key} onDismiss={closeDestination} />;
       })}

@@ -9,16 +9,7 @@ import { TabletSettingsLayout } from "./Layouts/TabletSettingsLayout";
 export function SettingsScreen() {
   const tablet = useTabletLayout();
   const route = useRoute<RouteProp<RootParamList, "Settings">>();
-  const initialRouteName =
-    route.params?.section === "notification-reminders"
-      ? "Labs"
-      : route.params?.section === "recurring"
-        ? "Recurring"
-        : route.params?.section === "goals"
-        ? "Goals"
-        : route.params?.section === "budget"
-          ? "Budget"
-          : "SettingsHome";
+  const initialRouteName = route.params?.section === "notification-reminders" ? "Labs" : "SettingsHome";
 
   return (
     <SettingsSearchFocusProvider>

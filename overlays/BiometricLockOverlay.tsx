@@ -1,7 +1,8 @@
+import { BlurView } from "expo-blur";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Portal, Text, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type BiometricLockOverlayProps = {
@@ -16,13 +17,16 @@ export function BiometricLockOverlay({
   const theme = useTheme();
 
   return (
-    <SafeAreaView
+    <Portal>
+    <SafeAreaView accessibilityViewIsModal
       style={[
         styles.safeArea,
-        { backgroundColor: theme.colors.background },
+        { backgroundColor: "transparent" },
       ]}
     >
-      <View style={styles.content}>
+      <BlurView intensity={100} blurReductionFactor={1} experimentalBlurMethod="dimezisBlurView" tint={theme.dark ? "dark" : "light"} style={StyleSheet.absoluteFillObject} />
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: theme.colors.background, opacity: 0.93 }]} />
+      {!isAuthenticating ? <View style={styles.content}>
         <View
           style={[
             styles.lockBadge,
@@ -56,7 +60,7 @@ export function BiometricLockOverlay({
               { color: theme.colors.onSurfaceVariant },
             ]}
           >
-            Authenticate to continue.
+            Authenticate to unlock
           </Text>
         </View>
 
@@ -87,15 +91,16 @@ export function BiometricLockOverlay({
             {isAuthenticating ? "Checking..." : "Unlock"}
           </Text>
         </Pressable>
-      </View>
+      </View> : null}
     </SafeAreaView>
+    </Portal>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: {
     ...StyleSheet.absoluteFillObject,
-    zIndex: 50,
+    zIndex: 100000,
   },
   content: {
     alignItems: "center",

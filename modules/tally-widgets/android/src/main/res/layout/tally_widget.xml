@@ -1,0 +1,12 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tally_widget_root" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/tally_widget_background" android:padding="12dp">
+    <TextView android:id="@+id/tally_widget_title" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+        android:textColor="#D6E6D7" android:textSize="12sp" android:textStyle="bold" android:text="Tally" />
+    <TextView android:id="@+id/tally_widget_values" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical"
+        android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold"
+        android:text="Configure Tally" />
+</LinearLayout>

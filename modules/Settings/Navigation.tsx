@@ -1,12 +1,9 @@
-import { RecurringScreen } from "@/modules/Recurring/RecurringScreen";
-import { GoalsScreen } from "@/modules/Goals/GoalsScreen";
 import {
   MotionEntranceScope,
   useMotionEnabled,
 } from "@/components/animations/Motion";
 import { Platform } from "react-native";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
-import { BudgetScreen } from "@/modules/Management/Budget/Index";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import React from "react";
 import { useTheme } from "react-native-paper";
@@ -20,9 +17,6 @@ export type SettingsStackParamList = {
   SettingsHome: { openWorkspaces?: boolean } | undefined;
   Categories: undefined;
   Accounts: undefined;
-  Budget: undefined;
-  Goals: undefined;
-  Recurring: undefined;
   Data: undefined;
   Defaults: undefined;
   Labs: undefined;
@@ -64,9 +58,6 @@ export function SettingsNavigator({
         />
         <Stack.Screen name="Categories" component={CategoriesScreen} />
         <Stack.Screen name="Accounts" component={AccountsScreen} />
-        <Stack.Screen name="Recurring" component={RecurringScreen} />
-        <Stack.Screen name="Goals" component={GoalsScreen} />
-        <Stack.Screen name="Budget" component={BudgetScreen} />
         <Stack.Screen name="Data" component={DataScreen} />
         <Stack.Screen name="Defaults" component={DefaultsScreen} />
       </Stack.Navigator>

@@ -41,46 +41,15 @@ export const APP_ROUTES: AppRoute[] = [
   },
 ];
 
-export const SHELL_TAB_ROUTES: ShellTabRoute[] = [
-  {
-    key: "calendar",
-    name: "Calendar",
-    title: "Transaction",
-    focusedIcon: "calendar",
-    unfocusedIcon: "calendar-outline",
-    icon: ({ color, size }) =>
-      React.createElement(MaterialCommunityIcons, {
-        name: "calendar",
-        color,
-        size,
-      }),
-  },
-  {
-    key: "transactions",
-    name: "Transactions",
-    title: "Home",
-    focusedIcon: "home",
-    unfocusedIcon: "home-outline",
-    icon: ({ color, size }) =>
-      React.createElement(MaterialCommunityIcons, {
-        name: "home",
-        color,
-        size,
-      }),
-  },
-  {
-    key: "insights",
-    name: "Insights",
-    title: "Insights",
-    focusedIcon: "chart-line",
-    unfocusedIcon: "chart-line",
-    icon: ({ color, size }) =>
-      React.createElement(MaterialCommunityIcons, {
-        name: "chart-line",
-        color,
-        size,
-      }),
-  },
-];
+export const SHELL_TAB_ROUTES: ShellTabRoute[] = ([
+  ["planning", "Planning", "calendar-check", "calendar-check-outline"],
+  ["calendar", "Transactions", "calendar", "calendar-outline"],
+  ["transactions", "Home", "home", "home-outline"],
+  ["overview", "Overview", "wallet", "wallet-outline"],
+  ["insights", "Insights", "chart-line", "chart-line"],
+] as const).map(([key, title, focusedIcon, unfocusedIcon]) => ({
+  key, name: title, title, focusedIcon, unfocusedIcon,
+  icon: ({ color, size }) => React.createElement(MaterialCommunityIcons, { name: focusedIcon, color, size }),
+}));
 
 export const TAB_ROUTES = SHELL_TAB_ROUTES;

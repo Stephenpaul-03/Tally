@@ -7,6 +7,8 @@ import { TransactionRowsPresence, TransactionPresenceItem, useTransactionPresenc
 import { MainEntrance } from "@/components/animations/MainEntrance";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { HomePage } from "./HomePage";
+import { PlanningScreen } from "./PlanningScreen";
+import { OverviewScreen } from "./OverviewScreen";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import {
   useMotionEnabled,
@@ -79,6 +81,7 @@ type Props = {
   onMonth: (month: string) => void;
   onAdd: () => void;
   onEdit: (id: string) => void;
+  onStyle: () => void;
   onSort: () => void;
   onGroup: () => void;
   onFilter: () => void;
@@ -208,7 +211,7 @@ function ModernTransactionPage(p: Props & { active: boolean }) {
       </View>
     </View>
   );
-  const header = tablet ? <TabletTransactionHeading month={p.month} count={shownRows.length} onMonth={() => setMonthPicker(true)} /> : (
+  const header = tablet ? <TabletTransactionHeading month={p.month} count={shownRows.length} onMonth={() => setMonthPicker(true)} onStyle={p.onStyle} /> : (
     <View style={[s.header, { gap: 0, paddingBottom: 0 }]}>
       <SpotlightTarget id="transaction-heading" enabled={p.active}>
         <View style={s.between}>
@@ -219,6 +222,7 @@ function ModernTransactionPage(p: Props & { active: boolean }) {
           >
             Transactions
           </Text>
+          {button("view-dashboard-outline", "Transaction style", p.onStyle)}
           {!columns ? button("cog-outline", "Settings", () =>
             navigation.navigate("Settings"),
           ) : null}
@@ -414,7 +418,7 @@ export function SageMainScreen(p: Props) {
   const driving = useSharedValue(false);
   const fabProgress = useSharedValue(activeTab === "calendar" ? 1 : 0);
   useAnimatedReaction(
-    () => position.value < 0.02,
+    () => Math.abs(position.value - 1) < 0.02,
     (shown, previous) => {
       if (shown === previous) return;
       fabProgress.value = withTiming(shown ? 1 : 0, {
@@ -536,12 +540,12 @@ export function SageMainScreen(p: Props) {
                 sidebar ? {
                   flexDirection: "column",
                   width,
-                  height: height * 3,
+                  height: height * EXPRESSIVE_TABS.length,
                   flexShrink: 0,
                 } : {
                   flex: 1,
                   flexDirection: "row",
-                  width: width * 3,
+                  width: width * EXPRESSIVE_TABS.length,
                   alignItems: "stretch",
                 },
                 rail,
@@ -558,11 +562,14 @@ export function SageMainScreen(p: Props) {
                         tab === activeTab ? "auto" : "no-hide-descendants"
                       }
                     >
-                      {tab === "insights" ? (
+                      {tab === "planning" ? (
+                        <PlanningScreen pagePan={pan} />
+                      ) : tab === "overview" ? (
+                        <OverviewScreen active={tab === activeTab} />
+                      ) : tab === "insights" ? (
                         <MainEntrance style={{ flex: 1 }}>
                           <InsightsScreen
                             pagePan={pan}
-                            expressive
                             month={p.month}
                             onMonthChange={p.onMonth}
                           />

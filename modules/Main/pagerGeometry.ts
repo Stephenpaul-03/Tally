@@ -1,7 +1,7 @@
 /** Shared by native page scrolling and the draggable navigation indicator. */
 export function clampTabPosition(position: number) {
   "worklet";
-  return Math.max(0, Math.min(2, position));
+  return Math.max(0, Math.min(4, position));
 }
 export function snapTabIndex(position: number, velocity = 0) {
   "worklet";
@@ -13,7 +13,7 @@ export function clampSwipePosition(position: number, origin: number) {
   const page = snapTabIndex(origin);
   return Math.max(
     Math.max(0, page - 1),
-    Math.min(Math.min(2, page + 1), position),
+    Math.min(Math.min(4, page + 1), position),
   );
 }
 export function snapSwipeIndex(
@@ -27,7 +27,7 @@ export function snapSwipeIndex(
 export function tabBarGeometry(width: number, position: number, labels = true) {
   "worklet";
   const gap = 8;
-  const base = Math.max(0, width - gap * 2) / 3;
+  const base = Math.max(0, width - gap * 4) / 5;
   const extra = 0;
   void labels;
   const offset = clampTabPosition(position);

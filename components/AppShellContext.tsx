@@ -9,12 +9,12 @@ import React, {
 
 import { useSharedValue, type SharedValue } from "react-native-reanimated";
 
-export type ShellTab = "calendar" | "transactions" | "insights";
+// Legacy keys calendar and transactions identify the ledger and home respectively.
+export type ShellTab = "planning" | "calendar" | "transactions" | "overview" | "insights";
+export type PlanningPage = "budgets" | "goals" | "recurring";
 
 function tabToProgress(tab: ShellTab) {
-  if (tab === "calendar") return 0;
-  if (tab === "insights") return 2;
-  return 1;
+  return ["planning", "calendar", "transactions", "overview", "insights"].indexOf(tab);
 }
 
 type ShellApi = {
@@ -22,6 +22,8 @@ type ShellApi = {
   classicDriving?: SharedValue<boolean>;
   classicTarget?: SharedValue<number>;
   activeTab: ShellTab;
+  planningPage: PlanningPage;
+  setPlanningPage: (page: PlanningPage) => void;
   activeTabProgress: number;
   requestTab: (tab: ShellTab) => void;
   requestTabProgress: (progress: number) => void;
@@ -34,11 +36,12 @@ type ShellApi = {
 const AppShellContext = createContext<ShellApi | null>(null);
 
 export function AppShellProvider({ children }: { children: React.ReactNode }) {
-  const classicPosition = useSharedValue(1);
+  const classicPosition = useSharedValue(2);
   const classicDriving = useSharedValue(false);
   const classicTarget = useSharedValue(-1);
   const [activeTab, setActiveTab] = useState<ShellTab>("transactions");
-  const [activeTabProgress, setActiveTabProgress] = useState(1);
+  const [activeTabProgress, setActiveTabProgress] = useState(2);
+  const [planningPage, setPlanningPage] = useState<PlanningPage>("budgets");
   const driverRef = useRef<((tab: ShellTab) => void) | null>(null);
   const progressDriverRef = useRef<((progress: number) => void) | null>(null);
 
@@ -48,7 +51,7 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const reportTabProgress = useCallback((progress: number) => {
-    setActiveTabProgress(Math.min(2, Math.max(0, progress)));
+    setActiveTabProgress(Math.min(4, Math.max(0, progress)));
   }, []);
 
   const requestTab = useCallback((tab: ShellTab) => {
@@ -58,7 +61,7 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const requestTabProgress = useCallback((progress: number) => {
-    const clampedProgress = Math.min(2, Math.max(0, progress));
+    const clampedProgress = Math.min(4, Math.max(0, progress));
     setActiveTabProgress(clampedProgress);
     progressDriverRef.current?.(clampedProgress);
   }, []);
@@ -80,6 +83,8 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
       classicDriving,
       classicTarget,
       activeTab,
+      planningPage,
+      setPlanningPage,
       activeTabProgress,
       requestTab,
       requestTabProgress,
@@ -93,6 +98,8 @@ export function AppShellProvider({ children }: { children: React.ReactNode }) {
       classicDriving,
       classicTarget,
       activeTab,
+      planningPage,
+      setPlanningPage,
       activeTabProgress,
       registerDriver,
       registerProgressDriver,
@@ -122,7 +129,9 @@ export function useAppShell() {
     classicDriving: undefined,
     classicTarget: undefined,
     activeTab: "transactions" as ShellTab,
-    activeTabProgress: 1,
+    planningPage: "budgets" as PlanningPage,
+    setPlanningPage: () => {},
+    activeTabProgress: 2,
     requestTab: () => {},
     requestTabProgress: () => {},
     registerDriver: () => {},

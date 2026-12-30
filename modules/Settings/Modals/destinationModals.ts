@@ -6,6 +6,8 @@ import { AboutDeveloperModal } from "./AboutDeveloperModal";
 import { PrivacyPolicyModal } from "./PrivacyPolicyModal";
 import { OpenSourceLicensesModal } from "./OpenSourceLicensesModal";
 
+import { TermsModal, DataHandlingModal } from "./LegalModals";
+
 export const destinationModals = {
   support: SupportDevelopmentModal,
   report: ReportIssueModal,
@@ -14,6 +16,8 @@ export const destinationModals = {
   developer: AboutDeveloperModal,
   privacy: PrivacyPolicyModal,
   licenses: OpenSourceLicensesModal,
+  terms: TermsModal,
+  data: DataHandlingModal,
 };
 
 export type InformationDestination = keyof typeof destinationModals;

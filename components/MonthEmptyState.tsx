@@ -54,12 +54,12 @@ export function MonthEmptyState({ insights = false, filtered = false, active = t
       <Text accessibilityRole="header" style={[
         s.expressiveTitle, { color: c.onSurface },
       ]}>
-        {filtered ? "No matching entries" : insights ? "Nothing to chart. Yet." : "A fresh start."}
+        {filtered ? "No matching entries" : insights ? "Nothing to chart. Yet." : "No transactions yet"}
       </Text>
       <Text style={[s.description, { color: c.onSurfaceVariant }]}>
         {filtered ? "Try another search or adjust your filters." : insights
           ? "Add an entry to see this month’s picture take shape."
-          : "Your first income or expense starts this month’s story."}
+          : "Record an income or expense to start tracking this month."}
       </Text>
     </Animated.View>
     {!filtered && (onAdd || onChooseMonth) ? <Animated.View style={s.actions}>

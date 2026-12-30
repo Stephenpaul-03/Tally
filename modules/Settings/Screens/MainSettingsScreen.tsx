@@ -1,6 +1,5 @@
 import { useSettingsSearchFocus } from "../Components/SettingsSearchFocus";
 import { SettingsPage } from "@/modules/Settings/Components/SettingsPage";
-import { DesignModal } from "../Modals/DesignModal";
 import { SpotlightTarget } from "@/modules/Onboarding/SpotlightTour";
 import { ActionRow } from "@/components/ActionRow";
 import { SheetCard } from "@/components/SheetCard";
@@ -66,7 +65,6 @@ type SearchableSettingsScreen = Exclude<keyof SettingsStackParamList, never>;
 export function MainSettingsScreen() {
   const theme = useTheme();
   const searchFocus = useSettingsSearchFocus();
-  const [designOpen, setDesignOpen] = React.useState(false);
   const navigation =
     useNavigation<NativeStackNavigationProp<SettingsStackParamList>>();
   const activeWorkspace = useAppSelector(selectActiveWorkspace);
@@ -115,10 +113,6 @@ export function MainSettingsScreen() {
     closeSearch();
     setAppearanceOpen(true);
   }, [closeSearch]);
-  const openDesignModal = React.useCallback(() => {
-    closeSearch();
-    setDesignOpen(true);
-  }, [closeSearch]);
   const openInterfaceModal = React.useCallback(() => {
     closeSearch();
     setInterfaceOpen(true);
@@ -148,11 +142,9 @@ export function MainSettingsScreen() {
   }, []);
   const settingsItems = React.useMemo<SettingsSearchItem[]>(
     () => [
-      { id: "design", icon: "shape-outline", label: "Design", description: "Home, Transactions and Insights layouts", keywords: ["ledger", "modern", "simple", "detailed", "layout"], onPress: openDesignModal },
       { id: "insights-grouping", icon: "layers-triple-outline", label: "Group similar entries in Insights",
         description: "Combine matching titles, categories and accounts in Insights",
         keywords: ["insights", "grouping", "similar", "matching", "entries"], onPress: openInterfaceModal },
-      { id:"recurring",icon:"calendar-refresh-outline",label:"Recurring",description:"Payment reminders and recurring schedules",keywords:["recurring","repeat","schedule","payments"],onPress:()=>navigateToScreen("Recurring") },
       {
         id: "workspaces",
         icon: "briefcase-outline",
@@ -185,22 +177,6 @@ export function MainSettingsScreen() {
         description: "Manage where your money lives",
         keywords: ["management", "wallet", "payment", "account"],
         onPress: () => navigateToScreen("Accounts"),
-      },
-      {
-        id: "budget",
-        icon: "wallet-plus-outline",
-        label: "Budget",
-        description: "Set monthly budget and category limits",
-        keywords: ["management", "spending", "limits", "budget"],
-        onPress: () => navigateToScreen("Budget"),
-      },
-      {
-        id: "goals",
-        icon: "target",
-        label: "Goals",
-        description: "Savings targets and progress",
-        keywords: ["goals", "saving", "target", "progress"],
-        onPress: () => navigateToScreen("Goals"),
       },
       {
         id: "data",
@@ -423,7 +399,6 @@ export function MainSettingsScreen() {
       openAppearanceModal,
       openBackupExportModal,
       openBackupImportModal,
-      openDesignModal,
       openInterfaceModal,
       openNotificationsModal,
       openSecurityModal,
@@ -531,21 +506,6 @@ export function MainSettingsScreen() {
                   onPress={() => navigation.navigate("Accounts")}
                   theme={theme}
                 />
-                <ActionRow icon="calendar-refresh-outline" label="Recurring" description="Payment reminders and recurring schedules" onPress={() => navigation.navigate("Recurring")} theme={theme} />
-                <ActionRow
-                  icon="wallet-plus-outline"
-                  label="Budget"
-                  description="Set monthly budget and category limits"
-                  onPress={() => navigation.navigate("Budget")}
-                  theme={theme}
-                />
-                <ActionRow
-                  icon="target"
-                  label="Goals"
-                  description="Savings targets and progress"
-                  onPress={() => navigation.navigate("Goals")}
-                  theme={theme}
-                />
                 <ActionRow
                   icon="tune-variant"
                   label="Defaults"
@@ -571,7 +531,6 @@ export function MainSettingsScreen() {
                 onPress={openAppearanceModal}
                 theme={theme}
               />
-              <ActionRow icon="shape-outline" label="Design" description="Choose page layouts" onPress={openDesignModal} theme={theme} />
               <ActionRow
                 icon="view-dashboard-outline"
                 label="Interface"
@@ -657,7 +616,6 @@ export function MainSettingsScreen() {
         onDismiss={() => setAppearanceOpen(false)}
       />
 
-      <DesignModal visible={designOpen} onDismiss={() => setDesignOpen(false)} />
       <InterfaceModal
         visible={interfaceOpen}
         onDismiss={() => setInterfaceOpen(false)}

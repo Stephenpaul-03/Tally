@@ -4,28 +4,28 @@ const { loader } = require("../../../scripts/test-support/load-ts.cjs");
 const { tabBarGeometry, tabWeight, snapTabIndex, clampTabPosition } = loader()(
   "modules/Main/pagerGeometry.ts",
 );
-test("page drags and fast flings stay inside the three destinations", () => {
+test("page drags and fast flings stay inside the five destinations", () => {
   assert.equal(clampTabPosition(-0.5), 0);
-  assert.equal(clampTabPosition(3), 2);
+  assert.equal(clampTabPosition(5), 4);
   assert.equal(snapTabIndex(0.49), 0);
   assert.equal(snapTabIndex(0.51), 1);
   assert.equal(snapTabIndex(1.6), 2);
   assert.equal(snapTabIndex(0.4, 2), 1);
   assert.equal(snapTabIndex(0, -10), 0);
-  assert.equal(snapTabIndex(2, 10), 2);
+  assert.equal(snapTabIndex(4, 10), 4);
 });
 test("the navigation indicator follows partial drags without changing width or leaving its bar", () => {
   for (const width of [168, 326, 358, 414])
     for (const labels of [false, true])
       for (const position of [0, 0.1, 0.5, 0.9, 1, 1.4, 1.9, 2]) {
         const geometry = tabBarGeometry(width, position, labels);
-        const itemWidths = [0, 1, 2].map(
+        const itemWidths = [0, 1, 2, 3, 4].map(
           (index) =>
             geometry.base + geometry.extra * tabWeight(position, index),
         );
         assert.ok(
           Math.abs(
-            itemWidths.reduce((a, b) => a + b, 0) + geometry.gap * 2 - width,
+            itemWidths.reduce((a, b) => a + b, 0) + geometry.gap * 4 - width,
           ) < 0.0001,
         );
         assert.ok(geometry.pillLeft >= 0);
@@ -40,7 +40,7 @@ test("the navigation indicator follows partial drags without changing width or l
 
 test("Home starts in the middle slot and dragging never resizes tab slots", () => {
   for (const width of [326, 358, 414]) {
-    const home = tabBarGeometry(width, 1);
+    const home = tabBarGeometry(width, 2);
     assert.ok(
       Math.abs(home.pillLeft + home.pillWidth / 2 - width / 2) < 0.0001,
     );
@@ -70,16 +70,16 @@ test("one screen swipe never skips the neighboring page, even with extreme veloc
   const { clampSwipePosition, snapSwipeIndex } = loader()(
     "modules/Main/pagerGeometry.ts",
   );
-  for (const origin of [0, 1, 2]) {
+  for (const origin of [0, 1, 2, 3, 4]) {
     for (const position of [-100, -1, 0, 0.4, 0.9, 1.2, 1.8, 2, 100]) {
       const clamped = clampSwipePosition(position, origin);
       assert.ok(Math.abs(clamped - origin) <= 1);
-      assert.ok(clamped >= 0 && clamped <= 2);
+      assert.ok(clamped >= 0 && clamped <= 4);
       for (const velocity of [-1000, -10, 0, 10, 1000]) {
         const target = snapSwipeIndex(position, velocity, origin);
         assert.ok(Number.isInteger(target));
         assert.ok(Math.abs(target - origin) <= 1);
-        assert.ok(target >= 0 && target <= 2);
+        assert.ok(target >= 0 && target <= 4);
       }
     }
   }

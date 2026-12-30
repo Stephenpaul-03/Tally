@@ -17,7 +17,7 @@ export function TabletInsightsDashboard({ spending, income, activity, accounts, 
 }) {
   return <View style={{ gap: 16 }}>
     <View style={{ flexDirection: "row", gap: 16, alignItems: "stretch" }}>
-      {monthly ? <Cell stretch>{monthly}</Cell> : null}<Cell stretch>{summary}</Cell>
+      {monthly ? <Cell stretch>{monthly}</Cell> : null}{summary ? <Cell stretch>{summary}</Cell> : null}
     </View>
     <View style={{ flexDirection: "row", gap: 16, alignItems: "flex-start" }}>
       <View style={{ flex: 1, minWidth: 0, gap: 16 }}>

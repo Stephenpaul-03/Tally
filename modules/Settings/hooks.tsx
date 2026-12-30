@@ -299,9 +299,7 @@ export function useSettings() {
       if (reminderReadiness.status === "checking") return;
       if (reminderReadiness.status !== "ready" && reminderReadiness.status !== "permission") {
         toast.info(reminderReadiness.message);
-        if (reminderReadiness.status !== "approximate") {
-          await notifications.openSystemSettings(reminderReadiness.status === "background" || reminderReadiness.status === "scheduler");
-        }
+        await notifications.openSystemSettings(reminderReadiness.status === "background" || reminderReadiness.status === "scheduler");
         return;
       }
       const permission = await notifications.ensurePermissions({

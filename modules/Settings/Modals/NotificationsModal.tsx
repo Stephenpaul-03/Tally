@@ -158,9 +158,9 @@ function NotificationsContent({
         {reminderReadiness.status !== "ready" && reminderReadiness.status !== "checking" ? (
           <SheetCard theme={theme}>
             <ActionRow icon={canSchedule ? "clock-alert-outline" : "bell-off-outline"}
-              label={canSchedule ? "Reminder timing" : reminderReadiness.status === "permission" ? "Allow notifications" : "Reminders unavailable"}
+              label={canSchedule ? "Allow exact alarms" : reminderReadiness.status === "permission" ? "Allow notifications" : "Reminders unavailable"}
               description={reminderReadiness.message}
-              onPress={handleNotificationPermissionPress} theme={theme} showChevron={!canSchedule} />
+              onPress={handleNotificationPermissionPress} theme={theme} showChevron />
           </SheetCard>
         ) : null}
         <SheetCard theme={theme}>

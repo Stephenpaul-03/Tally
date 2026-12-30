@@ -40,7 +40,7 @@ export type SettingsNavigationParams = {
 export type TransactionsNavigationParams = {
   transactionId?: string;
   source?: "notification";
-  shellTab?: "calendar" | "transactions" | "insights";
+  shellTab?: "planning" | "calendar" | "transactions" | "overview" | "insights";
 };
 
 export type NotificationNavigationTarget =

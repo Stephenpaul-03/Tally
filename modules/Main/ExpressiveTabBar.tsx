@@ -24,8 +24,10 @@ import {
 import { EXPRESSIVE_TABS } from "./presentation";
 import type { ShellTab } from "@/components/AppShellContext";
 const DESTINATIONS = [
+  { tab: "planning", icon: "calendar-check-outline", label: "Planning" },
   { tab: "calendar", icon: "calendar-blank-outline", label: "Transactions" },
   { tab: "transactions", icon: "home-outline", label: "Home" },
+  { tab: "overview", icon: "wallet-outline", label: "Overview" },
   { tab: "insights", icon: "chart-line", label: "Insights" },
 ] as const;
 export function ExpressiveTabBar({
@@ -165,13 +167,12 @@ function TabItem({
   const slot = tabBarGeometry(width, 0).base;
   const captionWidth = hideLabels ? 0 : Math.max(
     0,
-    Math.min(label === "Home" ? 38 : label === "Insights" ? 48 : 76, slot - 38),
+    Math.min(100, slot - 4),
   );
   const iconStyle = useAnimatedStyle(() => ({
     transform: [
       {
-        translateX:
-          -(captionWidth > 0 ? (captionWidth + 6) / 2 : 0) * tabWeight(position.value, index),
+        translateY: captionWidth > 0 ? -7 * tabWeight(position.value, index) : 0,
       },
     ],
   }));
@@ -215,7 +216,8 @@ function TabItem({
         style={[
           {
             position: "absolute",
-            left: slot / 2 + 15 - captionWidth / 2,
+            left: slot / 2 - captionWidth / 2,
+            top: 29,
             width: captionWidth,
           },
           caption,
@@ -227,7 +229,8 @@ function TabItem({
           minimumFontScale={0.8}
           style={{
             fontWeight: "800",
-            fontSize: 12,
+            fontSize: 10,
+            textAlign: "center",
             color: c.onPrimary,
           }}
         >

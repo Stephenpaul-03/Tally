@@ -25,7 +25,7 @@ import { useRecurring } from "./useRecurring";
 
 const types = ["expense", "income"] as const;
 
-export function RecurringScreen() {
+export function RecurringScreen({ planning = false }: { planning?: boolean } = {}) {
   const { colors } = useTheme<ExtendedMD3Theme>();
   const navigation = useNavigation();
   const workspace = useAppSelector(selectActiveWorkspace);
@@ -40,7 +40,7 @@ export function RecurringScreen() {
   const distance = useSharedValue(pageWidth);
   React.useLayoutEffect(() => { distance.value = pageWidth; }, [distance, pageWidth]);
   const motion = useTypeToggleMotion(type, setType);
-  const swipe = useTypeTogglePan(motion, distance, true);
+  const swipe = useTypeTogglePan(motion, distance, !planning);
   const { progress } = motion;
   const pager = useAnimatedStyle(() => ({
     transform: [{ translateX: -distance.value * progress.value }],
@@ -57,7 +57,7 @@ export function RecurringScreen() {
 
   return (
     <SettingsPage style={{ backgroundColor: colors.background }}>
-      <SettingsHeader title="Recurring" onBack={() => navigation.goBack()} />
+      <SettingsHeader title="Recurring" onBack={planning ? undefined : () => navigation.goBack()} />
       <GestureDetector gesture={swipe}>
         <View style={{ flex: 1, overflow: "hidden" }} onLayout={event => setMeasuredWidth(event.nativeEvent.layout.width)}>
           <Animated.View style={[{ flex: 1, flexDirection: "row", width: pageWidth * 2 }, pager]}>

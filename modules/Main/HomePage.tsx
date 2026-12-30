@@ -1,351 +1,122 @@
-import { useMainDesign } from "@/hooks/use-main-design";
-import { HomeRecurring } from "./HomeRecurring";
-import { HomeGoals } from "./HomeGoals";
-import { tonalButtonSurface } from "@/theme/surfaceTreatment";
-import { MainEntrance } from "@/components/animations/MainEntrance";
-import { HomeDraftAction } from "./HomeDraftAction";
-import { Gesture } from "react-native-gesture-handler";
-import {
-  useHomeCardShape,
-} from "./HomeCardContext";
-import { HomeAttention } from "./HomeAttentionCards";
-import { HomeGreetingCards } from "./HomeGreetingCards";
-import {
-  DetailsSheet,
-  type Detail,
-} from "@/modules/Insights/sheets/DetailsSheet";
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { HomeIcon as Icon } from "./HomeIcon";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Pressable, ScrollView, View } from "react-native";
+import { Gesture } from "react-native-gesture-handler";
+import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
+import { Button, Checkbox, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheme } from "react-native-paper";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import type { RootParamList } from "@/navigation/types";
-import type { Transaction } from "@/utils/Types";
-import { HomeText as Text } from "./HomeText";
+import { useAppSelector } from "@/hooks/Redux";
+import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
+import { selectTransactions } from "@/modules/Core/Slices/TransactionSlice";
+import { useAppShell, type PlanningPage } from "@/components/AppShellContext";
+import { MainEntrance } from "@/components/animations/MainEntrance";
 import { SpotlightTarget } from "@/modules/Onboarding/SpotlightTour";
-import { monthLabel } from "@/modules/Insights/calculations";
+import { AnimatedPaperModal } from "@/components/modal/modal";
+import { SettingsHeader } from "@/modules/Settings/Components/SettingsHeader";
+import { WorkspaceModal } from "@/modules/Settings/Modals/WorkspaceModal";
+import { useBudgetManagement } from "@/modules/Management/Budget/Hooks";
+import { useGoals } from "@/modules/Goals/store";
+import { GoalOverviewCard } from "@/modules/Goals/GoalOverviewCard";
+import { useRecurring } from "@/modules/Recurring/useRecurring";
+import { RecurringCard } from "@/modules/Recurring/RecurringCard";
+import { RecurringActions, type RecurringSelection } from "@/modules/Recurring/RecurringActions";
+import { useTabletLandscape } from "@/hooks/use-tablet-landscape";
+import { useTabBarHeight } from "@/components/tabbar/TabBarContext";
+import { HomeGreetingCards } from "./HomeGreetingCards";
+import { HomeDraftAction } from "./HomeDraftAction";
+import { HomeText as Text } from "./HomeText";
+import { TabletMetrics, TabletCard } from "./TabletDashboard";
 import { ledgerMoney } from "./presentation";
 import { homeOverview } from "./homeOverview";
-import { MonthPickerSheet } from "./MonthPickerSheet";
-import { useTabletLayout } from "@/hooks/use-tablet-layout";
-import { useTabletLandscape } from "@/hooks/use-tablet-landscape";
-import { TabletHomePage } from "./TabletHomePage";
+import { monthKey, monthLabel } from "@/modules/Insights/calculations";
+import { tonalButtonSurface } from "@/theme/surfaceTreatment";
+import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
+import type { Transaction } from "@/utils/Types";
 
-export function HomePage(
-  props: React.ComponentProps<typeof HomePageContent>,
-) {
-  const tablet = useTabletLayout();
-  return tablet ? <TabletHomePage {...props} /> : <HomePageContent {...props} />;
+type Props = { active: boolean; pagePan: ReturnType<typeof Gesture.Pan>; raw: Transaction[]; month: string; currency: string; symbol: string; onMonth: (month: string)=>void; onEdit:(id:string)=>void };
+export function HomePage(props: Props) {
+  const workspace = useAppSelector(selectActiveWorkspace);
+  return workspace ? <HomeContent key={workspace.id} {...props} workspaceId={workspace.id} name={workspace.name}/> : null;
 }
-
-function HomePageContent({
-  pagePan,
-  active,
-  raw,
-  month,
-  currency,
-  symbol,
-  onMonth,
-  onEdit,
-}: {
-  active: boolean;
-  pagePan: ReturnType<typeof Gesture.Pan>;
-  raw: Transaction[];
-  month: string;
-  currency: string;
-  symbol: string;
-  onMonth: (month: string) => void;
-  onEdit: (id: string) => void;
-}) {
-  const tablet = useTabletLayout();
-  const columns = useTabletLandscape();
-  const homeCardShape = useHomeCardShape();
-  const { homePreferences: cards } = useMainDesign();
-  const theme = useTheme<ExtendedMD3Theme>();
-  const { colors: c } = theme;
-  const { bottom } = useSafeAreaInsets();
+function HomeContent({ active, currency, symbol, workspaceId, name }: Props & { workspaceId: string; name: string }) {
+  const theme = useTheme<ExtendedMD3Theme>(), c = theme.colors;
   const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
-  const model = React.useMemo(
-    () => homeOverview(raw, month, currency),
-    [raw, month, currency],
-  );
-  const [picker, setPicker] = React.useState(false);
-  const [detail, setDetail] = React.useState<Detail | null>(null);
-  const balance = model.left;
-  const received = model.income;
-  const spent = model.spent;
-  const currencyRows = React.useMemo(
-    () =>
-      raw.filter(
-        (row) =>
-          !row.deleted &&
-          row.date?.startsWith(month) &&
-          (row.currencyCode || currency) === currency,
-      ),
-    [raw, month, currency],
-  );
-  const income = currencyRows.filter((row) => row.type === "income");
-  const expenses = currencyRows.filter((row) => row.type === "expense");
-  const money = (value: number) => ledgerMoney(value, currency, symbol);
-  const iconButton = (
-    icon: React.ComponentProps<typeof Icon>["name"],
-    label: string,
-    onPress: () => void,
-  ) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [
-        s.iconButton,
-        {
-          backgroundColor: tonalButtonSurface(theme),
-          opacity: pressed ? 0.65 : 1,
-        },
-      ]}
-    >
-      <Icon name={icon} size={21} color={c.onSurface} />
-    </Pressable>
-  );
-  return (
-    <View style={{ flex: 1 }}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={{
-          padding: 16,
-          gap: 14,
-          paddingBottom: (columns ? 24 : 104) + bottom,
-        }}
-      >
-        <MainEntrance delay={80} duration={240} distance={8} style={s.between}>
-          <Text
-            style={[
-              { fontSize: 22, fontWeight: "800", color: c.primary },
-            ]}
-          >
-            tally
-          </Text>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <HomeDraftAction
-              active={active}
-              currency={currency}
-              symbol={symbol}
-            />
-            {!columns ? iconButton("cog-outline", "Settings", () =>
-              navigation.navigate("Settings"),
-            ) : null}
-          </View>
-        </MainEntrance>
-        <View style={{ flexDirection: columns ? "row" : "column", gap: 16, alignItems: "flex-start" }}>
-        <View style={{ width: columns ? undefined : "100%", flex: columns ? 1 : undefined, minWidth: 0, gap: 14 }}>
-        {(!cards.welcome?.hidden || !cards.date?.hidden) && <MainEntrance key="greeting-row" delay={110} duration={240} distance={8}>
-          <HomeGreetingCards
-            showGreeting={!cards.welcome?.hidden}
-            showDate={!cards.date?.hidden}
-            active={active}
-            onChooseMonth={() => setPicker(true)}
-          />
-        </MainEntrance>}
-        {!cards.balance?.hidden && <MainEntrance key="balance" delay={140} duration={240} distance={8}>
-          <SpotlightTarget id="overview" enabled={active}>
-              <View
-                style={[
-                  s.hero,
-                  homeCardShape("balance", 40),
-                  { backgroundColor: c.surface, borderTopWidth: 2, borderTopColor: c.primaryContainer },
-                ]}
-              >
-                <View style={s.between}>
-                  <Text
-                    style={{
-                      fontSize: 16,
-                      fontWeight: "700",
-                      color: c.onSurface,
-                    }}
-                  >
-                    Balance
-                  </Text>
-                  {balance < 0 ? (
-                    <View
-                      style={[
-                        s.errorChip,
-                        { backgroundColor: c.errorContainer },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          fontWeight: "700",
-                          color: c.onErrorContainer,
-                        }}
-                      >
-                        Over by {money(balance)}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-                <Text
-                  amount
-                  delay={300}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={[
-                    s.balance,
-                    tablet && { fontSize: 52, lineHeight: 64, letterSpacing: -2 },
-                    { color: c.onSurface },
-                  ]}
-                >
-                  {balance < 0 ? "−" : ""}
-                  {money(balance)}
-                </Text>
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  {(
-                    [
-                      ["Income", received, "arrow-bottom-left", income],
-                      ["Spent", spent, "arrow-top-right", expenses],
-                    ] as const
-                  ).map(([name, value, icon, rows]) => (
-                    <Pressable
-                      key={name}
-                      accessibilityRole="button"
-                      accessibilityLabel={`View ${name.toLowerCase()} transactions`}
-                      onPress={() =>
-                        setDetail({
-                          title: name,
-                          description: monthLabel(month),
-                          transactions: rows,
-                          summary: { label: name, value: money(value) },
-                        })
-                      }
-                      style={[
-                        s.innerPill,
-                        {
-                          backgroundColor: c.background,
-                        },
-                          ]}
-                    >
-                      <View
-                        style={[
-                          s.smallIcon,
-                          {
-                            backgroundColor: name === "Income"
-                                ? c.secondaryContainer
-                                : c.errorContainer,
-                          },
-                        ]}
-                      >
-                        <Icon
-                          name={icon}
-                          size={22}
-                          color={
-                            name === "Income"
-                              ? c.onSecondaryContainer
-                              : c.onErrorContainer
-                          }
-                        />
-                      </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            color: c.onSurfaceVariant,
-                            fontWeight: "600",
-                          }}
-                        >
-                          {name}
-                        </Text>
-                        <Text
-                          amount
-                          delay={400}
-                          numberOfLines={1}
-                          adjustsFontSizeToFit
-                          style={{
-                            fontSize: 17,
-                            fontWeight: "800",
-                            color: c.onSurface,
-                          }}
-                        >
-                          {money(value)}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-          </SpotlightTarget>
-        </MainEntrance>}
-        </View>
-        <View style={{ width: columns ? undefined : "100%", flex: columns ? 1 : undefined, minWidth: 0, gap: 14 }}>
-        {!cards.goals?.hidden && <HomeGoals key="goals" compact={cards.goals?.compact} />}
-        {!cards.recurring?.hidden && <HomeRecurring key="recurring" active={active} pagePan={pagePan} compact={cards.recurring?.compact} />}
-        {!cards.recent?.hidden && <MainEntrance key="recent" delay={170} duration={240} distance={8}>
-          <HomeAttention
-            onTransaction={onEdit}
-            raw={raw}
-            month={month}
-            currency={currency}
-          />
-        </MainEntrance>}
-        </View>
-        </View>
+  const shell = useAppShell();
+  const columns = useTabletLandscape();
+  const bar = useTabBarHeight();
+  const { bottom } = useSafeAreaInsets();
+  const rows = useAppSelector(selectTransactions);
+  const [now, setNow] = React.useState(() => new Date());
+  React.useEffect(() => { if (!active) return; setNow(new Date()); const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, [active]);
+  const month = monthKey(now);
+  const summary = homeOverview(rows, month, currency);
+  const { categoryEntries } = useBudgetManagement();
+  const { goals } = useGoals(workspaceId);
+  const recurring = useRecurring(workspaceId, active);
+  const [selection, setSelection] = React.useState<RecurringSelection | null>(null);
+  const [workspaceOpen, setWorkspaceOpen] = React.useState(false);
+  const [pinsOpen, setPinsOpen] = React.useState(false);
+  const [pins, setPins] = React.useState<string[]>([]);
+  const [ready, setReady] = React.useState(false);
+  const key = "tally.homePins.v1:" + workspaceId;
+  React.useEffect(() => {
+    let live = true;
+    AsyncStorage.getItem(key).then(raw => {
+      if (!live) return;
+      const saved = JSON.parse(raw || "[]");
+      setPins(Array.isArray(saved) ? saved.filter((v): v is string => typeof v === "string").slice(0,3) : []);
+    }).catch(() => {}).finally(() => { if (live) setReady(true); });
+    return () => { live = false; };
+  },[key]);
+  const money = (amount: number) => ledgerMoney(amount, currency, symbol);
+  const openPlanning = (page: PlanningPage) => { shell.setPlanningPage(page); shell.requestTab("planning"); };
+  const options = [
+    ...categoryEntries.filter(b => b.budget > 0).map(b => ({ id: "budget:"+b.name, label: b.name, type: "Budget", node: <TabletCard title={b.name} action="Manage" onAction={() => openPlanning("budgets")}><Text style={{ fontSize: 25, fontWeight: "800", color: b.spent > b.budget ? c.error : c.primary }}>{b.spent > b.budget ? "−" : ""}{money(b.budget-b.spent)} left</Text><Text style={{ color: c.onSurfaceVariant }}>{money(b.spent)} of {money(b.budget)} spent</Text></TabletCard> })),
+    ...goals.map(g => ({id:"goal:"+g.id,label:g.name,type:"Goal",node:<GoalOverviewCard goal={g} compact onPress={() => openPlanning("goals")} />})),
+    ...recurring.templates.map(t => ({ id:"recurring:"+t.id,label:t.form.title,type:"Recurring",node:<RecurringCard compact template={t} occurrence={recurring.actionable.find(o => o.templateId === t.id)} onPress={() => setSelection({template:t,occurrence:recurring.actionable.find(o => o.templateId === t.id)})} />})),
+  ];
+  const pinned = pins.map(id => options.find(o => o.id === id)).filter(o=>o!==undefined);
+  const toggle = (id: string) => {
+    const next = pins.includes(id) ? pins.filter(p=>p!==id) : [...pins.filter(p => options.some(o=>o.id===p)),id].slice(0,3);
+    setPins(next); void AsyncStorage.setItem(key,JSON.stringify(next)).catch(()=>{});
+  };
+  const iconButton = (icon: React.ComponentProps<typeof Icon>["name"], label:string, onPress:()=>void) => <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{width:44,height:44,borderRadius:22,alignItems:"center",justifyContent:"center",backgroundColor:tonalButtonSurface(theme)}}><Icon name={icon} size={21} color={c.onSurface}/></Pressable>;
+  return <View style={{flex:1}}>
+    <ScrollView contentContainerStyle={{padding:16,gap:16,paddingBottom:bar+bottom+24}}>
+      <MainEntrance style={{flexDirection:"row",alignItems:"center",gap:8}}>
+        <Text style={{fontSize:22,fontWeight:"800",color:c.primary,flex:1}}>tally</Text>
+        <Pressable onPress={()=>setWorkspaceOpen(true)} accessibilityRole="button" accessibilityLabel={"Switch workspace, "+name} style={{maxWidth:"50%",minHeight:44,borderRadius:22,backgroundColor:tonalButtonSurface(theme),paddingHorizontal:12,flexDirection:"row",alignItems:"center",gap:6}}><Text numberOfLines={1} style={{flexShrink:1,color:c.onSurface,fontWeight:"700"}}>{name}</Text><Icon name="chevron-down" color={c.onSurface} size={18}/></Pressable>
+        <HomeDraftAction active={active} currency={currency} symbol={symbol}/>
+        {!columns && iconButton("cog-outline","Settings",()=>navigation.navigate("Settings"))}
+      </MainEntrance>
+      <MainEntrance delay={110}><HomeGreetingCards active={active} onChooseMonth={()=>shell.requestTab("overview")}/></MainEntrance>
+      <MainEntrance delay={140}>
+        <SpotlightTarget id="overview" enabled={active}>
+          <TabletCard title={monthLabel(month)} action="Overview" onAction={()=>shell.requestTab("overview")}>
+            <TabletMetrics compact={!columns} income={summary.income} spent={summary.spent} balance={summary.left} money={money}
+              onIncome={()=>shell.requestTab("overview")} onSpent={()=>shell.requestTab("overview")}/>
+          </TabletCard>
+        </SpotlightTarget>
+      </MainEntrance>
+      <MainEntrance delay={170} style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
+        <Text style={{fontSize:19,fontWeight:"800",color:c.onSurface}}>Pinned</Text>
+        <Button disabled={!ready} icon="pin-outline" onPress={()=>setPinsOpen(true)}>{pinned.length ? "Manage" : "Pin items"}</Button>
+      </MainEntrance>
+      {pinned.length ? pinned.map((p,index)=><MainEntrance key={p.id} delay={200+index*45}>{p.node}</MainEntrance>) : <TabletCard title="Keep the essentials close"><Text style={{color:c.onSurfaceVariant}}>Pin budgets, goals or recurring transactions to see them here.</Text></TabletCard>}
+    </ScrollView>
+    <WorkspaceModal visible={active && workspaceOpen} onDismiss={()=>setWorkspaceOpen(false)}/>
+    <AnimatedPaperModal visible={active && pinsOpen} onDismiss={()=>setPinsOpen(false)} presentation="sheet" contentContainerStyle={{backgroundColor:c.background,borderTopLeftRadius:40,borderTopRightRadius:40,maxHeight:"90%"}}>
+      <SettingsHeader title="Pinned items" modal onBack={()=>setPinsOpen(false)}/>
+      <ScrollView contentContainerStyle={{padding:16,gap:8}}>
+        <Text style={{color:c.onSurfaceVariant}}>Choose up to three items for this workspace.</Text>
+        {!options.length && <Text style={{color:c.onSurfaceVariant}}>Create a budget, goal or recurring schedule in Planning first.</Text>}
+        {options.map(item=><Checkbox.Item key={item.id} label={item.label+" · "+item.type} status={pins.includes(item.id)?"checked":"unchecked"} disabled={!pins.includes(item.id)&&pinned.length>=3} onPress={()=>toggle(item.id)} />)}
+        <Button mode="contained" onPress={()=>setPinsOpen(false)}>Done</Button>
       </ScrollView>
-      <DetailsSheet
-        detail={active ? detail : null}
-        onClose={() => setDetail(null)}
-        money={money}
-        onTransaction={onEdit}
-      />
-      <MonthPickerSheet
-        visible={picker}
-        month={month}
-        onChange={onMonth}
-        onDismiss={() => setPicker(false)}
-      />
-    </View>
-  );
+    </AnimatedPaperModal>
+    <RecurringActions selection={active ? selection : null} onClose={()=>setSelection(null)} occurrences={recurring.occurrences}/>
+  </View>;
 }
-const s = StyleSheet.create({
-  between: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  iconButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  hero: { padding: 22, gap: 16, borderRadius: 40, borderBottomLeftRadius: 12 },
-  balance: {
-    fontWeight: "800",
-    fontSize: 68,
-    letterSpacing: -3,
-    lineHeight: 80,
-  },
-  errorChip: { borderRadius: 20, paddingHorizontal: 11, paddingVertical: 7 },
-  innerPill: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 60,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    padding: 10,
-    borderRadius: 26,
-  },
-  smallIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});

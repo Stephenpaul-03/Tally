@@ -10,7 +10,7 @@ import type { RootParamList } from "@/navigation/types";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { TabletWorkspaceButton } from "./TabletDashboard";
 
-export function TabletTransactionHeading({ month, count, onMonth }: { month: string; count: number; onMonth: () => void }) {
+export function TabletTransactionHeading({ month, count, onMonth, onStyle }: { month: string; count: number; onMonth: () => void; onStyle?: () => void }) {
   const theme = useTheme<ExtendedMD3Theme>(), c = theme.colors;
   const landscape = useTabletLandscape();
   const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
@@ -23,6 +23,7 @@ export function TabletTransactionHeading({ month, count, onMonth }: { month: str
         <Text style={{ fontSize: 13, fontWeight: "600", color: c.onSurface }}>{new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</Text>
         <Icon name="chevron-down" size={18} color={c.onSurfaceVariant} />
       </Pressable>
+      {onStyle && <Pressable accessibilityLabel="Transaction style" accessibilityRole="button" onPress={onStyle} style={{ width:44,height:44,alignItems:"center",justifyContent:"center" }}><Icon name="view-dashboard-outline" size={22} color={c.primary}/></Pressable>}
       {!landscape ? <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => navigation.navigate("Settings")}
         style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}><Icon name="cog-outline" size={22} color={c.onSurface} /></Pressable> : null}
     </View>

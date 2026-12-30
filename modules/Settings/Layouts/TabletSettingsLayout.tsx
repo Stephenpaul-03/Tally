@@ -15,12 +15,8 @@ import { AccountsScreen } from "../Screens/AccountsScreen";
 import { CategoriesScreen } from "../Screens/CategoriesScreen";
 import { DefaultsScreen } from "../Screens/DefaultsScreen";
 import { DataScreen } from "../Screens/DataScreen";
-import { BudgetScreen } from "@/modules/Management/Budget/Index";
-import { GoalsScreen } from "@/modules/Goals/GoalsScreen";
-import { RecurringScreen } from "@/modules/Recurring/RecurringScreen";
 import { WorkspaceModal } from "../Modals/WorkspaceModal";
 import { AppearanceModal } from "../Modals/AppearanceModal";
-import { DesignModal } from "../Modals/DesignModal";
 import { InterfaceModal } from "../Modals/InterfaceModal";
 import { NotificationsModal } from "../Modals/NotificationsModal";
 import { SecurityModal } from "../Modals/SecurityModal";
@@ -32,23 +28,18 @@ import { SettingsLayoutView } from "../Components/SettingsLayoutView";
 import { settingsShape } from "@/theme/settingsShape";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 
-const pages = { Categories: CategoriesScreen, Accounts: AccountsScreen, Budget: BudgetScreen,
-  Goals: GoalsScreen, Recurring: RecurringScreen, Defaults: DefaultsScreen, Data: DataScreen };
+const pages = { Categories: CategoriesScreen, Accounts: AccountsScreen, Defaults: DefaultsScreen, Data: DataScreen };
 const modals = { Workspaces: WorkspaceModal, Appearance: AppearanceModal, Interface: InterfaceModal,
   Notifications: NotificationsModal, Security: SecurityModal, About: AboutModal };
-type Destination = keyof typeof pages | keyof typeof modals | "Design" | "Support" | "Report" | "Suggest";
+type Destination = keyof typeof pages | keyof typeof modals | "Support" | "Report" | "Suggest";
 type MenuItem = [destination: Destination, label: string, icon: string, description?: string];
 const descriptions: Record<Destination, string> = {
   Workspaces: "Track personal, family, or project budgets",
   Categories: "Personalize your transaction categories",
-  Recurring: "Payment reminders and recurring schedules",
   Accounts: "Manage where your money lives",
-  Budget: "Set monthly budget and category limits",
-  Goals: "Savings targets and progress",
   Defaults: "Currency, account, and category defaults",
   Data: "Back up or restore your Tally data",
   Appearance: "Personalize the look and feel of Tally",
-  Design: "Home cards and Transactions and Insights layouts. Ledger, Modern, Simple, Detailed.",
   Interface: "Navigation and visual interface options",
   Notifications: "Reminders and insight prompts",
   Security: "Biometric lock options",
@@ -60,11 +51,10 @@ const descriptions: Record<Destination, string> = {
 const groups: { title: string; index: number; items: MenuItem[] }[] = [
   { title: "Current workspace", index: 0, items: [["Workspaces", "Workspaces", "briefcase-outline"]] },
   { title: "Management", index: 3, items: [["Categories", "Categories", "tag-multiple-outline"],
-    ["Accounts", "Accounts", "wallet-outline"], ["Recurring", "Recurring", "calendar-refresh-outline"],
-    ["Budget", "Budget", "wallet-plus-outline"], ["Goals", "Goals", "target"],
+    ["Accounts", "Accounts", "wallet-outline"],
     ["Defaults", "Defaults", "tune-variant"], ["Data", "Data", "database-outline"]] },
   { title: "Preferences", index: 12, items: [["Appearance", "Appearance", "palette-outline"],
-    ["Design", "Design", "shape-outline"], ["Interface", "Interface", "view-dashboard-outline"], ["Notifications", "Notifications", "bell-outline"],
+    ["Interface", "Interface", "view-dashboard-outline"], ["Notifications", "Notifications", "bell-outline"],
     ["Security", "Security", "shield-lock-outline"]] },
   { title: "Support", index: 19, items: [["Support", "Support Development", "heart-outline"],
     ["Report", "Report an Issue", "message-alert-outline"], ["Suggest", "Suggest a Feature", "lightbulb-outline"]] },
@@ -102,7 +92,7 @@ function DetailRoute({ selected, destination, onSelect }: {
   }, [selected, destination, navigation]);
   const Page = pages[destination as keyof typeof pages];
   const kind = destination in modals ? "preferences" : destination === "Defaults" || destination === "Data" ? "form"
-    : destination === "Goals" || destination === "Recurring" ? "list" : "grid";
+    : "grid";
   return <SettingsDetailView kind={kind}>
     {Page ? <Page /> : <ModalDetail destination={destination} onDismiss={() => onSelect("Workspaces")} />}
   </SettingsDetailView>;
@@ -116,7 +106,6 @@ export function TabletSettingsLayout({ initialPage = "Workspaces" }: { initialPa
   const menuItemRadius = (settingsShape(theme, "group")?.borderRadius ?? 20) - menuPadding;
   const [query, setQuery] = React.useState("");
   const [searchOpen, setSearchOpen] = React.useState(false);
-  const [designOpen, setDesignOpen] = React.useState(false);
   const [informationDestination, setInformationDestination] = React.useState<InformationDestination | null>(null);
   const searchFocus = useSettingsSearchFocus();
   const [selected, setSelected] = React.useState<Destination>(
@@ -149,9 +138,7 @@ export function TabletSettingsLayout({ initialPage = "Workspaces" }: { initialPa
                   setQuery("");
                   setSearchOpen(false);
                 }
-                if (id === "Design") {
-                  setDesignOpen(true);
-                } else if (id === "Support" || id === "Report" || id === "Suggest") {
+                if (id === "Support" || id === "Report" || id === "Suggest") {
                   setInformationDestination(id === "Support" ? "support" : id === "Report" ? "report" : "request");
                 } else setSelected(id);
               }}
@@ -173,7 +160,6 @@ export function TabletSettingsLayout({ initialPage = "Workspaces" }: { initialPa
         </SettingsDetailContext.Provider>
       </SettingsLayoutView>
     </View>
-    <DesignModal visible={designOpen} onDismiss={() => setDesignOpen(false)} />
     {(["support", "report", "request"] as const).map(key => {
       const Modal = destinationModals[key];
       return <Modal key={key} visible={informationDestination === key} onDismiss={() => setInformationDestination(null)} />;

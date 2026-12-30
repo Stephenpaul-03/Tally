@@ -11,6 +11,7 @@ import {
   getLastNotificationResponseEnvelopeAsync,
   getPermissionsSnapshotAsync,
   getReminderSchedulingReadiness,
+  openExactAlarmSettings,
   requestPermissionsAsync,
   scheduleNotificationAsync,
   subscribeToNotificationReceipts,
@@ -423,6 +424,11 @@ class NotificationService {
   }
 
   async openSystemSettingsAsync(background = false) {
+    if (this.reminderReadiness.status === "approximate" && Platform.OS === "android") {
+      if (openExactAlarmSettings()) return;
+      await Linking.openSettings();
+      return;
+    }
     if (!background && Platform.OS === "android" && Number(Platform.Version) >= 26 && applicationId) {
       try {
         await Linking.sendIntent("android.settings.APP_NOTIFICATION_SETTINGS", [
@@ -441,6 +447,8 @@ class NotificationService {
   private async reconcile() {
     const allowed = this.state.permission.status === NotificationPermissionStatus.Granted;
     const scheduledIds = new Set(await getAllScheduledNotificationIdsAsync());
+    const timing = this.reminderReadiness.status;
+    const upgrade = timing === "ready" && notificationStorage.getScheduleTiming() !== "ready";
 
     const daily = notificationStorage.getDailyFinanceReminder();
     const monthly = notificationStorage.getMonthlyInsightPrompt();
@@ -448,7 +456,7 @@ class NotificationService {
     if (
       (canScheduleReminders(this.reminderReadiness) || (this.schedulingFailure !== null && this.reminderReadiness.message === this.schedulingFailure.message))
       && daily.config.enabled &&
-      (!daily.schedule ||
+      (upgrade || !daily.schedule ||
         daily.schedule.ids.some((id) => !scheduledIds.has(id)))
     ) {
       await this.replaceDaily(daily.config, { promptIfNeeded: false, openSettingsOnDeny: false }).catch(error => console.warn("Daily reminders could not be reconciled", error));
@@ -456,7 +464,7 @@ class NotificationService {
 
     if (
       allowed && monthly.config.enabled &&
-      (!monthly.schedule ||
+      (upgrade || !monthly.schedule ||
         monthly.schedule.ids.some((id) => !scheduledIds.has(id)) ||
         this.shouldRefreshMonthlyWindow())
     ) {
@@ -470,6 +478,7 @@ class NotificationService {
     if (!monthly.config.enabled && monthly.schedule?.ids.length) {
       await this.replaceMonthly(monthly.config);
     }
+    if (timing === "ready" || timing === "approximate") notificationStorage.setScheduleTiming(timing);
   }
 
   async refreshPermissionStatusAsync() {

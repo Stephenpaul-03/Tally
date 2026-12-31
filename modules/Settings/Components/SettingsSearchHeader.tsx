@@ -10,6 +10,7 @@ type SettingsSearchHeaderProps = {
   onBack?: () => void;
   placeholder?: string;
   modal?: boolean;
+  compactTitle?: boolean;
   rightAccessoryBeforeSearch?: React.ReactNode;
 };
 
@@ -22,6 +23,7 @@ export function SettingsSearchHeader({
   onBack,
   placeholder,
   modal = false,
+  compactTitle = false,
   rightAccessoryBeforeSearch,
 }: SettingsSearchHeaderProps) {
   return (
@@ -34,6 +36,7 @@ export function SettingsSearchHeader({
       onSearchOpenChange={onSearchOpenChange}
       searchPlaceholder={placeholder ?? `Search ${title.toLowerCase()}`}
       modal={modal}
+      compactTitle={compactTitle}
       rightAccessoryBeforeSearch={rightAccessoryBeforeSearch}
     />
   );

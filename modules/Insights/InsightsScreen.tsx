@@ -1,3 +1,4 @@
+import { TabHeaderTitle, TabHeaderAction } from "@/modules/Main/TabHeaderMotion";
 import { CustomRangeCard } from "./components/CustomRangeCard";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { TabletCard, TabletWorkspaceButton } from "@/modules/Main/TabletDashboard";
@@ -536,7 +537,7 @@ function WorkspaceInsights({
                 marginBottom: 16,
               }}
             >
-              <Text
+              <TabHeaderTitle tab="insights" title="Insights" activeOverride={standalone ? true : undefined}
                 accessibilityRole="header"
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -549,11 +550,9 @@ function WorkspaceInsights({
                   color: theme.colors.onSurface,
                   flex: 1,
                 }}
-              >
-                Insights
-              </Text>
-              {tablet ? <TabletWorkspaceButton calendarStyle={false} /> : null}
-              <MotionPressable
+              />
+              {tablet ? <TabHeaderAction tab="insights" index={0} count={4} activeOverride={standalone?true:undefined}><TabletWorkspaceButton calendarStyle={false}/></TabHeaderAction> : null}
+              <TabHeaderAction tab="insights" index={1} count={4} activeOverride={standalone?true:undefined}><MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Choose month, ${monthLabel(a.month)}`}
                 onPress={() => {
@@ -588,8 +587,8 @@ function WorkspaceInsights({
                   size={20}
                   color={theme.colors.onSurface}
                 />
-              </MotionPressable>
-              <MotionPressable
+              </MotionPressable></TabHeaderAction>
+              <TabHeaderAction tab="insights" index={2} count={4} activeOverride={standalone?true:undefined}><MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Share insights"
                 onPress={() => setPanel("share")}
@@ -609,8 +608,8 @@ function WorkspaceInsights({
                   size={22}
                   color={theme.colors.onSurface}
                 />
-              </MotionPressable>
-              {!columns ? <MotionPressable
+              </MotionPressable></TabHeaderAction>
+              {!columns ? <TabHeaderAction tab="insights" index={3} count={4} activeOverride={standalone?true:undefined}><MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Settings"
                 onPress={() => navigation.navigate("Settings")}
@@ -628,7 +627,7 @@ function WorkspaceInsights({
                   size={21}
                   color={theme.colors.onSurface}
                 />
-              </MotionPressable> : null}
+              </MotionPressable></TabHeaderAction> : null}
             </View>
             {a.currencies.length > 1 ? (
               <View style={{ flexDirection: "row", gap: 6, marginBottom: 14 }}>

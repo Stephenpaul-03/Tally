@@ -15,7 +15,7 @@ import { useNavigation } from "@react-navigation/native";
 import React from "react";
 import { FlatList, useWindowDimensions, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
-import { ActivityIndicator, Button, useTheme } from "react-native-paper";
+import { ActivityIndicator, Button, SegmentedButtons, useTheme } from "react-native-paper";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import type { RecurringOccurrence } from "./model";
 import { RecurringActions, type RecurringSelection } from "./RecurringActions";
@@ -25,7 +25,7 @@ import { useRecurring } from "./useRecurring";
 
 const types = ["expense", "income"] as const;
 
-export function RecurringScreen({ planning = false }: { planning?: boolean } = {}) {
+export function RecurringScreen({ planning = false, registerAdd }: { planning?: boolean; registerAdd?: (callback:(()=>void)|null)=>void } = {}) {
   const { colors } = useTheme<ExtendedMD3Theme>();
   const navigation = useNavigation();
   const workspace = useAppSelector(selectActiveWorkspace);
@@ -33,6 +33,7 @@ export function RecurringScreen({ planning = false }: { planning?: boolean } = {
   const [type, setType] = React.useState<TransactionType>("expense");
   const [selection, setSelection] = React.useState<RecurringSelection | null>(null);
   const [creating, setCreating] = React.useState(false);
+  React.useEffect(()=>{if(!registerAdd)return;registerAdd(()=>setCreating(true));return ()=>registerAdd(null);},[registerAdd]);
   const [skipping, setSkipping] = React.useState<string | null>(null);
   const { width } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = React.useState(0);
@@ -57,7 +58,7 @@ export function RecurringScreen({ planning = false }: { planning?: boolean } = {
 
   return (
     <SettingsPage style={{ backgroundColor: colors.background }}>
-      <SettingsHeader title="Recurring" onBack={planning ? undefined : () => navigation.goBack()} />
+      <SettingsHeader title="Recurring" compactTitle={planning} onBack={planning ? undefined : () => navigation.goBack()} rightAccessory={planning ? <SegmentedButtons density="small" value={type} onValueChange={value=>setType(value==="income"?"income":"expense")} buttons={[{value:"expense",label:"Expense"},{value:"income",label:"Income"}]}/> : undefined} />
       <GestureDetector gesture={swipe}>
         <View style={{ flex: 1, overflow: "hidden" }} onLayout={event => setMeasuredWidth(event.nativeEvent.layout.width)}>
           <Animated.View style={[{ flex: 1, flexDirection: "row", width: pageWidth * 2 }, pager]}>
@@ -71,7 +72,7 @@ export function RecurringScreen({ planning = false }: { planning?: boolean } = {
                     {page === "income" ? "Recurring income" : "Recurring expenses"}
                   </Text>
                   <FlatList data={templates} keyExtractor={item => item.id} style={{ flex: 1 }}
-                    contentContainerStyle={{ flexGrow: 1, justifyContent: templates.length ? undefined : "center", paddingHorizontal: 20, paddingBottom: 8, gap: 12 }}
+                    contentContainerStyle={{ flexGrow: 1, justifyContent: templates.length ? undefined : "center", paddingHorizontal: 20, paddingBottom: planning ? 84 : 8, gap: 12 }}
                     ListHeaderComponent={data.error ? <View style={{ gap: 8 }}>
                       <Text style={{ color: colors.error }}>{data.error}</Text><Button onPress={data.refresh}>Retry</Button>
                     </View> : null}
@@ -107,10 +108,10 @@ export function RecurringScreen({ planning = false }: { planning?: boolean } = {
           </Animated.View>
         </View>
       </GestureDetector>
-      <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+      {!planning && <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
         <TypeToggle value={type} motion={motion} radius={24} trackBackgroundColor={colors.elevation.level1} />
-      </View>
-      <SettingsAddFab fullWidth label="Add recurring schedule" onPress={() => setCreating(true)} />
+      </View>}
+      {!planning && <SettingsAddFab fullWidth label="Add recurring schedule" onPress={() => setCreating(true)} />}
       <TransactionModal isOpen={creating} onClose={() => setCreating(false)} createRecurring defaultType={type} />
       <RecurringActions selection={selection} onClose={() => setSelection(null)} occurrences={data.occurrences} />
     </SettingsPage>

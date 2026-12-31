@@ -698,6 +698,9 @@ const transactionSlice = createSlice({
       state.transactions = action.payload;
     },
 
+    mergeRecurringRecords: (state, action:PayloadAction<Transaction[]>)=>{
+      for(const row of action.payload) if(!state.transactions.some(existing=>existing.id===row.id)) state.transactions.push(row);
+    },
     clearAllTransactions: (state) => {
       state.transactions = [];
     },
@@ -863,7 +866,8 @@ const transactionSlice = createSlice({
         );
       })
       .addCase(confirmRecurringAsync.fulfilled, (state, action) => {
-        if (!state.transactions.some(transaction => transaction.id === action.payload.id)) state.transactions.push(action.payload);
+        const index=state.transactions.findIndex(transaction=>transaction.id===action.payload.id);
+        if(index<0)state.transactions.push(action.payload);else state.transactions[index]={...state.transactions[index],...action.payload};
       })
       .addCase(addTransactionAsync.fulfilled, (state, action) => {
         state.transactions.push(action.payload);
@@ -1075,6 +1079,7 @@ export const {
   duplicateLastTransaction,
   repeatLastTransaction,
   loadTransactions,
+  mergeRecurringRecords,
   clearAllTransactions,
   importTransactions,
   setNewTransactionType,

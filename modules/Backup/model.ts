@@ -42,6 +42,7 @@ export const PREFERENCE_KEYS = [
   "appTabBarMode",
   "appHideControlLabels",
   "tabletNavigationSide",
+  "tally.fabSide",
   "addonsGuidedChatEnabled",
   "addonsBetterAnalyticsEnabled",
   "summaryWorkspaceEnabled",

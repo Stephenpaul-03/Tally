@@ -250,6 +250,7 @@ export function TransactionModal({
     Partial<Record<keyof TransactionFormData, string>>
   >({});
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [scheduleConfirmOpen,setScheduleConfirmOpen]=useState(false);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [noteFocused, setNoteFocused] = useState(false);
   const [noteExpanded, setNoteExpanded] = useState(false);
@@ -599,9 +600,11 @@ export function TransactionModal({
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (autoRecord?:boolean) => {
     if (readOnlyTransaction) return;
     if (savingRef.current || recurringLoading || !validateForm()) return;
+    if(createRecurring && autoRecord===undefined){Keyboard.dismiss();setScheduleConfirmOpen(true);return;}
+    setScheduleConfirmOpen(false);
     const amount = Math.abs(parseFloat(amountString) || 0);
     const data: TransactionFormData = {
       ...formData,
@@ -616,7 +619,7 @@ export function TransactionModal({
     setIsSaving(true);
     try {
       if (createRecurring) {
-        await createRecurringTemplate(activeWorkspaceId,data,recurringFrequency);
+        await createRecurringTemplate(activeWorkspaceId,data,recurringFrequency,autoRecord===true);
         toast.success("Recurring schedule created");
       } else if (recurringTemplate) {
         await editRecurringTemplate(activeWorkspaceId,recurringTemplate.id,{ ...data, date: formData.date },recurringFrequency);
@@ -1361,7 +1364,7 @@ export function TransactionModal({
               accessibilityLabel={createRecurring || recurringTemplate ? "Save recurring schedule" : "Save transaction"}
               accessibilityState={{ disabled: isSaving, busy: isSaving }}
               disabled={isSaving || recurringLoading}
-              onPress={handleSubmit}
+              onPress={()=>void handleSubmit()}
               style={({ pressed }) => [
                 mainContent.iosSaveButton,
                 { opacity: pressed ? 0.72 : 1 },
@@ -1579,6 +1582,10 @@ export function TransactionModal({
       )}
 
       <Portal>
+        <AlertModal isOpen={isOpen && scheduleConfirmOpen} title="Create recurring schedule?"
+          message={`${formData.type==="expense"?"Expense":"Income"} · ${formData.currencySymbol || ""}${amountString} · ${recurringFrequency}, starting ${formData.date}. Choose automatic recording when Tally is active on or after the due date, or record each occurrence yourself. This does not move money.`}
+          confirmLabel="Automatic" tertiaryLabel="Manual recording" cancelLabel="Cancel" onCancel={()=>setScheduleConfirmOpen(false)}
+          onConfirm={()=>handleSubmit(true)} onTertiary={()=>void handleSubmit(false)}/>
         <AlertModal
           isOpen={isDeleteConfirmOpen}
           title="Delete Transaction"

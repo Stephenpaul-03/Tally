@@ -32,7 +32,7 @@ export function RecurringCard({ template, occurrence, compact = false, busy = fa
           color={colorTreatment(template.color, theme.dark, false, c.surface).foregroundColor} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "800", color: foreground }}>{template.form.title}</Text>
-          <Text numberOfLines={1} style={{ fontSize: 12, color: secondary, opacity: 0.8 }}>{template.form.category} · {frequencyLabel(template.frequency)}</Text>
+          <Text numberOfLines={1} style={{ fontSize: 12, color: secondary, opacity: 0.8 }}>{template.form.category} · {frequencyLabel(template.frequency)}{template.autoRecord ? " · Auto" : ""}</Text>
         </View>
         {!compact && <Icon name="chevron-right" size={20} color={secondary} />}
       </View>

@@ -47,3 +47,23 @@ The implementation is on `feat/agreed-tally-updates`. The branch starts at `4647
 - [ ] Reproduce the reported Categories and Accounts blink on the original device. Test sorting, search, creating or editing a record, returning from a nested modal, and reduced motion.
 - [ ] Measure Add Transaction in a release build on the target device. Repeat with an existing draft, recurring entry, keyboard interaction, and View → Edit.
 - [ ] Smoke-test encrypted Current and All ZIP export, sharing, and restore on the device with sample data. Include a declined folder permission and a retry.
+
+## V1 final polish — follow-up
+
+- [x] Shared tab-title typing and header-action stagger animations (reduced-motion aware).
+- [x] Planning main title and compact Budgets / Goals / Recurring subheaders.
+- [x] Inline two-column expanding budget editor, suggested amount, 1,000-unit step, keyboard and explicit save.
+- [x] Goals: remove aggregate savings card; inline progress addition/removal with direct keyboard entry.
+- [x] Recurring: compact type toggle; shared contextual FAB; confirm new schedule and choose automatic or manual recording.
+- [x] Recurring-origin markers on transaction rows; idempotent automatic recording of due occurrences when Tally is active. Existing schedules remain manual by default. No background alarm promises.
+- [x] Interface: transaction style and global FAB side.
+- [x] Transaction filter selection pills, compact empty state.
+- [x] Home: quick monthly cash flow, pinned planning items, recent transactions; Overview: recorded balance, cash flow, budgets, accounts.
+- [x] Information-modal header, profile, section spacing and link action treatment based on The Bible.
+- [x] Standard Android widget hierarchy and size-aware metric display.
+- [ ] Verify Android widget and layout/keyboard/animation behaviour on a physical device.
+- [ ] OnePlus / ColorOS 17 Shelf: official manual documents adding catalog widgets but no open arbitrary third-party registration; legacy OnePlus Shelf required an authorized API key. No unsupported integration added.
+- [ ] Investigate exact notification scheduling later.
+- [ ] On-device AI assistant deferred.
+
+Shelf references: https://sgp-sow-cms.oppo.com/oppo-api/officialWebsiteEquipmentUserManual/v1/getFile?id=2114667041525284866 and https://github.com/bluesway/onepluslauncher.

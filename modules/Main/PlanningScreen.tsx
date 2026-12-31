@@ -1,3 +1,4 @@
+import { TabHeaderTitle } from "./TabHeaderMotion";
 import React from "react";
 import { View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -11,7 +12,7 @@ import { GoalsScreen } from "@/modules/Goals/GoalsScreen";
 import { RecurringScreen } from "@/modules/Recurring/RecurringScreen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-export function PlanningScreen({ pagePan }: { pagePan: ReturnType<typeof Gesture.Pan> }) {
+export function PlanningScreen({ pagePan, registerAdd }: { pagePan: ReturnType<typeof Gesture.Pan>; registerAdd: (callback: (()=>void) | null)=>void }) {
   const { colors } = useTheme();
   const { planningPage, setPlanningPage } = useAppShell();
   const height = useTabBarHeight();
@@ -23,7 +24,8 @@ export function PlanningScreen({ pagePan }: { pagePan: ReturnType<typeof Gesture
   ];
   const toggleGesture = Gesture.Native().blocksExternalGesture(pagePan);
   return <View style={{ flex: 1, paddingBottom: height + bottom + 8 }}>
-    <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+    <View style={{ paddingHorizontal: 16, paddingTop: 12, gap:12 }}>
+      <TabHeaderTitle tab="planning" title="Planning" accessibilityRole="header" style={{fontSize:36,fontWeight:"800",color:colors.onSurface}}/>
       <GestureDetector gesture={toggleGesture}>
         <View collapsable={false}>
           <SlidingPillToggle value={planningPage} onChange={setPlanningPage} options={options} />
@@ -31,7 +33,7 @@ export function PlanningScreen({ pagePan }: { pagePan: ReturnType<typeof Gesture
       </GestureDetector>
     </View>
     <SettingsDetailContext.Provider value={true}>
-      {planningPage === "budgets" ? <BudgetScreen planning /> : planningPage === "goals" ? <GoalsScreen planning /> : <RecurringScreen planning />}
+      {planningPage === "budgets" ? <BudgetScreen planning /> : planningPage === "goals" ? <GoalsScreen planning registerAdd={registerAdd} /> : <RecurringScreen planning registerAdd={registerAdd} />}
     </SettingsDetailContext.Provider>
   </View>;
 }

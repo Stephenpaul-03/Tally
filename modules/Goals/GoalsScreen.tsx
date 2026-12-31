@@ -1,17 +1,16 @@
-import { ledgerMoney } from "@/modules/Main/presentation";
 import { SettingsAddFab } from "@/modules/Settings/Components/SettingsAddFab";
 import { GoalCard, GoalsEmptyCard } from "./GoalCard";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import React from "react";
-import { Keyboard, Pressable, ScrollView, TextInput as NativeTextInput, View } from "react-native";
-import { Button, SegmentedButtons, TextInput, useTheme } from "react-native-paper";
+import { Keyboard, Pressable, TextInput as NativeTextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { useTheme } from "react-native-paper";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import { InlineDatePicker } from "@/components/datepicker/DatePickerModal";
 import { useBreakpoint } from "@/hooks/use-breakpoints";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { DesignText as Text } from "@/components/DesignText";
-import { AnimatedPaperModal } from "@/components/modal/modal";
 import { AlertModal } from "@/components/alert/AlertModal";
 import { SettingsPage } from "@/modules/Settings/Components/SettingsPage";
 import { SettingsHeader } from "@/modules/Settings/Components/SettingsHeader";
@@ -23,29 +22,16 @@ import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { toast } from "@/components/toast/ToastProvider";
 import { adjustGoalProgress, type Goal } from "./model";
 import { updateGoals, useGoals } from "./store";
-export function GoalsScreen({ planning = false }: { planning?: boolean } = {}) {
+export function GoalsScreen({ planning = false, registerAdd }: { planning?: boolean; registerAdd?: (callback:(()=>void)|null)=>void } = {}) {
   const theme = useTheme<ExtendedMD3Theme>();
   const c = theme.colors;
-  const { width, height, isMobileLayout } = useBreakpoint();
-  const { bottom, top } = useSafeAreaInsets();
+  const { width, isMobileLayout } = useBreakpoint();
+  const { bottom } = useSafeAreaInsets();
   const navigation = useNavigation();
   const workspace = useAppSelector(selectActiveWorkspace);
   const workspaceId = workspace?.id ?? "personal";
   const { goals, error } = useGoals(workspaceId);
   const [editing, setEditing] = React.useState<Goal | "new" | null>(null);
-  const [progress, setProgress] = React.useState<Goal | null>(null);
-  const progressScroll = React.useRef<ScrollView>(null);
-  const [keyboardTop, setKeyboardTop] = React.useState<number | null>(null);
-  const progressKeyboardInset = keyboardTop === null ? 0 : Math.max(0, height - keyboardTop);
-  React.useEffect(() => {
-    if (!progress) { setKeyboardTop(null); return; }
-    const show = Keyboard.addListener("keyboardDidShow", event => setKeyboardTop(event.endCoordinates.screenY));
-    const hide = Keyboard.addListener("keyboardDidHide", () => {
-      setKeyboardTop(null);
-      progressScroll.current?.scrollTo({ y: 0, animated: false });
-    });
-    return () => { show.remove(); hide.remove(); };
-  }, [progress]);
   const [deleting, setDeleting] = React.useState<Goal | null>(null);
   const [name, setName] = React.useState("");
   const [reason, setReason] = React.useState("");
@@ -64,8 +50,6 @@ export function GoalsScreen({ planning = false }: { planning?: boolean } = {}) {
     setCalendarYear(selected.getFullYear());
     setCalendar(true);
   };
-  const [progressDirection, setProgressDirection] = React.useState<"add" | "remove">("add");
-  const [addition, setAddition] = React.useState("");
   const [formError, setFormError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const open = (goal: Goal | "new") => {
@@ -136,36 +120,9 @@ export function GoalsScreen({ planning = false }: { planning?: boolean } = {}) {
       setBusy(false);
     }
   };
-  const projection = React.useMemo(() => {
-    if (!progress || !addition.trim()) return { value: null, error: "" };
-    try { return { value: adjustGoalProgress(progress.saved, Number(addition), progressDirection), error: "" }; }
-    catch (error) { return { value: null, error: error instanceof Error ? error.message : "Check the amount." }; }
-  }, [progress, addition, progressDirection]);
-  const closeProgress = () => {
-    if (busy) return;
-    Keyboard.dismiss();
-    setProgress(null);
-  };
-  const addProgress = async () => {
-    if (!progress || projection.value === null) {
-      setFormError(projection.error || "Enter an amount greater than zero.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await updateGoals(all => {
-        if (!all.some(goal => goal.id === progress.id)) throw new Error("This goal no longer exists. Close this sheet and reopen Goals.");
-        return all.map(goal => goal.id === progress.id ? {
-          ...goal, saved: adjustGoalProgress(goal.saved, Number(addition), progressDirection), updatedAt: new Date().toISOString(),
-        } : goal);
-      });
-      Keyboard.dismiss();
-      setProgress(null);
-      toast.success(progressDirection === "add" ? "Progress added" : "Progress removed");
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not save progress");
-    } finally { setBusy(false); }
-  };
+  const openRef=React.useRef(open);
+  openRef.current=open;
+  React.useEffect(()=>{ if(!registerAdd)return; registerAdd(()=>openRef.current("new")); return ()=>registerAdd(null); },[registerAdd]);
   const iconGrid = {
     columns: 6,
     itemSize: 44,
@@ -187,43 +144,29 @@ export function GoalsScreen({ planning = false }: { planning?: boolean } = {}) {
       setCalendar(false);
     }
   };
-  const savings = new Map<string, { saved: number; target: number; symbol: string }>();
-  for (const goal of goals) {
-    const total = savings.get(goal.currencyCode) ?? { saved: 0, target: 0, symbol: goal.currencySymbol };
-    total.saved += goal.saved;
-    total.target += goal.target;
-    savings.set(goal.currencyCode, total);
-  }
-  const fieldStyle = { backgroundColor: tonalButtonSurface(theme) };
   return (
     <SettingsPage style={{ backgroundColor: c.background }}>
       <SettingsHeader
-        title="Goals"
+        title="Goals" compactTitle={planning}
         onBack={planning ? undefined : () => navigation.goBack()}
       />
-      <ScrollView
+      <KeyboardAwareScrollView bottomOffset={16} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ flexGrow: 1, padding: 16, gap: 14, paddingBottom: 96, justifyContent: goals.length ? "flex-start" : "center" }}
       >
         {!!error && <Text style={{ color: c.error }}>{error}</Text>}
-        {!goals.length && <GoalsEmptyCard active={!editing && !progress && !deleting} onCreate={() => open("new")} />}
-        {goals.length > 0 && <View style={{ backgroundColor: c.surface, borderRadius: 26, padding: 18, gap: 8 }}>
-          <Text style={{ color: c.onSurface, fontSize: 18, fontWeight: "800" }}>Savings summary</Text>
-          <Text style={{ color: c.primary, fontSize: 28, fontWeight: "800" }}>{goals.filter(goal => goal.saved >= goal.target).length} of {goals.length} reached</Text>
-          {[...savings].map(([code, total]) => <Text key={code} style={{ color: c.onSurfaceVariant }}>
-            {ledgerMoney(total.saved, code, total.symbol)} saved of {ledgerMoney(total.target, code, total.symbol)}
-          </Text>)}
-        </View>}
-        {goals.map(goal => <GoalCard key={goal.id} goal={goal} onEdit={() => open(goal)} onProgress={() => {
-          setProgress(goal); setProgressDirection("add"); setAddition(""); setFormError("");
-        }} />)}
+        {!goals.length && <GoalsEmptyCard active={!editing && !deleting} onCreate={planning ? undefined : () => open("new")} />}
+        {goals.map(goal => <View key={goal.id} style={{gap:4}}>
+          <GoalCard goal={goal} onEdit={()=>open(goal)}/>
+          <InlineGoalProgress goal={goal}/>
+        </View>)}
         {!!goals.length && (
           <Text style={{ fontSize: 12, color: c.onSurfaceVariant }}>
             Progress is recorded manually. It does not move money or add
             transactions.
           </Text>
         )}
-      </ScrollView>
-      <SettingsAddFab label="Add goal" onPress={() => open("new")} />
+      </KeyboardAwareScrollView>
+      {!planning && <SettingsAddFab label="Add goal" onPress={() => open("new")} />}
       <EntityEditLayout
         presentation="modal"
         visible={Boolean(editing)}
@@ -309,70 +252,6 @@ export function GoalsScreen({ planning = false }: { planning?: boolean } = {}) {
       <InlineDatePicker visible={calendar} onDismiss={() => setCalendar(false)} date={date} onDateChange={setDate}
         isMobileLayout={isMobileLayout} width={width} bottom={bottom} calendarMonth={calendarMonth} calendarYear={calendarYear}
         onMonthChange={setCalendarMonth} onYearChange={setCalendarYear} showSummaryCard />
-      <AnimatedPaperModal
-        visible={Boolean(progress)}
-        onDismiss={closeProgress}
-        presentation="sheet"
-        style={{ bottom: progressKeyboardInset }}
-        includeBottomInset={progressKeyboardInset === 0}
-        dismissable={!busy}
-        contentContainerStyle={{
-          backgroundColor: c.background,
-          borderTopLeftRadius: 32,
-          borderTopRightRadius: 32,
-          maxHeight: Math.max(180, (height - progressKeyboardInset - top) * 0.9),
-        }}
-      >
-        <View style={{ paddingTop: 12, paddingHorizontal: 4 }}>
-          <SettingsHeader
-            title="Update progress"
-            modal
-            onBack={closeProgress}
-          />
-        </View>
-        <ScrollView ref={progressScroll} style={{ flexShrink: 1 }}
-          keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-          onLayout={() => { if (progressKeyboardInset > 0) progressScroll.current?.scrollToEnd({ animated: true }); }}
-          onContentSizeChange={() => { if (progressKeyboardInset > 0) progressScroll.current?.scrollToEnd({ animated: true }); }}
-          contentContainerStyle={{ paddingHorizontal: 20, gap: 16, paddingTop: 12, paddingBottom: 16 }}>
-          {progress ? <GoalCard goal={progress} compact /> : null}
-          <Text style={{ color: c.onSurfaceVariant, fontSize: 13 }}>Record money you’ve set aside. This won’t create a transaction or move money between accounts.</Text>
-          <SegmentedButtons value={progressDirection} onValueChange={value => { setProgressDirection(value as "add" | "remove"); setFormError(""); }}
-            buttons={[{ value: "add", label: "Add", icon: "plus", disabled: busy }, { value: "remove", label: "Remove", icon: "minus", disabled: busy || !progress?.saved }]} />
-          <TextInput
-            label={`${progressDirection === "add" ? "Amount to add" : "Amount to remove"} (${progress?.currencySymbol || ""})`}
-            accessibilityLabel="Goal progress amount"
-            value={addition}
-            onChangeText={value => { setAddition(value); setFormError(""); }}
-            keyboardType="decimal-pad"
-            mode="outlined"
-            style={[fieldStyle, { borderRadius: 28 }]}
-            outlineStyle={{ borderRadius: 28 }}
-            contentStyle={{ paddingHorizontal: 18 }}
-          />
-          {progress && projection.value !== null ? <View style={{ padding: 16, borderRadius: 16, backgroundColor: c.surface, gap: 4 }}>
-            <Text style={{ color: c.onSurfaceVariant, fontSize: 12 }}>Saved after this update</Text>
-            <Text style={{ color: c.onSurface, fontWeight: "800", fontSize: 24 }}>{ledgerMoney(projection.value, progress.currencyCode, progress.currencySymbol)}</Text>
-          </View> : null}
-          {!!(formError || projection.error) && (
-            <Text accessibilityRole="alert" style={{ color: c.error }}>
-              {formError || projection.error}
-            </Text>
-          )}
-        </ScrollView>
-        <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>
-          <Button
-            mode="contained"
-            contentStyle={{ minHeight: 48 }}
-            loading={busy}
-            disabled={busy || projection.value === null}
-            onPress={addProgress}
-          >
-            Save progress
-          </Button>
-        </View>
-
-      </AnimatedPaperModal>
       <AlertModal
         isOpen={Boolean(deleting)}
         title="Delete goal?"
@@ -394,4 +273,25 @@ export function GoalsScreen({ planning = false }: { planning?: boolean } = {}) {
       />
     </SettingsPage>
   );
+}
+
+function InlineGoalProgress({goal}:{goal:Goal}) {
+  const theme=useTheme<ExtendedMD3Theme>(),c=theme.colors;
+  const [amount,setAmount]=React.useState("");
+  const [busy,setBusy]=React.useState(false);
+  const lock=React.useRef(false);
+  const valid=!!amount.trim() && Number.isFinite(Number(amount)) && Number(amount)>0;
+  const apply=async(direction:"add"|"remove")=>{
+    if(!valid||lock.current)return;
+    lock.current=true;setBusy(true);
+    try { await updateGoals(all=>all.map(item=>item.id===goal.id?{...item,saved:adjustGoalProgress(item.saved,Number(amount),direction),updatedAt:new Date().toISOString()}:item));setAmount("");Keyboard.dismiss(); }
+    catch(error){toast.error(error instanceof Error?error.message:"Could not update progress");}
+    finally{lock.current=false;setBusy(false);}
+  };
+  const control=(direction:"add"|"remove")=><Pressable accessibilityRole="button" accessibilityLabel={direction==="add"?"Add goal progress":"Remove goal progress"} onPress={()=>void apply(direction)} disabled={!valid||busy} style={{width:48,height:48,borderRadius:24,backgroundColor:c.surfaceVariant,alignItems:"center",justifyContent:"center",opacity:valid&&!busy?1:0.45}}><Icon name={direction==="add"?"plus":"minus"} size={24} color={c.onSurface}/></Pressable>;
+  return <View style={{backgroundColor:c.surface,borderRadius:24,padding:8,flexDirection:"row",gap:8,alignItems:"center"}}>
+    {control("remove")}
+    <NativeTextInput accessibilityLabel="Goal progress amount" keyboardType="decimal-pad" returnKeyType="done" placeholder={goal.currencySymbol+" Amount"} placeholderTextColor={c.onSurfaceVariant} value={amount} onChangeText={setAmount} onSubmitEditing={()=>void apply("add")} editable={!busy} style={{flex:1,minWidth:0,padding:8,textAlign:"center",color:c.onSurface,fontSize:18,fontFamily:"Figtree-700"}}/>
+    {control("add")}
+  </View>;
 }

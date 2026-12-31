@@ -16,13 +16,14 @@ export type RawOccurrence = { template_id: string; due_date: string; status: Rec
 const templateSelect = `SELECT r.*, c.name AS category_name, c.icon AS icon, c.color AS color, a.name AS account_name FROM recurring_transactions r JOIN categories c ON c.id=r.category_id AND c.workspace_id=r.workspace_id LEFT JOIN accounts a ON a.id=r.account_id AND a.workspace_id=r.workspace_id`;
 type TemplateRow = RawTemplate & { category_name: string; account_name: string | null; icon: string | null; color: string | null };
 const mapTemplate = (row: TemplateRow): RecurringTemplate => {
-  const form: TransactionFormData = { ...JSON.parse(row.data_json), category: row.category_name, ...(row.account_name ? { account: row.account_name } : {}) };
+  const { autoRecord, ...storedForm } = JSON.parse(row.data_json);
+  const form: TransactionFormData = { ...storedForm, category: row.category_name, ...(row.account_name ? { account: row.account_name } : {}) };
   return {
     id: row.id, workspaceId: row.workspace_id, sourceTransactionId: row.source_transaction_id, form,
     icon: row.icon || getCategoryIconName(form.category, form.type),
     color: row.color || getCategoryColor(form.category, form.type),
     frequency: row.frequency, startDate: row.start_date, nextDate: row.next_date,
-    paused: Boolean(row.paused), deleted: Boolean(row.deleted), createdAt: row.created_at, updatedAt: row.updated_at,
+    autoRecord: autoRecord === true, paused: Boolean(row.paused), deleted: Boolean(row.deleted), createdAt: row.created_at, updatedAt: row.updated_at,
   };
 };
 const mapOccurrence = (row: RawOccurrence): RecurringOccurrence => ({ templateId: row.template_id, dueDate: row.due_date, status: row.status, transactionId: row.transaction_id, resolvedAt: row.resolved_at });
@@ -47,7 +48,7 @@ export async function recurringForTransaction(workspaceId: string, transactionId
   const row = await db.getFirstAsync<TemplateRow>(`${templateSelect} WHERE r.workspace_id=? AND r.deleted=0 AND (r.source_transaction_id=? OR r.id IN (SELECT template_id FROM recurring_occurrences WHERE transaction_id=?)) LIMIT 1`, [workspaceId, transactionId, transactionId]);
   return row ? mapTemplate(row) : null;
 }
-async function writeTemplate(executor: FinanceExecutor, workspaceId: string, form: TransactionFormData, frequency: Frequency, sourceId: string, existing?: RecurringTemplate | null) {
+async function writeTemplate(executor: FinanceExecutor, workspaceId: string, form: TransactionFormData, frequency: Frequency, sourceId: string, existing?: RecurringTemplate | null, autoRecord = existing?.autoRecord === true) {
   if (!frequencies.includes(frequency)) throw Error("Choose a supported frequency.");
   const refs = await catalog(executor, workspaceId, form);
   const now = new Date().toISOString();
@@ -55,19 +56,19 @@ async function writeTemplate(executor: FinanceExecutor, workspaceId: string, for
     const reschedule = existing.deleted || existing.frequency !== frequency || existing.startDate !== form.date;
     if (reschedule) await executor.runAsync("DELETE FROM recurring_occurrences WHERE template_id=? AND status='pending'", [existing.id]);
     await executor.runAsync("UPDATE recurring_transactions SET category_id=?,account_id=?,data_json=?,frequency=?,start_date=?,next_date=?,deleted=0,paused=?,updated_at=? WHERE id=? AND workspace_id=?",
-      [refs.categoryId, refs.accountId, JSON.stringify(form), frequency, form.date, reschedule ? nextOccurrence(form.date, frequency, existing.sourceTransactionId ? localDate() : shiftDays(localDate(),-1)) : existing.nextDate, existing.deleted ? 0 : Number(existing.paused), now, existing.id, workspaceId]);
+      [refs.categoryId, refs.accountId, JSON.stringify({...form,autoRecord}), frequency, form.date, reschedule ? nextOccurrence(form.date, frequency, existing.sourceTransactionId ? localDate() : shiftDays(localDate(),-1)) : existing.nextDate, existing.deleted ? 0 : Number(existing.paused), now, existing.id, workspaceId]);
     return existing.id;
   }
   const id = `rec-${Date.now()}-${Math.random().toString(36).slice(2,12)}`;
   await executor.runAsync(`INSERT INTO recurring_transactions (id,workspace_id,source_transaction_id,category_id,account_id,data_json,frequency,start_date,next_date,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-    [id,workspaceId,sourceId,refs.categoryId,refs.accountId,JSON.stringify(form),frequency,form.date,sourceId ? nextOccurrence(form.date,frequency,form.date) : form.date,now,now]);
+    [id,workspaceId,sourceId,refs.categoryId,refs.accountId,JSON.stringify({...form,autoRecord}),frequency,form.date,sourceId ? nextOccurrence(form.date,frequency,form.date) : form.date,now,now]);
   if (sourceId) await executor.runAsync("INSERT INTO recurring_occurrences (template_id,due_date,status,transaction_id,resolved_at) VALUES (?,?,'confirmed',?,?)", [id, form.date, sourceId, now]);
   return id;
 }
 /** Create a schedule without recording an income or expense. The selected date is its first due date. */
-export async function createRecurringTemplate(workspaceId: string, form: TransactionFormData, frequency: Frequency) {
+export async function createRecurringTemplate(workspaceId: string, form: TransactionFormData, frequency: Frequency, autoRecord = false) {
   let id = "";
-  await exclusive(async executor => { id = await writeTemplate(executor,workspaceId,form,frequency,""); });
+  await exclusive(async executor => { id = await writeTemplate(executor,workspaceId,form,frequency,"",undefined,autoRecord); });
   loading.clear();
   notifyRecurring();
   return id;
@@ -90,7 +91,7 @@ export async function saveRecurringTransaction(workspaceId: string, form: Transa
   });
   loading.clear();
   notifyRecurring();
-  return saved;
+  return { ...saved, recurringOrigin: config.enabled || saved.recurringOrigin };
 }
 export async function editRecurringTemplate(workspaceId: string, id: string, form: TransactionFormData, frequency: Frequency) {
   await exclusive(async executor => {
@@ -100,7 +101,7 @@ export async function editRecurringTemplate(workspaceId: string, id: string, for
   loading.clear();
   notifyRecurring();
 }
-const loading = new Map<string, Promise<{ templates: RecurringTemplate[]; occurrences: RecurringOccurrence[] }>>();
+const loading = new Map<string, Promise<{ templates: RecurringTemplate[]; occurrences: RecurringOccurrence[]; recorded: Transaction[] }>>();
 const activeSchedulesQuery = "SELECT 1 FROM recurring_transactions WHERE workspace_id=? AND deleted=0 LIMIT 1";
 
 export function hasRecurringSchedules(workspaceId: string): boolean {
@@ -112,23 +113,35 @@ export function loadRecurring(workspaceId: string, today = localDate()) {
   const running = loading.get(key);
   if (running) return running;
   const task = (async () => {
-    if (!await db.getFirstAsync(activeSchedulesQuery, [workspaceId])) return { templates: [], occurrences: [] };
+    if (!await db.getFirstAsync(activeSchedulesQuery, [workspaceId])) return { templates: [], occurrences: [], recorded: [] as Transaction[] };
+    const recorded: Transaction[] = [];
     await exclusive(async executor => {
-      await executor.runAsync("UPDATE recurring_occurrences SET status='missed' WHERE status='pending' AND due_date < ? AND template_id IN (SELECT id FROM recurring_transactions WHERE workspace_id=? AND paused=0 AND deleted=0)", [shiftDays(today,-5),workspaceId]);
-      const templates = await executor.getAllAsync<RawTemplate>("SELECT * FROM recurring_transactions WHERE workspace_id=? AND paused=0 AND deleted=0", [workspaceId]);
+      await executor.runAsync("UPDATE recurring_occurrences SET status='missed' WHERE status='pending' AND due_date < ? AND template_id IN (SELECT id FROM recurring_transactions WHERE workspace_id=? AND paused=0 AND deleted=0 AND COALESCE(json_extract(data_json,'$.autoRecord'),0)=0)", [shiftDays(today,-5),workspaceId]);
+      const templates = await executor.getAllAsync<TemplateRow>(`${templateSelect} WHERE r.workspace_id=? AND r.paused=0 AND r.deleted=0`, [workspaceId]);
       for (const template of templates) {
+        const schedule=mapTemplate(template);
         let due = template.next_date;
         const cutoff = shiftDays(today,5);
         while (due <= cutoff) {
-          await executor.runAsync("INSERT OR IGNORE INTO recurring_occurrences (template_id,due_date,status) VALUES (?,?,?)", [template.id,due,windowStatus(due,today) === "missed" ? "missed" : "pending"]);
+          await executor.runAsync("INSERT OR IGNORE INTO recurring_occurrences (template_id,due_date,status) VALUES (?,?,?)", [template.id,due,!schedule.autoRecord && windowStatus(due,today) === "missed" ? "missed" : "pending"]);
           due = nextOccurrence(template.start_date,template.frequency,due);
         }
         if (due !== template.next_date) await executor.runAsync("UPDATE recurring_transactions SET next_date=? WHERE id=?",[due,template.id]);
+        if(schedule.autoRecord) {
+          const occurrences=await executor.getAllAsync<RawOccurrence>("SELECT * FROM recurring_occurrences WHERE template_id=? AND status='pending' AND due_date<=? ORDER BY due_date LIMIT 100",[template.id,today]);
+          for(const occurrence of occurrences) {
+            const form={...schedule.form,date:occurrence.due_date};
+            await catalog(executor,workspaceId,form);
+            const saved=await new SQLiteFinanceRepository(workspaceId).addTransaction(form,executor);
+            await executor.runAsync("UPDATE recurring_occurrences SET status='confirmed',transaction_id=?,resolved_at=? WHERE template_id=? AND due_date=? AND status='pending'",[saved.id,new Date().toISOString(),template.id,occurrence.due_date]);
+            recorded.push({...saved,recurringOrigin:true});
+          }
+        }
       }
     });
     const templates = (await db.getAllAsync<TemplateRow>(`${templateSelect} WHERE r.workspace_id=? AND r.deleted=0 ORDER BY r.created_at DESC`, [workspaceId])).map(mapTemplate);
     const occurrences = (await db.getAllAsync<RawOccurrence>("SELECT o.* FROM recurring_occurrences o JOIN recurring_transactions r ON r.id=o.template_id WHERE r.workspace_id=? AND r.deleted=0 ORDER BY o.due_date DESC", [workspaceId])).map(mapOccurrence);
-    return { templates, occurrences };
+    return { templates, occurrences, recorded };
   })();
   loading.set(key,task);
   void task.finally(() => { if (loading.get(key) === task) loading.delete(key); }).catch(() => {});
@@ -193,9 +206,9 @@ export async function confirmRecurring(workspaceId: string, id: string, due: str
       saved = await new SQLiteFinanceRepository(workspaceId).addTransaction(form,executor);
     }
     await executor.runAsync("UPDATE recurring_occurrences SET status='confirmed',transaction_id=?,resolved_at=? WHERE template_id=? AND due_date=? AND status='pending'",[saved.id,new Date().toISOString(),id,due]);
-    if (updateFutureAmount && !existingTransactionId) await executor.runAsync("UPDATE recurring_transactions SET data_json=?,updated_at=? WHERE id=?",[JSON.stringify({ ...template.form,amount:saved.amount }),new Date().toISOString(),id]);
+    if (updateFutureAmount && !existingTransactionId) await executor.runAsync("UPDATE recurring_transactions SET data_json=?,updated_at=? WHERE id=?",[JSON.stringify({ ...template.form,autoRecord:template.autoRecord===true,amount:saved.amount }),new Date().toISOString(),id]);
   });
   loading.clear();
   notifyRecurring();
-  return saved;
+  return { ...saved, recurringOrigin:true };
 }

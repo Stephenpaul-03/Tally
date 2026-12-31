@@ -1,3 +1,4 @@
+import { useMainDesign } from "@/hooks/use-main-design";
 import { ActionRow } from "@/components/ActionRow";
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import { SheetCard } from "@/components/SheetCard";
@@ -22,7 +23,8 @@ export function InterfaceModal({ visible, onDismiss }: { visible: boolean; onDis
   const embedded = React.useContext(SettingsDetailContext);
   const scrollRef = React.useRef<ScrollView>(null);
   const { insightsGroupingEnabled, setInsightsGroupingEnabled } = useAddonPrefs();
-  const { hideLabels, setHideLabels, tabletNavigationSide, setTabletNavigationSide } = useTabBarModePreference();
+  const { layouts, setLayouts } = useMainDesign();
+  const { fabSide, setFabSide, hideLabels, setHideLabels, tabletNavigationSide, setTabletNavigationSide } = useTabBarModePreference();
   const { interactionHintsEnabled, handleInteractionHintsToggle } = useSettings();
   const switches = [
     { icon: "layers-triple-outline", iconColor: "#8558C7", label: "Group similar entries in Insights",
@@ -45,6 +47,10 @@ export function InterfaceModal({ visible, onDismiss }: { visible: boolean; onDis
         contentContainerStyle={SettingsStyles.scrollContent} showsVerticalScrollIndicator={false}>
         <SettingsLayoutView>
           <SheetCard theme={theme}>
+            <ActionRow icon="view-dashboard-outline" label="Transaction style" description="" onPress={()=>setLayouts({transactions:layouts.transactions==="ledger"?"modern":"ledger"})} theme={theme} showChevron={false}
+              rightElement={<SegmentedButtons value={layouts.transactions} onValueChange={value=>setLayouts({transactions:value === "ledger" ? "ledger" : "modern"})} density="small" buttons={[{value:"modern",label:"Modern"},{value:"ledger",label:"Ledger"}]} />} />
+            <ActionRow icon="gesture-tap" label="Add button side" description="" onPress={()=>setFabSide(fabSide==="left"?"right":"left")} theme={theme} showChevron={false}
+              rightElement={<SegmentedButtons value={fabSide} onValueChange={value=>setFabSide(value === "left" ? "left" : "right")} density="small" buttons={[{value:"left",label:"Left"},{value:"right",label:"Right"}]} />} />
             {tablet ? <ActionRow icon="dock-left" iconColor="#356EB9" label="Tablet navigation"
               description="Choose the sidebar side in tablet landscape."
               theme={theme} showChevron={false}

@@ -15,7 +15,7 @@ export function GoalCard({ goal, compact = false, onEdit, onProgress }: {
   return <GoalOverviewCard goal={goal} onPress={onEdit} editing={!compact} showReason={!compact} onProgress={compact ? undefined : onProgress} />;
 }
 
-export function GoalsEmptyCard({ onCreate, compact = false, active = true }: { onCreate: () => void; compact?: boolean; active?: boolean }) {
+export function GoalsEmptyCard({ onCreate, compact = false, active = true }: { onCreate?: () => void; compact?: boolean; active?: boolean }) {
   const theme = useTheme<ExtendedMD3Theme>();
   const c = theme.colors;
   const focused = useIsFocused();
@@ -40,6 +40,6 @@ export function GoalsEmptyCard({ onCreate, compact = false, active = true }: { o
       <Text style={{ fontSize: compact ? 19 : 26, fontWeight: "800", color: c.onSurface, textAlign: compact ? "left" : "center" }}>Give your savings a purpose</Text>
       <Text style={{ color: c.onSurfaceVariant, textAlign: compact ? "left" : "center", lineHeight: 21 }}>A rainy-day fund or something to look forward to. Set a target and build it at your pace.</Text>
     </View>
-    <Button mode={"contained"} icon="plus" onPress={onCreate}>Create a goal</Button>
+    {onCreate && <Button mode={"contained"} icon="plus" onPress={onCreate}>Create a goal</Button>}
   </View>;
 }

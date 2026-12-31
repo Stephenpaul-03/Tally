@@ -1,13 +1,15 @@
 import React from "react";
 import { AppState } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
-import { useAppSelector } from "@/hooks/Redux";
-import { selectCategoryColors, selectCategoryIcons, selectTransactions } from "@/modules/Core/Slices/TransactionSlice";
+import { useAppDispatch, useAppSelector } from "@/hooks/Redux";
+import { mergeRecurringRecords, selectCategoryColors, selectCategoryIcons, selectTransactions } from "@/modules/Core/Slices/TransactionSlice";
+import { getActiveWorkspaceId } from "@/modules/Core/Repository/Index";
 import { subscribeRecurring } from "./events";
 import { hasRecurringSchedules, loadRecurring } from "./repository";
 import { localDate, type RecurringOccurrence, type RecurringTemplate } from "./model";
 export function useRecurring(workspaceId: string, active = true) {
   const focused = useIsFocused();
+  const dispatch=useAppDispatch();
   const transactions = useAppSelector(selectTransactions);
   const categoryColors = useAppSelector(selectCategoryColors);
   const categoryIcons = useAppSelector(selectCategoryIcons);
@@ -30,10 +32,10 @@ export function useRecurring(workspaceId: string, active = true) {
   React.useEffect(() => {
     if (!active || !focused || !workspaceId) return;
     let alive = true;
-    void loadRecurring(workspaceId,localDate()).then(next => { if (alive) { setData({workspaceId,...next}); setError(""); } })
+    void loadRecurring(workspaceId,localDate()).then(next => { if(next.recorded.length && getActiveWorkspaceId()===workspaceId) dispatch(mergeRecurringRecords(next.recorded)); if (alive) { setData({workspaceId,...next}); setError(""); } })
       .catch(reason => { if (alive) setError(reason instanceof Error ? reason.message : "Could not load recurring transactions"); });
     return () => { alive=false; };
-  },[workspaceId,active,focused,revision,transactions,categoryColors,categoryIcons]);
+  },[workspaceId,active,focused,revision,transactions,categoryColors,categoryIcons,dispatch]);
   const scoped = data?.workspaceId === workspaceId ? data : { templates:[], occurrences:[] };
   const actionable = scoped.occurrences.filter(occurrence => occurrence.status === "pending" && scoped.templates.some(template => template.id === occurrence.templateId && !template.paused));
   return { ...scoped, actionable, loading, error, refresh };

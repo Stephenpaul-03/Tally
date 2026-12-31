@@ -1,3 +1,4 @@
+import { TabHeaderTitle } from "./TabHeaderMotion";
 import React from "react";
 import { Pressable, View } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -16,7 +17,7 @@ export function TabletTransactionHeading({ month, count, onMonth, onStyle }: { m
   const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
   return <View style={{ paddingHorizontal: 24, paddingTop: 16, paddingBottom: 8, gap: 6 }}>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <Text accessibilityRole="header" style={{ ...({ fontWeight: "800" } as const), fontSize: 28, lineHeight: 36, color: c.onSurface, flex: 1 }}>Transactions</Text>
+      <TabHeaderTitle tab="calendar" title="Transactions" accessibilityRole="header" style={{ ...({ fontWeight: "800" } as const), fontSize: 28, lineHeight: 36, color: c.onSurface, flex: 1 }}/>
       <TabletWorkspaceButton />
       <Pressable accessibilityRole="button" accessibilityLabel="Choose transaction month" onPress={onMonth}
         style={{ minHeight: 44, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 22, backgroundColor: c.surface }}>

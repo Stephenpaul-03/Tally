@@ -1,12 +1,14 @@
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import Animated from "react-native-reanimated";
 import { AlertModal } from "@/components/alert/AlertModal";
 import { toast } from "@/components/toast/ToastProvider";
-import { clearBudgetsAsync, selectCategoryBudgets, selectOverallBudget } from "@/modules/Core/Slices/TransactionSlice";
+import { clearBudgetsAsync, updateCategoryBudgetAsync, selectCategoryBudgets, selectOverallBudget } from "@/modules/Core/Slices/TransactionSlice";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { settingsShape } from "@/theme/settingsShape";
 import { typography } from "@/theme/typography";
 import { SettingsEntranceItem } from "@/components/animations/SettingsCardEntrance";
 import { SettingsPage } from "@/modules/Settings/Components/SettingsPage";
-import { Disclosure } from "@/components/animations/Motion";
+import { Disclosure, motionLayout } from "@/components/animations/Motion";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 
@@ -21,8 +23,8 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import React from "react";
-import { Pressable, ScrollView, View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { Keyboard, Pressable, TextInput, View } from "react-native";
+import { Button, useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import { BudgetDetailsSheet } from "./Components/BudgetDetailsSheet";
 import { formatInr, useBudgetManagement } from "./Hooks";
@@ -138,6 +140,8 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
     string | null
   >(null);
   const [detailsOpen, setDetailsOpen] = React.useState(false);
+  const [budgetDraft, setBudgetDraft] = React.useState("");
+  const [savingBudget, setSavingBudget] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [sortOpen, setSortOpen] = React.useState(false);
@@ -268,7 +272,8 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
   );
   const handleOpenCategory = (category: (typeof categoryEntries)[number]) => {
     setSelectedCategoryName(category.name);
-    setDetailsOpen(true);
+    setBudgetDraft(String(category.budget || Math.round(category.last30DaysSpent / 500) * 500 || 0));
+    setDetailsOpen(!planning);
   };
   const toggleSection = React.useCallback((groupId: BudgetStatusGroupId) => {
     setCollapsedSections((previous) => ({
@@ -311,7 +316,7 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
       ]}
     >
       <SettingsSearchHeader
-        title="Budget"
+        title="Budget" compactTitle={planning}
         onBack={planning ? undefined : () => navigation.goBack()}
         query={query}
         onQueryChange={setQuery}
@@ -323,7 +328,7 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
             <MaterialCommunityIcons name="broom" size={21} color={c.error} />
           </Pressable>{sortAccessory}</View>}
       />
-      <ScrollView
+      <KeyboardAwareScrollView bottomOffset={16}
         style={{ flex: 1 }}
         contentContainerStyle={budgetStyles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -337,6 +342,11 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
               color={group.color}
               entries={groupedCategoryEntries[group.id]}
               expanded
+              selectedName={planning ? selectedCategoryName : null}
+              editor={planning && currentCategory ? <InlineBudgetEditor category={currentCategory} amount={budgetDraft} onChange={setBudgetDraft}
+                symbol={activeWorkspace?.currencySymbol || "₹"} busy={savingBudget}
+                onCancel={()=>{Keyboard.dismiss();setSelectedCategoryName(null);}}
+                onSave={async()=>{setSavingBudget(true);try { await dispatch(updateCategoryBudgetAsync({categoryName:currentCategory.name,amount:Number(budgetDraft)})).unwrap(); Keyboard.dismiss();setSelectedCategoryName(null); } catch {toast.error("Could not save budget");} finally {setSavingBudget(false);} }} /> : null}
               icon={group.icon}
               onOpenCategory={handleOpenCategory}
               onToggle={() => toggleSection(group.id)}
@@ -369,7 +379,7 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
             </View>
           </>
         )}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <AlertModal isOpen={clearOpen} title="Clear all budgets?" message="Remove every budget in this workspace. Categories and transactions will stay as they are."
         confirmLabel={clearing ? "Clearing…" : "Clear budgets"} destructive confirmDisabled={clearing}
@@ -379,7 +389,7 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
           catch (error) { toast.error(`Could not clear budgets: ${error instanceof Error ? error.message : String(error)}`); return false; }
           finally { setClearing(false); }
         }} />
-      {currentCategory ? (
+      {currentCategory && !planning ? (
         <BudgetDetailsSheet
           visible={detailsOpen}
           onDismiss={() => setDetailsOpen(false)}
@@ -424,7 +434,9 @@ function BudgetStatusSection({
   onToggle,
   theme,
   title,
+  selectedName, editor,
 }: {
+  selectedName?: string | null; editor?: React.ReactNode;
   collapsed: boolean;
   color: string;
   entries: BudgetCategoryEntry[];
@@ -435,13 +447,22 @@ function BudgetStatusSection({
   theme: ExtendedMD3Theme;
   title: string;
 }) {
-  const rows = React.useMemo(
-    () =>
-      Array.from({ length: Math.ceil(entries.length / 2) }, (_, index) =>
-        entries.slice(index * 2, index * 2 + 2),
-      ),
-    [entries],
-  );
+  const rows = React.useMemo(() => {
+    const result: BudgetCategoryEntry[][] = [];
+    let pair: BudgetCategoryEntry[] = [];
+    for (const entry of entries) {
+      if (entry.name === selectedName) {
+        if (pair.length) result.push(pair);
+        pair = [];
+        result.push([entry]);
+      } else {
+        pair.push(entry);
+        if (pair.length === 2) { result.push(pair); pair = []; }
+      }
+    }
+    if (pair.length) result.push(pair);
+    return result;
+  }, [entries, selectedName]);
 
   return (
     <View style={budgetStyles.budgetSection}>
@@ -500,8 +521,8 @@ function BudgetStatusSection({
       </SettingsEntranceItem>
       <Disclosure open={!collapsed}>
         <View style={budgetStyles.categoryList}>
-          {rows.map((row, rowIndex) => (
-            <View key={rowIndex} style={budgetStyles.categoryGridRow}>
+          {rows.map((row) => row[0].name === selectedName ? <Animated.View key={row[0].name} layout={motionLayout}>{editor}</Animated.View> : (
+            <Animated.View key={row[0].name} layout={motionLayout} style={budgetStyles.categoryGridRow}>
               {row.map((category) => (
                 <SettingsEntranceItem key={category.name} style={budgetStyles.categoryGridItem}>
                   <BudgetCategoryRow
@@ -515,7 +536,7 @@ function BudgetStatusSection({
               {row.length === 1 ? (
                 <View style={budgetStyles.categoryGridItem} />
               ) : null}
-            </View>
+            </Animated.View>
           ))}
         </View>
       </Disclosure>
@@ -662,4 +683,34 @@ function BudgetCategoryRow({
       ) : null}
     </Pressable>
   );
+}
+
+function InlineBudgetEditor({category,amount,onChange,symbol,busy,onCancel,onSave}: {
+  category: BudgetCategoryEntry; amount:string; onChange:(value:string)=>void; symbol:string; busy:boolean; onCancel:()=>void; onSave:()=>void;
+}) {
+  const {colors:c}=useTheme<ExtendedMD3Theme>();
+  const valid=amount.trim()!=="" && Number.isFinite(Number(amount)) && Number(amount)>=0 && Number(amount)<1e15;
+  const adjust=(delta:number)=>onChange(String(Math.max(0,Math.min(1e15-1,(Number(amount)||0)+delta))));
+  const action=(icon:"minus"|"plus",delta:number)=><Pressable accessibilityRole="button" accessibilityLabel={delta<0?"Decrease budget by 1000":"Increase budget by 1000"} disabled={busy} onPress={()=>adjust(delta)}
+    style={{height:48,width:48,borderRadius:24,backgroundColor:c.surfaceVariant,alignItems:"center",justifyContent:"center"}}><MaterialCommunityIcons name={icon} size={24} color={c.onSurface}/></Pressable>;
+  return <View style={{minHeight:220,backgroundColor:c.surface,borderRadius:28,padding:16,gap:12}}>
+    <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
+      <CategoryIconBadge categoryName={category.name} icon={category.icon as any} color={category.color}/>
+      <Text style={{flex:1,color:c.onSurface,fontSize:18,fontWeight:"800"}}>{category.name}</Text>
+      <Pressable onPress={onCancel} disabled={busy} accessibilityRole="button" accessibilityLabel="Cancel budget edit"><MaterialCommunityIcons name="close" size={24} color={c.onSurfaceVariant}/></Pressable>
+    </View>
+    <Text style={{color:c.onSurfaceVariant}}>Monthly budget · {symbol}{category.spent.toLocaleString()} spent</Text>
+    <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
+      {action("minus",-1000)}
+      <View style={{flex:1,flexDirection:"row",justifyContent:"center",alignItems:"center"}}>
+        <Text style={{color:c.onSurface,fontSize:24,fontWeight:"800"}}>{symbol}</Text>
+        <TextInput value={amount} onChangeText={value=>onChange(value.replace(/[^0-9.]/g,""))} editable={!busy} keyboardType="decimal-pad" returnKeyType="done" accessibilityLabel="Monthly budget amount" onSubmitEditing={()=>Keyboard.dismiss()} selectTextOnFocus style={{flex:1,minWidth:0,textAlign:"center",color:c.onSurface,fontSize:26,fontFamily:"Figtree-800"}}/>
+      </View>
+      {action("plus",1000)}
+    </View>
+    <View style={{flexDirection:"row",gap:8,justifyContent:"flex-end"}}>
+      <Button onPress={onCancel} disabled={busy}>Cancel</Button>
+      <Button mode="contained" onPress={onSave} disabled={!valid||busy} loading={busy}>Save budget</Button>
+    </View>
+  </View>;
 }

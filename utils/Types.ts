@@ -41,6 +41,7 @@ export interface Transaction {
   currencyName?: string;
 
   // Optional fields
+  recurringOrigin?: boolean;
   notes?: string; // Additional notes
   tags?: string[]; // Array of tags for organization
 

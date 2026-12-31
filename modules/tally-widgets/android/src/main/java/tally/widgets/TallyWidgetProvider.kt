@@ -78,12 +78,17 @@ class TallyWidgetProvider : AppWidgetProvider() {
       val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,160)
       views.setTextViewText(R.id.tally_widget_title,workspace?.let { "Tally · " + it.name } ?: "Tally")
       val values = workspace?.let { runCatching { WidgetData.values(context,it) }.getOrNull() }
-      val lines = if (values != null) selection.map { WidgetData.metrics[it] + ": " + values[it] } else listOf(if (savedId == null) "Configure Tally" else "Workspace unavailable")
-      // Adapt to launcher-provided dp; avoid silently displaying clipped amounts.
-      val visible = ((height-38)/if(width<180) 30 else 22).coerceAtLeast(1)
-      val shown = lines.take(visible)
-      views.setTextViewTextSize(R.id.tally_widget_values,TypedValue.COMPLEX_UNIT_SP,if(width<150) 11f else if(width<220) 13f else 15f)
-      views.setTextViewText(R.id.tally_widget_values,shown.joinToString("\n") + if (lines.size>shown.size) "\n+"+(lines.size-shown.size)+" more · resize" else "")
+      val selected = selection.ifEmpty { listOf(0) }
+      val primary = selected.first()
+      val metric = if (values != null) WidgetData.metrics[primary] else ""
+      val amount = if (values != null) values[primary] else if (savedId == null) "Configure Tally" else "Unavailable"
+      views.setTextViewText(R.id.tally_widget_metric,metric)
+      views.setTextViewText(R.id.tally_widget_amount,amount)
+      views.setTextViewTextSize(R.id.tally_widget_amount,TypedValue.COMPLEX_UNIT_SP,if(width<140) 15f else if(width<220) 22f else 28f)
+      val remaining = if(values != null) selected.drop(1).map { WidgetData.metrics[it] + "   " + values[it] } else emptyList()
+      val capacity = ((height-94)/18).coerceIn(0,3)
+      val display = if(remaining.size <= capacity) remaining else if(capacity>0) remaining.take(capacity-1) + "+${remaining.size-capacity+1} more · resize" else emptyList()
+      views.setTextViewText(R.id.tally_widget_values,display.joinToString("\n"))
       val intent = if (workspace == null) android.content.Intent(context,TallyWidgetConfiguration::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id) else context.packageManager.getLaunchIntentForPackage(context.packageName)
       if (intent != null) views.setOnClickPendingIntent(R.id.tally_widget_root,PendingIntent.getActivity(context,id,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
       manager.updateAppWidget(id,views)

@@ -96,6 +96,7 @@ const DEFAULT_ACCOUNT_DETAILS = [
 // --- Types ---
 // Row shape returned by SELECT queries that JOIN categories
 export interface TransactionRow {
+  recurring_origin?: number;
   id: string;
   title: string;
   amount: number;
@@ -190,6 +191,7 @@ export const mapTransactionRow = (row: TransactionRow): Transaction => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deleted: row.is_deleted === 1,
+  recurringOrigin: row.recurring_origin === 1,
 });
 
 const mapAccountRow = (row: AccountRow): Account => ({
@@ -1018,7 +1020,7 @@ export class SQLiteFinanceRepository implements FinanceRepository {
         t.id, t.title, t.amount, t.date, c.name AS category, t.type,
         t.account, t.currency_code, t.currency_symbol, t.currency_name,
         t.notes, t.tags, t.created_by, t.is_deleted,
-        t.created_at, t.updated_at
+        t.created_at, t.updated_at, EXISTS(SELECT 1 FROM recurring_occurrences o WHERE o.transaction_id=t.id AND o.status='confirmed') AS recurring_origin
        FROM transactions t
        JOIN categories c ON t.category_id = c.id AND c.workspace_id = t.workspace_id
        WHERE ${whereClause}
@@ -1196,7 +1198,7 @@ export class SQLiteFinanceRepository implements FinanceRepository {
         t.id, t.title, t.amount, t.date, c.name AS category, t.type,
         t.account, t.currency_code, t.currency_symbol, t.currency_name,
         t.notes, t.tags, t.created_by, t.is_deleted,
-        t.created_at, t.updated_at
+        t.created_at, t.updated_at, EXISTS(SELECT 1 FROM recurring_occurrences o WHERE o.transaction_id=t.id AND o.status='confirmed') AS recurring_origin
        FROM transactions t
        JOIN categories c ON t.category_id = c.id AND c.workspace_id = t.workspace_id
        WHERE t.id = ? AND t.workspace_id = ?`,

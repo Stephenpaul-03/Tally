@@ -1,3 +1,4 @@
+import { TabHeaderTitle, TabHeaderAction } from "./TabHeaderMotion";
 import React from "react";
 import { Keyboard, Pressable, TextInput, View, useWindowDimensions } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -25,8 +26,7 @@ type Controls = {
   rightMiddle?: GestureControlButtonConfig;
   right?: GestureControlButtonConfig;
 };
-export function LedgerTransactionPage({ month, onMonth, entryCount, controlButtons, children, onStyle }: {
-  onStyle: () => void;
+export function LedgerTransactionPage({ month, onMonth, entryCount, controlButtons, children }: {
   month: string;
   onMonth: (month: string) => void;
   entryCount: number;
@@ -113,7 +113,7 @@ export function LedgerTransactionPage({ month, onMonth, entryCount, controlButto
             paddingBottom: 12,
           }}
         >
-          {tablet ? <View style={{ marginHorizontal: -24 }}><TabletTransactionHeading month={month} count={entryCount} onMonth={() => setPicker(true)} onStyle={onStyle} /></View> : <>
+          {tablet ? <View style={{ marginHorizontal: -24 }}><TabletTransactionHeading month={month} count={entryCount} onMonth={() => setPicker(true)} /></View> : <>
           <View
             style={{
               flexDirection: "row",
@@ -122,7 +122,7 @@ export function LedgerTransactionPage({ month, onMonth, entryCount, controlButto
               marginBottom: 14,
             }}
           >
-            <Text
+            <TabHeaderTitle tab="calendar" title="Transactions"
               accessibilityRole="header"
               numberOfLines={1}
               adjustsFontSizeToFit
@@ -131,10 +131,8 @@ export function LedgerTransactionPage({ month, onMonth, entryCount, controlButto
                 flex: 1,
                 color: c.onSurface,
               }}
-            >
-              Transactions
-            </Text>
-            <Pressable
+            />
+            <TabHeaderAction tab="calendar" index={0} count={2}><Pressable
               onPress={() => setPicker(true)}
               accessibilityRole="button"
               accessibilityLabel="Choose transaction month"
@@ -177,9 +175,8 @@ export function LedgerTransactionPage({ month, onMonth, entryCount, controlButto
                 size={16}
                 color={c.onSurfaceVariant}
               />
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Transaction style" onPress={onStyle} style={{width:44,height:44,alignItems:"center",justifyContent:"center"}}><Icon name="view-dashboard-outline" size={21} color={c.primary}/></Pressable>
-            {!sidebar ? <Pressable
+            </Pressable></TabHeaderAction>
+            {!sidebar ? <TabHeaderAction tab="calendar" index={1} count={2}><Pressable
               accessibilityRole="button"
               accessibilityLabel="Settings"
               onPress={() => navigation.navigate("Settings")}
@@ -195,7 +192,7 @@ export function LedgerTransactionPage({ month, onMonth, entryCount, controlButto
                 size={21}
                 color={c.onSurface}
               />
-            </Pressable> : null}
+            </Pressable></TabHeaderAction> : null}
           </View>
           </>}
           <SpotlightTarget id="entry-controls">

@@ -10,7 +10,6 @@ import { separateLedgerTotals } from "@/modules/Main/presentation";
 import { DesignText as Text } from "@/components/DesignText";
 import { MotionItem } from "@/components/animations/Motion";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
-import { TransactionStyleModal } from "@/modules/Settings/Modals/DesignModal";
 import { useMainDesign } from "@/hooks/use-main-design";
 import { SageMainScreen } from "@/modules/Main/SageMainScreen";
 import { AlertModal } from "@/components/alert/AlertModal";
@@ -444,82 +443,26 @@ function FilterInput({
   );
 }
 
-function FilterSelectCard({
-  label,
-  value,
-  placeholder,
-  icon,
-  iconColor,
-  onPress,
-}: {
-  label: string;
-  value?: string | null;
-  placeholder: string;
-  icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
-  iconColor?: string;
-  onPress: () => void;
+function FilterSelectCard({label, value, values, placeholder, icon, iconColor, onPress}: {
+  label: string; value?: string | null; values?: string[]; placeholder: string;
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"]; iconColor?: string; onPress: ()=>void;
 }) {
-  const theme = useTheme<ExtendedMD3Theme>();
-  const resolvedIconColor = iconColor ?? theme.colors.primary;
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label + ", " + (value || placeholder)}
-      onPress={onPress}
-      style={({ pressed }) => [
-        local.filterSelectCard,
-        {
-          flexDirection: "column",
-          alignItems: "stretch",
-          backgroundColor: theme.colors.elevation.level1,
-          ...({
-                minHeight: 76,
-                borderRadius: 24,
-                justifyContent: "space-between",
-                padding: 12,
-                gap: 8,
-              }),
-          opacity: pressed ? 0.72 : 1,
-        },
-      ]}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      {(
-        <CategoryIconBadge icon={icon} color={resolvedIconColor} />
-      )}
-        <Text
-          numberOfLines={1}
-          style={[
-            local.filterSelectLabel,
-            { fontSize: 13, lineHeight: 18 },
-            {
-              color: theme.colors.onSurfaceVariant,
-              flex: 1,
-              minWidth: 0,
-            },
-          ]}
-        >
-          {label}
-        </Text>
-        <MaterialCommunityIcons name="chevron-right" size={18} color={theme.colors.onSurfaceVariant} />
-      </View>
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.78}
-          style={[
-            local.filterSelectValue,
-            { fontSize: 16, lineHeight: 22 },
-            {
-              color: theme.colors.onSurface,
-            },
-          ]}
-        >
-          {value || placeholder}
-        </Text>
-    </Pressable>
-  );
+  const {colors:c} = useTheme<ExtendedMD3Theme>();
+  const selected = values ?? (value ? [value] : []);
+  const [selectionWidth,setSelectionWidth]=React.useState(0);
+  const compact = selected.length>2 || (selected.length===2 && selectionWidth>0 && selected.reduce((sum,item)=>sum+item.length*7+16,32)>selectionWidth);
+  const pills = compact ? [selected[0], "+"+(selected.length-1)] : selected;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label+", "+(selected.join(", ") || placeholder)} onPress={onPress}
+    style={({pressed})=>({flexDirection:"row",alignItems:"center",minHeight:60,borderRadius:24,padding:10,gap:8,backgroundColor:c.elevation.level1,opacity:pressed?0.72:1})}>
+    <View style={{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",gap:8}}>
+      <CategoryIconBadge icon={icon} color={iconColor ?? c.primary}/>
+      <Text numberOfLines={1} style={{flex:1,fontWeight:"700",color:c.onSurface}}>{label}</Text>
+    </View>
+    <View onLayout={event=>setSelectionWidth(event.nativeEvent.layout.width)} style={{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",justifyContent:"flex-end",gap:4}}>
+      {pills.map((pill,index)=><View key={index} style={{flexShrink:1,minWidth:0,backgroundColor:c.surfaceVariant,borderRadius:20,paddingHorizontal:8,paddingVertical:6}}><Text numberOfLines={1} style={{fontSize:12,color:c.onSurface}}>{pill}</Text></View>)}
+      <MaterialCommunityIcons name="chevron-right" size={18} color={c.onSurfaceVariant}/>
+    </View>
+  </Pressable>;
 }
 
 function TransactionBottomSheet({
@@ -866,18 +809,6 @@ function TransactionFiltersModal({
     draftFilters.minAmount || draftFilters.maxAmount
       ? `${draftFilters.minAmount || "0"} - ${draftFilters.maxAmount || "Any"}`
       : "No amount range";
-  const categoryValueLabel =
-    draftFilters.categories.length === 0
-      ? null
-      : draftFilters.categories.length === 1
-        ? draftFilters.categories[0]
-        : `${draftFilters.categories.length} categories`;
-  const accountValueLabel =
-    draftFilters.accounts.length === 0
-      ? null
-      : draftFilters.accounts.length === 1
-        ? draftFilters.accounts[0]
-        : `${draftFilters.accounts.length} accounts`;
   const firstCategory = draftFilters.categories.length === 1 ? draftFilters.categories[0] : "";
   const firstAccount = draftFilters.accounts.length === 1 ? draftFilters.accounts[0] : "";
   const categoryIcon = categoryMeta[firstCategory]?.icon ?? "tag-outline";
@@ -931,7 +862,7 @@ function TransactionFiltersModal({
           <MotionItem active={visible} index={1} style={local.filterChoiceGrid}>
             <FilterSelectCard
               label="Category"
-              value={categoryValueLabel}
+              values={draftFilters.categories}
               placeholder="All Categories"
               icon={categoryIcon}
               iconColor={categoryIconColor}
@@ -939,7 +870,7 @@ function TransactionFiltersModal({
             />
             <FilterSelectCard
               label="Account"
-              value={accountValueLabel}
+              values={draftFilters.accounts}
               placeholder="All Accounts"
               icon={accountIcon}
               iconColor={accountIconColor}
@@ -1401,7 +1332,6 @@ export default function Transactions({
   const [filtersVisible, setFiltersVisible] = React.useState(false);
   const [sortVisible, setSortVisible] = React.useState(false);
   const [groupingVisible, setGroupingVisible] = React.useState(false);
-  const [styleVisible, setStyleVisible] = React.useState(false);
   const groupingDefault = workspaceDefaults.transactionGrouping;
   const groupingWorkspace = activeWorkspace?.id ?? "personal";
   const [groupingOverride, setGroupingOverride] = React.useState<{
@@ -1877,7 +1807,6 @@ export default function Transactions({
             onMonth={(month) => setSelectedDateOverride(`${month}-01`)}
             onAdd={handleAddTransaction}
             onEdit={handleEdit}
-            onStyle={() => setStyleVisible(true)}
             onSort={handleOpenSort}
             onGroup={() => setGroupingVisible(true)}
             onFilter={handleOpenFilters}
@@ -1889,8 +1818,7 @@ export default function Transactions({
             onFold={handleToggleAllDaySections}
             ledgerPage={layouts.transactions === "ledger" ? (
               <LedgerTransactionPage
-                onStyle={() => setStyleVisible(true)}
-                entryCount={monthSections.reduce((count, section) => count + section.transactions.filter(row => !("isDraft" in row)).length, 0)}
+                    entryCount={monthSections.reduce((count, section) => count + section.transactions.filter(row => !("isDraft" in row)).length, 0)}
                 month={selectedMonthKey}
                 onMonth={(month) => setSelectedDateOverride(`${month}-01`)}
                 controlButtons={{
@@ -1954,7 +1882,6 @@ export default function Transactions({
         </TransactionMutationScope>
       </View>
 
-      <TransactionStyleModal visible={styleVisible} onDismiss={() => setStyleVisible(false)} />
       <LazyModalContent visible={isModalOpen}>
         <TransactionModal
           nested={shellActiveTab === "insights"}

@@ -6,7 +6,7 @@ export type RecurringConfig = { enabled: boolean; frequency: Frequency };
 export type RecurringTemplate = {
   id: string; workspaceId: string; sourceTransactionId: string; form: TransactionFormData;
   icon: string; color: string; frequency: Frequency; startDate: string; nextDate: string;
-  paused: boolean; deleted: boolean; createdAt: string; updatedAt: string;
+  autoRecord?: boolean; paused: boolean; deleted: boolean; createdAt: string; updatedAt: string;
 };
 export type RecurringOccurrence = { templateId: string; dueDate: string; status: OccurrenceStatus; transactionId: string | null; resolvedAt: string | null };
 export const REMINDER_WINDOW = { before: 5, after: 5 } as const;

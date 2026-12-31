@@ -191,6 +191,7 @@ function TransactionRowComponent({
               >
                 {ledgerDetails ? meta : [meta, secondaryMetaLabel].filter(Boolean).join(" · ")}
               </RowDateText>
+              {"recurringOrigin" in transaction && transaction.recurringOrigin && <View style={{alignSelf:"flex-start",flexDirection:"row",alignItems:"center",gap:4,paddingHorizontal:7,paddingVertical:3,borderRadius:12,backgroundColor:theme.colors.surfaceVariant}}><MaterialCommunityIcons name="repeat" size={12} color={theme.colors.onSurfaceVariant}/><DesignText style={{fontSize:10,color:theme.colors.onSurfaceVariant}}>Recurring</DesignText></View>}
               {ledgerDetails && <RowDateText numberOfLines={1} style={{ fontSize: 11, color: theme.colors.onSurfaceVariant }}>
                 {secondaryMetaLabel}
               </RowDateText>}

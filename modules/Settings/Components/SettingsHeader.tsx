@@ -30,6 +30,7 @@ type Props = {
   onSearchOpenChange?: (value: boolean) => void;
   searchPlaceholder?: string;
   modal?: boolean;
+  compactTitle?: boolean;
 };
 
 export function SettingsHeader({
@@ -49,6 +50,7 @@ export function SettingsHeader({
   onSearchOpenChange,
   searchPlaceholder,
   modal = false,
+  compactTitle = false,
 }: Props) {
   const theme = useTheme<ExtendedMD3Theme>();
   const embedded = React.useContext(SettingsDetailContext);
@@ -182,7 +184,7 @@ export function SettingsHeader({
           ]}
         />
       )}
-      <View style={[SettingsStyles.headerCenter, embedded && { flexGrow: 1, flexShrink: 0, flexBasis: "auto" }]}>
+      <View style={[SettingsStyles.headerCenter, embedded && { flexGrow: 1, flexShrink: compactTitle ? 1 : 0, flexBasis: compactTitle ? 0 : "auto" }]}>
         {centerContent ? (
           centerContent
         ) : (
@@ -198,8 +200,8 @@ export function SettingsHeader({
                 color: theme.colors.onSurface,
                 ...({
                       fontFamily: "Figtree-800",
-                      fontSize: embedded || !modal ? 36 : 24,
-                      lineHeight: embedded || !modal ? 44 : 32,
+                      fontSize: compactTitle ? 22 : embedded || !modal ? 36 : 24,
+                      lineHeight: compactTitle ? 28 : embedded || !modal ? 44 : 32,
                       letterSpacing: -1,
                     }),
               },

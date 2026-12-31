@@ -1,3 +1,4 @@
+import { useTabBarModePreference } from "@/components/tabbar/TabBarModePreference";
 import React from "react";
 import { Pressable } from "react-native";
 import { FAB, useTheme } from "react-native-paper";
@@ -9,6 +10,7 @@ import { SettingsDetailContext } from "../Layouts/SettingsDetailContext";
 
 export function SettingsAddFab({ label, onPress, fullWidth = false }: { label: string; onPress: () => void; fullWidth?: boolean }) {
   const { colors } = useTheme();
+  const { fabSide } = useTabBarModePreference();
   const { bottom } = useSafeAreaInsets();
   const embedded = React.useContext(SettingsDetailContext);
   if (fullWidth) return (
@@ -24,5 +26,5 @@ export function SettingsAddFab({ label, onPress, fullWidth = false }: { label: s
     </Pressable>
   );
   return <FAB icon="plus" accessibilityLabel={label} onPress={onPress} color={colors.onPrimary}
-    style={{ position: "absolute", right: 18, bottom: Math.max(18, bottom + 8), backgroundColor: colors.primary }} />;
+    style={{ position: "absolute", [fabSide]: 18, bottom: Math.max(18, bottom + 8), backgroundColor: colors.primary }} />;
 }

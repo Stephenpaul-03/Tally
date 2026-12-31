@@ -1,3 +1,7 @@
+import { useAppSelector } from "@/hooks/Redux";
+import { selectActiveWorkspaceId } from "@/modules/Core/Slices/WorkspaceSlice";
+import { useRecurring } from "@/modules/Recurring/useRecurring";
+import { TabHeaderTitle, TabHeaderAction } from "./TabHeaderMotion";
 import { TabletTransactionHeading } from "./TabletTransactionHeading";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { MonthEmptyState } from "@/components/MonthEmptyState";
@@ -81,7 +85,6 @@ type Props = {
   onMonth: (month: string) => void;
   onAdd: () => void;
   onEdit: (id: string) => void;
-  onStyle: () => void;
   onSort: () => void;
   onGroup: () => void;
   onFilter: () => void;
@@ -211,21 +214,18 @@ function ModernTransactionPage(p: Props & { active: boolean }) {
       </View>
     </View>
   );
-  const header = tablet ? <TabletTransactionHeading month={p.month} count={shownRows.length} onMonth={() => setMonthPicker(true)} onStyle={p.onStyle} /> : (
+  const header = tablet ? <TabletTransactionHeading month={p.month} count={shownRows.length} onMonth={() => setMonthPicker(true)} /> : (
     <View style={[s.header, { gap: 0, paddingBottom: 0 }]}>
       <SpotlightTarget id="transaction-heading" enabled={p.active}>
         <View style={s.between}>
-          <Text
+          <TabHeaderTitle tab="calendar" title="Transactions"
             style={[s.headline, { color: c.onSurface, flex: 1 }]}
             numberOfLines={1}
             adjustsFontSizeToFit
-          >
-            Transactions
-          </Text>
-          {button("view-dashboard-outline", "Transaction style", p.onStyle)}
-          {!columns ? button("cog-outline", "Settings", () =>
+          />
+          {!columns ? <TabHeaderAction tab="calendar" index={0} count={1}>{button("cog-outline", "Settings", () =>
             navigation.navigate("Settings"),
-          ) : null}
+          )}</TabHeaderAction> : null}
         </View>
       </SpotlightTarget>
       <Pressable
@@ -403,10 +403,12 @@ function ModernTransactionPage(p: Props & { active: boolean }) {
   );
 }
 export function SageMainScreen(p: Props) {
+  const workspaceId=useAppSelector(selectActiveWorkspaceId);
+  useRecurring(workspaceId);
   const sidebar = useTabletLandscape();
   const tablet = useTabletLayout();
   const { colors: c } = useTheme();
-  const { activeTab, reportTab } = useAppShell();
+  const { activeTab, reportTab, planningPage } = useAppShell();
   const { bottom } = useSafeAreaInsets();
   const reduceMotion = !useMotionEnabled();
   const { hideLabels } = useTabBarModePreference();
@@ -416,18 +418,17 @@ export function SageMainScreen(p: Props) {
   const position = useSharedValue(EXPRESSIVE_TABS.indexOf(activeTab));
   const navigationTarget = useSharedValue(EXPRESSIVE_TABS.indexOf(activeTab));
   const driving = useSharedValue(false);
-  const fabProgress = useSharedValue(activeTab === "calendar" ? 1 : 0);
+  const planningAdd = React.useRef<(()=>void)|null>(null);
+  const registerPlanningAdd = React.useCallback((callback:(()=>void)|null)=>{planningAdd.current=callback;},[]);
+  const fabVisible = activeTab === "calendar" ? !tablet : activeTab === "planning" && planningPage !== "budgets";
+  const fabProgress = useSharedValue(fabVisible ? 1 : 0);
+  const planningFabEnabled=useSharedValue(planningPage!=="budgets");
+  React.useEffect(()=>{planningFabEnabled.value=planningPage!=="budgets";},[planningFabEnabled,planningPage]);
   useAnimatedReaction(
-    () => Math.abs(position.value - 1) < 0.02,
-    (shown, previous) => {
-      if (shown === previous) return;
-      fabProgress.value = withTiming(shown ? 1 : 0, {
-        duration: reduceMotion ? 0 : shown ? 220 : 180,
-        easing: shown ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
-      });
-    },
-    [reduceMotion],
-  );
+    ()=> (Math.abs(position.value)<0.02 && planningFabEnabled.value) || (!tablet && Math.abs(position.value-1)<0.02),
+    (shown,previous)=>{if(shown!==previous) fabProgress.value=withTiming(shown?1:0,{duration:reduceMotion?0:shown?220:180,easing:shown?Easing.out(Easing.cubic):Easing.in(Easing.cubic)});},
+    [tablet,reduceMotion]);
+  const {fabSide} = useTabBarModePreference();
   const fabMotion = useAnimatedStyle(() => ({
     opacity: fabProgress.value,
     transform: [{ translateY: (1 - fabProgress.value) * 28 }],
@@ -563,7 +564,7 @@ export function SageMainScreen(p: Props) {
                       }
                     >
                       {tab === "planning" ? (
-                        <PlanningScreen pagePan={pan} />
+                        <PlanningScreen pagePan={pan} registerAdd={registerPlanningAdd} />
                       ) : tab === "overview" ? (
                         <OverviewScreen active={tab === activeTab} />
                       ) : tab === "insights" ? (
@@ -597,21 +598,20 @@ export function SageMainScreen(p: Props) {
           </View>
         </GestureDetector>
         <Animated.View
-          pointerEvents={!tablet && activeTab === "calendar" ? "box-none" : "none"}
-          accessibilityElementsHidden={tablet || activeTab !== "calendar"}
+          pointerEvents={fabVisible ? "box-none" : "none"}
+          accessibilityElementsHidden={!fabVisible}
           importantForAccessibility={
-            !tablet && activeTab === "calendar" ? "auto" : "no-hide-descendants"
+            fabVisible ? "auto" : "no-hide-descendants"
           }
           style={[
-            { position: "absolute", right: 16, bottom: (showBottomBar ? 92 : 24) + bottom },
+            { position: "absolute", [fabSide]: 16, bottom: (showBottomBar ? 92 : 24) + bottom },
             fabMotion,
-            tablet && { display: "none" },
           ]}
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Add transaction"
-            onPress={p.onAdd}
+            accessibilityLabel={activeTab==="planning" ? planningPage==="goals"?"Add goal":"Add recurring schedule":"Add transaction"}
+            onPress={()=>{if(activeTab==="planning")planningAdd.current?.();else p.onAdd();}}
             style={[
               {
                 flexDirection: "row",
@@ -628,7 +628,7 @@ export function SageMainScreen(p: Props) {
             ]}
           >
             <Icon name="plus" size={24} color={c.onPrimary} />
-            {!hideLabels ? <Text style={{ fontSize: 16, fontWeight: "800", color: c.onPrimary }}>Add</Text> : null}
+            {!hideLabels && activeTab==="calendar" ? <Text style={{ fontSize: 16, fontWeight: "800", color: c.onPrimary }}>Add</Text> : null}
           </Pressable>
         </Animated.View>
         {showBottomBar ? <MainEntrance

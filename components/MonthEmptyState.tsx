@@ -59,7 +59,7 @@ export function MonthEmptyState({ insights = false, filtered = false, active = t
       <Text style={[s.description, { color: c.onSurfaceVariant }]}>
         {filtered ? "Try another search or adjust your filters." : insights
           ? "Add an entry to see this month’s picture take shape."
-          : "Record an income or expense to start tracking this month."}
+          : "Add your first income or expense for this month."}
       </Text>
     </Animated.View>
     {!filtered && (onAdd || onChooseMonth) ? <Animated.View style={s.actions}>
@@ -75,8 +75,8 @@ export function MonthEmptyState({ insights = false, filtered = false, active = t
 }
 const s = StyleSheet.create({
   container: { alignSelf: "center", width: "100%", maxWidth: 360, paddingHorizontal: 20, paddingVertical: 24, alignItems: "center" },
-  expressive: { gap: 24 },
-  illustration: { width: 148, height: 132, alignItems: "center", justifyContent: "center" },
+  expressive: { gap: 16 },
+  illustration: { width: 148, height: 132, transform: [{scale:0.85}], alignItems: "center", justifyContent: "center" },
   backdrop: { position: "absolute", width: 112, height: 104, borderRadius: 40, transform: [{ rotate: "-12deg" }], left: 9, top: 12 },
   expressiveSheet: { width: 104, height: 116, borderTopLeftRadius: 32, borderTopRightRadius: 32, borderBottomRightRadius: 32, borderBottomLeftRadius: 10, alignItems: "center", justifyContent: "center", gap: 9 },
   mark: { position: "absolute", right: 4, bottom: 0, width: 40, height: 40, borderRadius: 16, alignItems: "center", justifyContent: "center" },
@@ -84,7 +84,7 @@ const s = StyleSheet.create({
   rule: { width: 42, height: 3, borderRadius: 2 },
   shortRule: { width: 26, height: 3, borderRadius: 2 },
   copy: { alignItems: "center", gap: 10 },
-  expressiveTitle: { fontSize: 29, lineHeight: 34, letterSpacing: -0.8, fontWeight: "800", textAlign: "center" },
+  expressiveTitle: { fontSize: 25, lineHeight: 30, letterSpacing: -0.8, fontWeight: "800", textAlign: "center" },
   description: { fontFamily: fontFamilies.sansRegular, fontSize: 14, lineHeight: 22, textAlign: "center", maxWidth: 270 },
   actions: { alignItems: "center", gap: 4 },
   expressiveAction: { fontFamily: "Figtree-700", fontWeight: "normal", fontSize: 14 },

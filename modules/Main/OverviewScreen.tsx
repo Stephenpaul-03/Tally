@@ -1,3 +1,4 @@
+import { TabHeaderTitle, TabHeaderAction } from "./TabHeaderMotion";
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Chip, useTheme } from "react-native-paper";
@@ -14,7 +15,6 @@ import { openViewModal } from "@/modules/Core/Slices/TransactionSlice";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
 import { useInsights } from "@/modules/Insights/hooks/useInsights";
 import { monthLabel } from "@/modules/Insights/calculations";
-import { WorkspaceSummaryCard } from "@/modules/Summary/WorkspaceSummaryCard";
 import { workspaceSnapshot } from "@/modules/Summary/snapshot";
 import { TabletCard, TabletMetrics } from "./TabletDashboard";
 import { MonthPickerSheet } from "./MonthPickerSheet";
@@ -46,28 +46,30 @@ function WorkspaceOverview({currency, active}: { currency: string; active: boole
   return <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bar + bottom + 24 }}>
       <MainEntrance style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text accessibilityRole="header" style={{ fontSize: 36, fontWeight: "800", color: c.onSurface }}>Overview</Text>
-        <Chip icon="calendar-month-outline" onPress={() => setPicker(true)}>{monthLabel(a.month)}</Chip>
+        <TabHeaderTitle tab="overview" title="Overview" accessibilityRole="header" style={{ fontSize: 36, fontWeight: "800", color: c.onSurface }}/>
+        <TabHeaderAction tab="overview" index={0} count={1}><Chip icon="calendar-month-outline" onPress={() => setPicker(true)}>{monthLabel(a.month)}</Chip></TabHeaderAction>
       </MainEntrance>
       {a.currencies.length > 1 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{a.currencies.map(code => <Chip key={code} selected={code === a.currency} onPress={() => a.setCurrency(code)}>{code}</Chip>)}</View>}
-      <TabletCard title="Available balance" action="Explore" onAction={() => navigation.navigate("DatabaseSummary", {currency: a.currency})}>
-        <Text style={{ fontSize: 39, fontWeight: "800", color: snapshot.balance < 0 ? c.error : c.primary }} numberOfLines={1} adjustsFontSizeToFit>{money(snapshot.balance)}</Text>
-        <Text style={{ color: c.onSurfaceVariant, fontSize: 12 }}>Recorded net income · All time</Text>
-        <WorkspaceSummaryCard snapshot={snapshot} money={absoluteMoney} minimal contained />
-      </TabletCard>
-      <TabletCard title={monthLabel(a.month)}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Explore all recorded balances" onPress={()=>navigation.navigate("DatabaseSummary",{currency:a.currency})} style={{backgroundColor:c.primaryContainer,borderRadius:32,padding:20,gap:8}}>
+        <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={{fontWeight:"700",color:c.onPrimaryContainer}}>Total recorded balance</Text><Icon name="arrow-top-right" size={22} color={c.onPrimaryContainer}/></View>
+        <Text style={{fontSize:44,fontWeight:"800",letterSpacing:-2,color:c.onPrimaryContainer}} numberOfLines={1} adjustsFontSizeToFit>{money(snapshot.balance)}</Text>
+        <Text style={{fontSize:12,color:c.onPrimaryContainer}}>All time · {a.currency}</Text>
+      </Pressable>
+      <TabletCard title="Cash flow">
         <TabletMetrics compact income={a.data.income} spent={a.data.expense} balance={a.data.remaining} money={absoluteMoney}
           onIncome={() => setDetail({ title: "Income", description: monthLabel(a.month), transactions: a.data.current.filter(row => row.type === "income") })}
           onSpent={() => setDetail({ title: "Expenses", description: monthLabel(a.month), transactions: a.data.current.filter(row => row.type === "expense") })} />
-        <Text style={{ color: c.onSurfaceVariant, fontSize: 12 }}>Balance for this period is income minus expenses.</Text>
+        <View style={{height:12,borderRadius:8,overflow:"hidden",flexDirection:"row",backgroundColor:c.surfaceVariant}}>
+          {a.data.income+a.data.expense>0 && <><View style={{flex:a.data.income,backgroundColor:theme.semantic.income}}/><View style={{flex:a.data.expense,backgroundColor:theme.semantic.expense}}/></>}
+        </View>
       </TabletCard>
       {a.canCompareBudget && <TabletCard title="Remaining budget" action="Manage" onAction={() => { shell.setPlanningPage("budgets"); shell.requestTab("planning"); }}>
         <Text style={{ fontSize: 30, fontWeight: "800", color: a.overallBudget - a.data.expense < 0 ? c.error : c.primary }}>
           {a.overallBudget > 0 ? money(a.overallBudget - a.data.expense) : "Not set"}
         </Text>
-        {a.overallBudget > 0 && <Text style={{ color: c.onSurfaceVariant }}>Of {money(a.overallBudget)} monthly budget</Text>}
+        {a.overallBudget > 0 && <><Text style={{ color: c.onSurfaceVariant }}>Of {money(a.overallBudget)} monthly budget</Text><View style={{height:8,borderRadius:8,backgroundColor:c.surfaceVariant,overflow:"hidden"}}><View style={{height:8,width:`${Math.min(100,100*a.data.expense/a.overallBudget)}%`,backgroundColor:a.data.expense>a.overallBudget?c.error:c.primary}}/></View></>}
       </TabletCard>}
-      {!!accounts.length && <TabletCard title="Accounts · All time">
+      {!!accounts.length && <TabletCard title="Account balances · All time">
         {accounts.map(account => {
           const model = workspaceSnapshot(a.transactions.filter(row => row.account === account), a.currency, currency);
           return <View key={account} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 16, backgroundColor: tonalButtonSurface(theme) }}>

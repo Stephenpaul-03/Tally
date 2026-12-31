@@ -19,7 +19,7 @@ test("empty workspaces have no schedule and template visuals follow the saved ca
   const recurring=source.load('modules/Recurring/repository.ts');
   const {getCategoryIconName,getCategoryColor}=source.load('utils/Helpers.ts');
   assert.equal(recurring.hasRecurringSchedules('personal'),false);
-  assert.deepEqual(await recurring.loadRecurring('personal'),{templates:[],occurrences:[]});
+  assert.deepEqual(await recurring.loadRecurring('personal'),{templates:[],occurrences:[],recorded:[]});
   const category=await source.repo.addCategory('Bills','expense');
   await recurring.createRecurringTemplate('personal',form,'monthly');
   assert.equal(recurring.hasRecurringSchedules('personal'),true);
@@ -226,4 +226,41 @@ test("upgrades a legacy recurring table, preserving occurrences and allowing dai
   assert.deepEqual(state.occurrences.filter(item => item.templateId === id).map(item => item.dueDate).sort(),
     ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05"]);
   assert.equal(monthlyEstimate([{ form, frequency: "daily" }]).INR, form.amount * (365 / 12));
+});
+
+test('automatic schedules are opt-in, record only due entries, and never duplicate manually recorded occurrences',async()=>{
+ const source=repository();
+ try {
+  await source.repo.addCategory('Bills','expense');
+  const r=source.load('modules/Recurring/repository.ts');
+  const id=await r.createRecurringTemplate('personal',{...form,date:'2026-12-01'},'daily',true);
+  const manualId=await r.createRecurringTemplate('personal',{...form,date:'2026-12-01'},'daily');
+  const first=await r.loadRecurring('personal','2026-12-01');
+  assert.equal(first.recorded.length,1);
+  assert.equal(first.recorded[0].date,'2026-12-01');
+  assert.equal(first.recorded[0].recurringOrigin,true);
+  assert.equal(first.occurrences.find(o=>o.templateId===manualId&&o.dueDate==='2026-12-01').status,'pending');
+  await r.confirmRecurring('personal',id,'2026-12-02',{...form,date:'2026-12-01'},false,undefined,'2026-12-01');
+  await r.skipRecurring('personal',id,'2026-12-03','2026-12-01');
+  const [a,b]=await Promise.all([r.loadRecurring('personal','2026-12-04'),r.loadRecurring('personal','2026-12-04')]);
+  assert.equal(a.recorded.length,1);
+  assert.equal(b.recorded[0].id,a.recorded[0].id);
+  assert.equal(a.recorded[0].date,'2026-12-04');
+  assert.equal(count(source),3);
+  assert.ok((await source.repo.getTransactions()).every(tx=>tx.recurringOrigin));
+  assert.equal((await r.loadRecurring('personal','2026-12-04')).recorded.length,0);
+ } finally {source.sqlite.close();}
+});
+test('automatic record failure rolls back both transaction and occurrence',async()=>{
+ const source=repository();
+ try{
+  await source.repo.addCategory('Bills','expense');
+  const r=source.load('modules/Recurring/repository.ts');
+  await r.createRecurringTemplate('personal',{...form,date:'2026-12-01'},'daily',true);
+  source.sqlite.exec("CREATE TRIGGER fail_automatic BEFORE UPDATE ON recurring_occurrences WHEN NEW.status='confirmed' BEGIN SELECT RAISE(ABORT,'storage failure'); END");
+  await assert.rejects(r.loadRecurring('personal','2026-12-01'),/storage failure/);
+  assert.equal(count(source),0);
+  source.sqlite.exec("DROP TRIGGER fail_automatic");
+  assert.equal((await r.loadRecurring('personal','2026-12-01')).recorded.length,1);
+ }finally{source.sqlite.close();}
 });

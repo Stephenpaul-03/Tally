@@ -1,6 +1,7 @@
 import React from "react";
 import { Pressable, View } from "react-native";
 import { useTheme } from "react-native-paper";
+import { AmbientGlow } from "@/components/AmbientGlow";
 import { DesignText as Text } from "@/components/DesignText";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { typography } from "@/theme/typography";
@@ -13,11 +14,12 @@ const PLOT_HEIGHT = 100;
 const CHART_INSET = 5;
 const INACTIVE_OPACITY = 0.24;
 
-export function YearActivityChart({ year, selectedMonth, type, money }: {
+export function YearActivityChart({ year, selectedMonth, type, money, onMonth }: {
   year: YearData;
   selectedMonth: string;
   type: TransactionType;
   money: (amount: number) => string;
+  onMonth: (month: string) => void;
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
   const incomeColor = theme.semantic.income;
@@ -48,17 +50,29 @@ export function YearActivityChart({ year, selectedMonth, type, money }: {
         }));
         const smoothPoints = smoothSeries(points);
         return <React.Fragment key={series}>
+          {active && plotWidth > 0 && smoothPoints.map((point, index) => {
+            const nextX = smoothPoints[index + 1]?.x ?? plotWidth;
+            const stripWidth = Math.max(1, nextX - point.x + 1);
+            return <View key={`fill-${index}`} pointerEvents="none" style={{ position: "absolute",
+              left: point.x, top: point.y, width: stripWidth, height: CHART_INSET + PLOT_HEIGHT - point.y,
+              backgroundColor: withOpacity(color, 0.075) }} />;
+          })}
           {plotWidth > 0 && smoothPoints.slice(1).map((point, index) => {
             const previous = smoothPoints[index];
             const dx = point.x - previous.x;
             const dy = point.y - previous.y;
             const length = Math.sqrt(dx * dx + dy * dy);
             const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-            return <View key={index} pointerEvents="none" style={{ position: "absolute",
-              left: previous.x + dx / 2 - length / 2, top: previous.y + dy / 2 - 1.5,
-              width: length, height: 3,
-              borderRadius: 3, backgroundColor: color, opacity: active ? 0.92 : INACTIVE_OPACITY,
-              transform: [{ rotate: `${angle}deg` }] }} />;
+            const lineStyle = { position: "absolute" as const,
+              left: previous.x + dx / 2 - (length + 4) / 2, top: previous.y + dy / 2 - 2,
+              width: length + 4, height: 4,
+              borderRadius: 4, transform: [{ rotate: `${angle}deg` }] };
+            return <React.Fragment key={index}>
+              {active && <AmbientGlow color={color} blurRadius={12} spreadDistance={1}
+                style={[lineStyle, { backgroundColor: "transparent" }]} />}
+              <View pointerEvents="none" style={[lineStyle, { backgroundColor: color,
+                opacity: active ? 0.96 : INACTIVE_OPACITY }]} />
+            </React.Fragment>;
           })}
         </React.Fragment>;
       })}
@@ -70,10 +84,15 @@ export function YearActivityChart({ year, selectedMonth, type, money }: {
           {row.month === selectedMonth && <View pointerEvents="none" style={{ position: "absolute",
             left: plotWidth > 0 ? (index / width) * plotWidth : 0, top: y + 6, height: CHART_HEIGHT - y - 18,
             width: 1, backgroundColor: theme.colors.outlineVariant, opacity: 0.8 }} />}
-          <View pointerEvents="none" style={{ position: "absolute", left: plotWidth > 0 ? (index / width) * plotWidth : 0,
-            top: y, width: 10, height: 10, marginLeft: -5, marginTop: -3.5, borderRadius: 5,
-            backgroundColor: color, borderWidth: row.month === selectedMonth ? 2 : 0,
-            borderColor: theme.colors.surface, opacity: row.future ? 0.35 : 1 }} />
+          {plotWidth > 0 && <Pressable disabled={row.future} accessibilityRole="button"
+            accessibilityLabel={`Select ${new Date(`${row.month}-01T00:00:00`).toLocaleDateString(undefined, { month: "long" })}`}
+            accessibilityState={{ selected: row.month === selectedMonth, disabled: row.future }}
+            onPress={() => onMonth(row.month)} style={{ position: "absolute", left: (index / width) * plotWidth - 14,
+              top: y - 14, width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>
+            <View pointerEvents="none" style={{ width: 10, height: 10, borderRadius: 5,
+              backgroundColor: color, borderWidth: row.month === selectedMonth ? 2 : 0,
+              borderColor: theme.colors.surface, opacity: row.future ? 0.35 : 1 }} />
+          </Pressable>}
         </React.Fragment>;
       })}
       <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row" }}>
@@ -87,6 +106,13 @@ export function YearActivityChart({ year, selectedMonth, type, money }: {
       </View>
     </View>
   </View>;
+}
+
+function withOpacity(color: string, opacity: number) {
+  const match = color.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i);
+  return match
+    ? `rgba(${parseInt(match[1], 16)}, ${parseInt(match[2], 16)}, ${parseInt(match[3], 16)}, ${opacity})`
+    : color;
 }
 
 export function YearMonthGrid({ year, type, money, height, onMonth }: {

@@ -218,7 +218,8 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
             <Animated.View pointerEvents={view === "activity" ? "auto" : "none"}
               style={[StyleSheet.absoluteFillObject, styles.chartScene, activitySceneStyle]}>
               <View style={styles.yearContent}>
-                <YearActivityChart year={data.year} selectedMonth={insights.month} type={type} money={money} />
+                <YearActivityChart year={data.year} selectedMonth={insights.month} type={type} money={money}
+                  onMonth={insights.setMonth} />
               </View>
             </Animated.View>
           </View>

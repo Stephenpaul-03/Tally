@@ -12,11 +12,12 @@ import { InlineSettingsModalContext } from "../Layouts/SettingsDetailContext";
 
 export type InformationModalProps = { visible: boolean; onDismiss: () => void };
 
-export function InformationModal({ visible, onDismiss, title, children, intro, link, action, primaryIcon = "open-in-new", links = [] }: InformationModalProps & {
+export function InformationModal({ visible, onDismiss, title, children, intro, link, action, primaryIcon = "open-in-new", links = [], sectionPadding = 16 }: InformationModalProps & {
   title: string;
   children?: React.ReactNode;
   intro?: React.ReactNode;
   primaryIcon?: string;
+  sectionPadding?: number;
   link?: string | null;
   action?: string;
   links?: { label: string; url: string; icon: string }[];
@@ -39,7 +40,7 @@ export function InformationModal({ visible, onDismiss, title, children, intro, l
             <SettingsSearchHighlight target={title}>
               <View style={{ borderRadius: 24, backgroundColor: colors.surface, overflow: "hidden" }}>
                 {React.Children.toArray(children).map((section, index) => (
-                  <View key={index} style={[{ padding: 16 }, index > 0 && {
+                  <View key={index} style={[{ padding: sectionPadding }, index > 0 && {
                     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.outlineVariant,
                   }]}>{section}</View>
                 ))}

@@ -317,6 +317,14 @@ export function MainSettingsScreen() {
         onPress: openSecurityModal,
       },
       {
+        id: "experimental-features",
+        icon: "flask-outline",
+        label: "Experimental Features",
+        description: "Preview features in development",
+        keywords: ["labs", "preview", "summary", "transactions", "totals"],
+        onPress: () => openInformation("experimental"),
+      },
+      {
         id: "about",
         icon: "information-outline",
         label: "About",
@@ -581,6 +589,13 @@ export function MainSettingsScreen() {
 
             <SectionLabel entranceIndex={24} label="Others" />
             <SheetCard theme={theme} entranceIndex={25}>
+              <ActionRow
+                icon="flask-outline"
+                label="Experimental Features"
+                description="Preview features in development"
+                onPress={() => openInformation("experimental")}
+                theme={theme}
+              />
               <ActionRow
                 icon="information-outline"
                 label="About"

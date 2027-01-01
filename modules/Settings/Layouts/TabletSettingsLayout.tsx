@@ -31,7 +31,7 @@ import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 const pages = { Categories: CategoriesScreen, Accounts: AccountsScreen, Defaults: DefaultsScreen, Data: DataScreen };
 const modals = { Workspaces: WorkspaceModal, Appearance: AppearanceModal, Interface: InterfaceModal,
   Notifications: NotificationsModal, Security: SecurityModal, About: AboutModal };
-type Destination = keyof typeof pages | keyof typeof modals | "Support" | "Report" | "Suggest";
+type Destination = keyof typeof pages | keyof typeof modals | "Support" | "Report" | "Suggest" | "Experimental";
 type MenuItem = [destination: Destination, label: string, icon: string, description?: string];
 const descriptions: Record<Destination, string> = {
   Workspaces: "Track personal, family, or project budgets",
@@ -46,6 +46,7 @@ const descriptions: Record<Destination, string> = {
   Support: "Help fund future updates",
   Report: "Help improve Tally",
   Suggest: "Share your ideas with us",
+  Experimental: "Preview features in development",
   About: "Version information, developer, privacy policy, and open source licenses",
 };
 const groups: { title: string; index: number; items: MenuItem[] }[] = [
@@ -58,7 +59,8 @@ const groups: { title: string; index: number; items: MenuItem[] }[] = [
     ["Security", "Security", "shield-lock-outline"]] },
   { title: "Support", index: 19, items: [["Support", "Support Development", "heart-outline"],
     ["Report", "Report an Issue", "message-alert-outline"], ["Suggest", "Suggest a Feature", "lightbulb-outline"]] },
-  { title: "Others", index: 24, items: [["About", "About", "information-outline"]] },
+  { title: "Others", index: 24, items: [["Experimental", "Experimental Features", "flask-outline"],
+    ["About", "About", "information-outline"]] },
 ];
 const detailSearchItems: MenuItem[] = [
   ["Appearance", "AMOLED Dark Mode", "theme-light-dark", "True black surfaces in dark mode"],
@@ -69,6 +71,7 @@ const detailSearchItems: MenuItem[] = [
   ["Data", "Create Backup", "cloud-upload-outline", "Export a backup of your data"],
   ["Data", "Restore Backup", "cloud-download-outline", "Import backup files"],
   ["Data", "Delete All Transactions", "trash-can-outline", "Clear transactions"],
+  ["Experimental", "Summary", "clipboard-text-outline", "Experimental workspace summary"],
   ["About", "Version", "information-outline", "View the installed app build"],
 ];
 const DetailStack = createNativeStackNavigator();
@@ -139,6 +142,8 @@ export function TabletSettingsLayout({ initialPage = "Workspaces" }: { initialPa
                 }
                 if (id === "Support" || id === "Report" || id === "Suggest") {
                   setInformationDestination(id === "Support" ? "support" : id === "Report" ? "report" : "request");
+                } else if (id === "Experimental") {
+                  setInformationDestination("experimental");
                 } else setSelected(id);
               }}
                 style={{ minHeight: 72 }} />
@@ -159,7 +164,7 @@ export function TabletSettingsLayout({ initialPage = "Workspaces" }: { initialPa
         </SettingsDetailContext.Provider>
       </SettingsLayoutView>
     </View>
-    {(["support", "report", "request"] as const).map(key => {
+    {(["support", "report", "request", "experimental"] as const).map(key => {
       const Modal = destinationModals[key];
       return <Modal key={key} visible={informationDestination === key} onDismiss={() => setInformationDestination(null)} />;
     })}

@@ -14,6 +14,10 @@ export function CashFlowRing({ expense, income, progress, size, isIncome, onSele
 }) {
   const count = Math.max(expense.length, income.length);
   const empty = (color: string): RingSector => ({ start: 0, sweep: 0, color });
+  const pairs = Array.from({ length: count }, (_, index) => ({
+    from: expense[index] ?? empty(income[index].color),
+    to: income[index] ?? empty(expense[index].color),
+  }));
   return <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={({ nativeEvent: { locationX, locationY } }) => {
     if (Math.abs(progress.value - Number(isIncome)) > 0.01) return;
     const segments = isIncome ? income : expense;
@@ -39,13 +43,53 @@ export function CashFlowRing({ expense, income, progress, size, isIncome, onSele
     if (index >= 0) onSelect(index);
   }}>
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {Array.from({ length: count }, (_, index) => (
-        <RingSlice key={index} size={size} progress={progress}
-          from={expense[index] ?? empty(income[index].color)}
-          to={income[index] ?? empty(expense[index].color)} />
+      {pairs.map(({ from, to }, index) => (
+        <RingLight key={`light:${index}`} size={size} progress={progress} from={from} to={to} />
+      ))}
+      {pairs.map(({ from, to }, index) => (
+        <RingSlice key={index} size={size} progress={progress} from={from} to={to} />
       ))}
     </View>
   </Pressable>;
+}
+
+type SliceProps = { from: RingSector; to: RingSector; progress: SharedValue<number>; size: number };
+
+function RingLight({ from, to, progress, size }: SliceProps) {
+  const samples = Math.max(1, Math.ceil(Math.max(from.sweep, to.sweep) / 22));
+  const radius = size * 0.4425;
+  const light = useDerivedValue(() => {
+    const p = progress.value;
+    return {
+      start: from.start + (to.start - from.start) * p,
+      sweep: from.sweep + (to.sweep - from.sweep) * p,
+      color: interpolateColor(p, [0, 1], [from.color, to.color]),
+    };
+  });
+  return <>{Array.from({ length: samples }, (_, index) => (
+    <LightPoint key={index} fraction={(index + 0.5) / samples} samples={samples} center={size / 2} radius={radius} light={light} />
+  ))}</>;
+}
+
+function LightPoint({ fraction, samples, center, radius, light }: {
+  fraction: number;
+  samples: number;
+  center: number;
+  radius: number;
+  light: SharedValue<{ start: number; sweep: number; color: string }>;
+}) {
+  const style = useAnimatedStyle(() => {
+    const { start, sweep, color } = light.value;
+    const angle = (start + sweep * fraction) * Math.PI / 180;
+    const spread = Math.min(center * 0.12, 4 + sweep * 0.7);
+    return {
+      left: center + Math.sin(angle) * radius - 2,
+      top: center - Math.cos(angle) * radius - 2,
+      opacity: 0.32 * Math.min(1, sweep / (samples * 14)),
+      boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: center * 0.25, spreadDistance: spread, color }],
+    };
+  });
+  return <Animated.View style={[styles.light, style]} />;
 }
 
 function RingSlice({ from, to, progress, size }: {
@@ -88,39 +132,25 @@ function RingSlice({ from, to, progress, size }: {
       borderWidth: slice.value.thickness, borderColor: slice.value.color, opacity: slice.value.opacity,
     };
   });
-  const outerGlow = useAnimatedStyle(() => arcGlow(slice.value, size, 7, 0.08));
-  const innerGlow = useAnimatedStyle(() => arcGlow(slice.value, size, 3.5, 0.15));
   const leading = useAnimatedStyle(() => capStyle(slice.value, radius, half, false));
   const trailing = useAnimatedStyle(() => capStyle(slice.value, radius, half, true));
-  const leadingGlow = useAnimatedStyle(() => capStyle(slice.value, radius, half, false, 6));
-  const trailingGlow = useAnimatedStyle(() => capStyle(slice.value, radius, half, true, 6));
   const fullRing = useAnimatedStyle(() => ({
     opacity: slice.value.full ? 1 : 0,
     borderColor: slice.value.color,
   }));
-  const fullGlow = useAnimatedStyle(() => ({
-    opacity: slice.value.full ? 0.14 : 0,
-    borderColor: slice.value.color,
-  }));
   return <>
-    <Animated.View style={[{ position: "absolute", top: -4, left: -4, width: size + 8, height: size + 8,
-      borderRadius: half + 4, borderWidth: stroke + 8 }, fullGlow]} />
     <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: half, borderWidth: stroke }, fullRing]} />
     {[[first, clipFirst], [second, clipSecond]].map(([rotation, clip], index) => (
       <Animated.View key={index} style={[StyleSheet.absoluteFill, rotation]}>
         <View style={{ position: "absolute", left: half, width: half, height: size, overflow: "hidden" }}>
           <Animated.View style={[{ position: "absolute", left: -half, width: size, height: size }, clip]}>
             <View style={{ position: "absolute", left: half, width: half, height: size, overflow: "hidden" }}>
-              <Animated.View style={outerGlow} />
-              <Animated.View style={innerGlow} />
               <Animated.View style={[{ position: "absolute", borderRadius: half }, paint]} />
             </View>
           </Animated.View>
         </View>
       </Animated.View>
     ))}
-    <Animated.View style={[styles.cap, leadingGlow]} />
-    <Animated.View style={[styles.cap, trailingGlow]} />
     <Animated.View style={[styles.cap, leading]} />
     <Animated.View style={[styles.cap, trailing]} />
   </>;
@@ -136,25 +166,18 @@ function sliceGeometry(start: number, total: number, stroke: number, radius: num
 }
 
 function capStyle(slice: { angle: number; sweep: number; thickness: number; color: string; opacity: number; full: boolean },
-  radius: number, center: number, end: boolean, spread = 0) {
+  radius: number, center: number, end: boolean) {
   "worklet";
   const angle = (slice.angle + (end ? slice.sweep : 0)) * Math.PI / 180;
-  const r = slice.thickness / 2 + spread;
+  const r = slice.thickness / 2;
   return {
     width: r * 2, height: r * 2, borderRadius: r,
     left: center + Math.sin(angle) * radius - r, top: center - Math.cos(angle) * radius - r,
-    backgroundColor: slice.color, opacity: slice.full ? 0 : slice.opacity * (spread > 0 ? 0.13 : 1),
+    backgroundColor: slice.color, opacity: slice.full ? 0 : slice.opacity,
   };
 }
 
-function arcGlow(slice: { thickness: number; color: string; opacity: number }, size: number, spread: number, alpha: number) {
-  "worklet";
-  const inset = (size * 0.115 - slice.thickness) / 2 - spread;
-  return {
-    position: "absolute" as const, width: size - inset * 2, height: size - inset * 2,
-    top: inset, left: inset - size / 2, borderRadius: size / 2 - inset,
-    borderWidth: slice.thickness + spread * 2, borderColor: slice.color, opacity: slice.opacity * alpha,
-  };
-}
-
-const styles = StyleSheet.create({ cap: { position: "absolute" } });
+const styles = StyleSheet.create({
+  cap: { position: "absolute" },
+  light: { position: "absolute", width: 4, height: 4, borderRadius: 2 },
+});

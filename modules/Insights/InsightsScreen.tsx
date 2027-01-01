@@ -70,8 +70,6 @@ import { formatInsightAmount } from "./Utils";
 
 type Panel = "months" | "share";
 
-const SHOW_INSIGHTS_CARDS = false;
-
 type InsightsProps = {
   pagePan?: ReturnType<typeof Gesture.Pan>;
   initialMonth?: string;
@@ -611,7 +609,7 @@ function WorkspaceInsights({
             }}
           />
         ) : null}
-        {SHOW_INSIGHTS_CARDS && <Animated.View
+        <Animated.View
           pointerEvents={expanded ? "auto" : "none"}
           accessibilityElementsHidden={!expanded}
           importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
@@ -725,7 +723,7 @@ function WorkspaceInsights({
           </TabletCardGrid>}
           {activeTab === "insights" && <CustomRangeCard transactions={a.transactions} currency={a.currency} fallbackCurrency={workspaceCurrency} month={a.month} money={money}
             icons={a.icons} colors={a.colors} onSelect={(group,type,description)=>setDetail({ title:group.name, description, transactions:group.transactions, categoryType:type })} />}
-        </Animated.View>}
+        </Animated.View>
       </ScrollView>
       {details}
       <InsightsReportSheet insights={a} visible={panel === "share"} onClose={closeSheet} />

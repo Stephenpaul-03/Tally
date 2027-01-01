@@ -1,0 +1,98 @@
+import React from "react";
+import { StyleSheet, View } from "react-native";
+import Animated, { interpolateColor, useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
+
+export type RingSector = { start: number; sweep: number; color: string };
+
+export function CashFlowRing({ expense, income, progress, size }: {
+  expense: RingSector[];
+  income: RingSector[];
+  progress: SharedValue<number>;
+  size: number;
+}) {
+  const count = Math.max(expense.length, income.length);
+  const empty = (color: string): RingSector => ({ start: 0, sweep: 0, color });
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    {Array.from({ length: count }, (_, index) => (
+      <RingSlice key={index} size={size} progress={progress}
+        from={expense[index] ?? empty(income[index].color)}
+        to={income[index] ?? empty(expense[index].color)} />
+    ))}
+  </View>;
+}
+
+function RingSlice({ from, to, progress, size }: {
+  from: RingSector;
+  to: RingSector;
+  progress: SharedValue<number>;
+  size: number;
+}) {
+  const half = size / 2;
+  const stroke = size * 0.115;
+  const radius = half - stroke / 2;
+  const slice = useDerivedValue(() => {
+    const p = progress.value;
+    const total = from.sweep + (to.sweep - from.sweep) * p;
+    const full = total > 359.99;
+    const inset = full ? 0 : Math.min(10, total * 0.4);
+    const capAngle = Math.max(0, inset - Math.min(1.25, inset * 0.25));
+    const thickness = full ? stroke : Math.min(stroke, 2 * radius * Math.sin(capAngle * Math.PI / 180));
+    return {
+      angle: from.start + (to.start - from.start) * p + inset,
+      sweep: total - 2 * inset,
+      thickness,
+      color: interpolateColor(p, [0, 1], [from.color, to.color]),
+      opacity: Math.min(1, total / 6),
+      full,
+    };
+  });
+  const first = useAnimatedStyle(() => ({ transform: [{ rotate: `${slice.value.angle}deg` }] }));
+  const second = useAnimatedStyle(() => ({
+    opacity: slice.value.sweep > 180 ? 1 : 0,
+    transform: [{ rotate: `${slice.value.angle + 180}deg` }],
+  }));
+  const clipFirst = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${Math.min(slice.value.sweep, 180) - 180}deg` }],
+  }));
+  const clipSecond = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${Math.max(0, slice.value.sweep - 180) - 180}deg` }],
+  }));
+  const paint = useAnimatedStyle(() => {
+    const inset = (stroke - slice.value.thickness) / 2;
+    return {
+      width: size - inset * 2, height: size - inset * 2, top: inset, left: inset - half,
+      borderWidth: slice.value.thickness, borderColor: slice.value.color, opacity: slice.value.opacity,
+    };
+  });
+  const leading = useAnimatedStyle(() => capStyle(slice.value, radius, half, false));
+  const trailing = useAnimatedStyle(() => capStyle(slice.value, radius, half, true));
+  return <>
+    {[[first, clipFirst], [second, clipSecond]].map(([rotation, clip], index) => (
+      <Animated.View key={index} style={[StyleSheet.absoluteFill, rotation]}>
+        <View style={{ position: "absolute", left: half, width: half, height: size, overflow: "hidden" }}>
+          <Animated.View style={[{ position: "absolute", left: -half, width: size, height: size }, clip]}>
+            <View style={{ position: "absolute", left: half, width: half, height: size, overflow: "hidden" }}>
+              <Animated.View style={[{ position: "absolute", borderRadius: half }, paint]} />
+            </View>
+          </Animated.View>
+        </View>
+      </Animated.View>
+    ))}
+    <Animated.View style={[styles.cap, leading]} />
+    <Animated.View style={[styles.cap, trailing]} />
+  </>;
+}
+
+function capStyle(slice: { angle: number; sweep: number; thickness: number; color: string; opacity: number; full: boolean },
+  radius: number, center: number, end: boolean) {
+  "worklet";
+  const angle = (slice.angle + (end ? slice.sweep : 0)) * Math.PI / 180;
+  const r = slice.thickness / 2;
+  return {
+    width: slice.thickness, height: slice.thickness, borderRadius: r,
+    left: center + Math.sin(angle) * radius - r, top: center - Math.cos(angle) * radius - r,
+    backgroundColor: slice.color, opacity: slice.full ? 0 : slice.opacity,
+  };
+}
+
+const styles = StyleSheet.create({ cap: { position: "absolute" } });

@@ -1,0 +1,258 @@
+import React from "react";
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import type { Gesture } from "react-native-gesture-handler";
+import { useTheme } from "react-native-paper";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import { DesignText as Text } from "@/components/DesignText";
+import { TypeToggle } from "@/components/TypeToggle";
+import { useMotionEnabled } from "@/components/animations/Motion";
+import { useTabBarHeight } from "@/components/tabbar/TabBarContext";
+import { useTypeToggleMotion } from "@/components/useTypeToggleMotion";
+import { useAppDispatch } from "@/hooks/Redux";
+import { openViewModal } from "@/modules/Core/Slices/TransactionSlice";
+import { colorTreatment } from "@/theme/colorTreatment";
+import { getCategoryColor } from "@/utils/Helpers";
+import type { TransactionType } from "@/utils/Types";
+import { calculateInsights, type Group } from "../calculations";
+import { useInsights } from "../hooks/useInsights";
+import { DetailsSheet, type Detail } from "../sheets/DetailsSheet";
+import { spendingRingSegments } from "../spendingRingModel";
+import { formatInsightAmount } from "../Utils";
+import { CashFlowRing, type RingSector } from "./CashFlowRing";
+
+type LegendItem = {
+  id: string;
+  label: string;
+  amount: number;
+  color: string;
+  groups: Group[];
+};
+
+const TYPES = ["expense", "income"] as const;
+
+export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, initialMonth, pagePan }: {
+  workspaceCurrency: string;
+  month?: string;
+  onMonthChange?: (month: string) => void;
+  initialMonth?: string;
+  pagePan?: ReturnType<typeof Gesture.Pan>;
+}) {
+  const insights = useInsights(workspaceCurrency, true, { month, onMonthChange });
+  const { data, currency, colors: categoryColors } = insights;
+  const theme = useTheme();
+  const dispatch = useAppDispatch();
+  const tabBarHeight = useTabBarHeight();
+  const { bottom } = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  const [{ width, height }, setViewport] = React.useState({ width: 0, height: 0 });
+  const [type, setType] = React.useState<TransactionType>("expense");
+  const [detail, setDetail] = React.useState<Detail | null>(null);
+  const enabled = useMotionEnabled();
+  const toggle = useTypeToggleMotion(type, setType, 440);
+  const legendProgress = useSharedValue(0);
+  const setMonth = insights.setMonth;
+  React.useEffect(() => {
+    if (initialMonth) setMonth(initialMonth);
+  }, [initialMonth]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => {
+    legendProgress.value = withTiming(type === "income" ? 1 : 0, {
+      duration: enabled ? 620 : 0, easing: Easing.linear,
+    });
+  }, [type, enabled, legendProgress]);
+
+  const rowHeight = Math.max(40, Math.ceil(27 * fontScale));
+  const maxRows = Math.max(1, Math.min(4, Math.floor((height - 192) / rowHeight)));
+  const maxItems = maxRows * 2;
+  const palette = (color: string) => colorTreatment(color, theme.dark, false, theme.colors.background).foregroundColor;
+  const itemsFor = (direction: TransactionType, groups: Group[]) => {
+    const segments = spendingRingSegments(groups);
+    const direct = segments.length > maxItems ? maxItems - 1 : maxItems;
+    const rows = segments.slice(0, direct).map(({ label, amount, group }): LegendItem => ({
+      id: `category:${label}`, label, amount, groups: [group],
+      color: palette(getCategoryColor(label, direction, categoryColors)),
+    }));
+    if (segments.length > direct) {
+      const rest = segments.slice(direct);
+      rows.push({ id: "other", label: "Other", amount: rest.reduce((sum, item) => sum + item.amount, 0),
+        color: theme.colors.onSurfaceVariant, groups: rest.map(item => item.group) });
+    }
+    return rows;
+  };
+  const expense = itemsFor("expense", data.expenseCategories);
+  const income = itemsFor("income", data.incomeCategories);
+  const rows = Math.ceil(Math.max(expense.length, income.length, 1) / 2);
+  const diameter = Math.max(1, Math.min(320, width - 44,
+    height - rows * rowHeight - 104 - (insights.currencies.length > 1 ? 44 : 0)));
+  const money = (amount: number) => formatInsightAmount(amount, currency);
+  const openItem = (item: LegendItem, direction: TransactionType) => {
+    const category = item.id === "other" ? undefined : item.groups[0];
+    const budget = category && direction === "expense" && insights.canCompareBudget
+      ? insights.categoryBudgets[category.name] ?? 0 : 0;
+    const trend = category ? calculateInsights(
+      insights.transactions.filter(row => row.category === category.name && row.type === direction),
+      insights.month, currency, workspaceCurrency, insights.matchedDays, new Date(), insights.comparisonMonth ?? undefined,
+    ).trend : undefined;
+    setDetail({
+      title: item.label,
+      description: data.periodLabel,
+      transactions: item.groups.flatMap(group => group.transactions),
+      categoryType: direction,
+      summary: { label: direction === "expense" ? "Spending recorded" : "Income recorded", value: money(item.amount) },
+      budget: budget > 0 && Number.isFinite(budget) ? { amount: budget, spent: item.amount } : undefined,
+      trend,
+    });
+  };
+
+  const pages = [
+    <View key="cash-flow" style={[styles.flow, { height }]}>
+      <View style={styles.toggle}>
+        <TypeToggle value={type} motion={toggle} pagePan={pagePan} radius={24} />
+      </View>
+      {insights.currencies.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.currencyPicker}
+          contentContainerStyle={styles.currencyOptions}>
+          {insights.currencies.map(code => (
+            <Pressable key={code} accessibilityRole="button" accessibilityState={{ selected: currency === code }}
+              onPress={() => insights.setCurrency(code)} style={[styles.currency,
+                { backgroundColor: currency === code ? theme.colors.primaryContainer : theme.colors.surface }]}>
+              <Text style={{ color: currency === code ? theme.colors.onPrimaryContainer : theme.colors.onSurface }}>{code}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+      <View style={styles.chart}>
+        <View style={[styles.ring, { width: diameter, height: diameter }]}>
+          <CashFlowRing expense={sectors(expense)} income={sectors(income)} progress={toggle.progress} size={diameter} />
+          <RingTotal direction="expense" value={money(data.expense)} size={diameter} progress={toggle.progress} active={type === "expense"} />
+          <RingTotal direction="income" value={money(data.income)} size={diameter} progress={toggle.progress} active={type === "income"} />
+        </View>
+      </View>
+      <View style={[styles.legend, { height: rows * rowHeight }]}>
+        {TYPES.map(direction => (
+          <Legend key={direction} direction={direction} active={direction === type}
+            items={direction === "expense" ? expense : income} rowHeight={rowHeight} money={money}
+            progress={legendProgress} onSelect={item => openItem(item, direction)} />
+        ))}
+      </View>
+    </View>,
+  ];
+
+  return <View style={[styles.viewport, { marginBottom: tabBarHeight + bottom }]}
+    onLayout={({ nativeEvent: { layout } }) => setViewport(previous =>
+      previous.height === layout.height && previous.width === layout.width ? previous : { height: layout.height, width: layout.width })}>
+    {height > 0 && (
+      <ScrollView pagingEnabled scrollEnabled={pages.length > 1} bounces={false} overScrollMode="never"
+        showsVerticalScrollIndicator={false}>
+        {pages}
+      </ScrollView>
+    )}
+    <DetailsSheet detail={detail} onClose={() => setDetail(null)} money={money}
+      onTransaction={id => dispatch(openViewModal(id))} />
+  </View>;
+}
+
+function sectors(items: LegendItem[]): RingSector[] {
+  const total = items.reduce((sum, item) => sum + item.amount, 0);
+  let start = 0;
+  return items.map(({ amount, color }) => {
+    const sweep = total > 0 ? amount / total * 360 : 0;
+    const slice = { start, sweep, color };
+    start += sweep;
+    return slice;
+  });
+}
+
+function RingTotal({ direction, value, size, progress, active }: {
+  direction: TransactionType;
+  value: string;
+  size: number;
+  progress: SharedValue<number>;
+  active: boolean;
+}) {
+  const { colors } = useTheme();
+  const style = useAnimatedStyle(() => ({ opacity: direction === "income" ? progress.value : 1 - progress.value }));
+  return <Animated.View pointerEvents="none" accessible={active} accessibilityElementsHidden={!active}
+    importantForAccessibility={active ? "yes" : "no-hide-descendants"}
+    accessibilityLabel={`${direction === "expense" ? "Total spent" : "Total income"}, ${value}`}
+    style={[styles.total, style]}>
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
+      style={{ maxWidth: size * 0.66, fontSize: Math.min(50, size * 0.17), fontWeight: "800", color: colors.onSurface }}>{value}</Text>
+  </Animated.View>;
+}
+
+function Legend({ direction, items, active, rowHeight, money, progress, onSelect }: {
+  direction: TransactionType;
+  items: LegendItem[];
+  active: boolean;
+  rowHeight: number;
+  money: (amount: number) => string;
+  progress: SharedValue<number>;
+  onSelect: (item: LegendItem) => void;
+}) {
+  const { colors } = useTheme();
+  return <View style={[StyleSheet.absoluteFill, !items.length && styles.emptyLegend]}
+    pointerEvents={active ? "auto" : "none"} accessibilityElementsHidden={!active}
+    importantForAccessibility={active ? "auto" : "no-hide-descendants"}>
+    {items.length === 0 ? (
+      <LegendFlip income={direction === "income"} index={0} progress={progress}>
+        <Text style={[styles.emptyText, { color: colors.onSurfaceVariant }]}>
+          {direction === "expense" ? "No spending recorded" : "No income recorded"}
+        </Text>
+      </LegendFlip>
+    ) : (
+      <View style={styles.legendGrid}>
+        {items.map((item, index) => (
+          <View key={item.id} style={{ width: "50%", height: rowHeight, paddingHorizontal: 5 }}>
+            <LegendFlip income={direction === "income"} index={index} progress={progress}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`${item.label}, ${money(item.amount)}`}
+                onPress={() => onSelect(item)} style={({ pressed }) => [styles.legendRow, { minHeight: rowHeight, opacity: pressed ? 0.6 : 1 }]}>
+                <View style={[styles.dot, { backgroundColor: item.color }]} />
+                <Text numberOfLines={1} style={[styles.legendName, { color: colors.onSurfaceVariant }]}>{item.label}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
+                  style={[styles.legendAmount, { color: colors.onSurface }]}>{money(item.amount)}</Text>
+              </Pressable>
+            </LegendFlip>
+          </View>
+        ))}
+      </View>
+    )}
+  </View>;
+}
+
+function LegendFlip({ income, index, progress, children }: {
+  income: boolean;
+  index: number;
+  progress: SharedValue<number>;
+  children: React.ReactNode;
+}) {
+  const style = useAnimatedStyle(() => {
+    const start = (income ? 0.49 : 0) + index * 0.045;
+    const phase = Math.max(0, Math.min(1, (progress.value - start) / 0.19));
+    return {
+      opacity: income ? phase : 1 - phase,
+      transform: [{ perspective: 300 }, { rotateX: `${income ? 75 * (1 - phase) : -75 * phase}deg` }],
+    };
+  });
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
+
+const styles = StyleSheet.create({
+  viewport: { flex: 1, minHeight: 0 },
+  flow: { width: "100%", maxWidth: 720, alignSelf: "center", alignItems: "center", paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14 },
+  toggle: { width: "100%", maxWidth: 250 },
+  currencyPicker: { flexGrow: 0, maxHeight: 38, marginTop: 6 },
+  currencyOptions: { alignItems: "center", gap: 6 },
+  currency: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },
+  chart: { flex: 1, minHeight: 0, justifyContent: "center" },
+  ring: { justifyContent: "center", alignItems: "center" },
+  total: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
+  legend: { width: "100%", maxWidth: 510 },
+  legendGrid: { flexDirection: "row", flexWrap: "wrap" },
+  legendRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  legendName: { flex: 1, minWidth: 0, fontSize: 12 },
+  legendAmount: { maxWidth: "48%", fontSize: 12, fontWeight: "700" },
+  emptyLegend: { alignItems: "center", justifyContent: "center" },
+  emptyText: { fontSize: 14, textAlign: "center" },
+});

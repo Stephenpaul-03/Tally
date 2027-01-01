@@ -67,6 +67,7 @@ import { useInsights } from "./hooks/useInsights";
 import { MonthPickerSheet } from "@/modules/Main/MonthPickerSheet";
 import { DetailsSheet, type Detail } from "./sheets/DetailsSheet";
 import { formatInsightAmount } from "./Utils";
+import { InsightsCarousel } from "./components/InsightsCarousel";
 
 type Panel = "months" | "share";
 
@@ -79,6 +80,12 @@ type InsightsProps = {
   onMonthChange?: (month: string) => void;
 };
 export function InsightsScreen(props: InsightsProps = {}) {
+  const workspace = useAppSelector(selectActiveWorkspace);
+  if (!workspace) return null;
+  return <InsightsCarousel key={workspace.id} {...props} workspaceCurrency={workspace.currencyCode} />;
+}
+
+export function LegacyInsightsScreen(props: InsightsProps = {}) {
   const workspace = useAppSelector(selectActiveWorkspace);
   const simple = false;
   if (!workspace) return null;

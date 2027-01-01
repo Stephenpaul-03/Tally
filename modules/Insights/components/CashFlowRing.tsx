@@ -88,25 +88,39 @@ function RingSlice({ from, to, progress, size }: {
       borderWidth: slice.value.thickness, borderColor: slice.value.color, opacity: slice.value.opacity,
     };
   });
+  const outerGlow = useAnimatedStyle(() => arcGlow(slice.value, size, 7, 0.08));
+  const innerGlow = useAnimatedStyle(() => arcGlow(slice.value, size, 3.5, 0.15));
   const leading = useAnimatedStyle(() => capStyle(slice.value, radius, half, false));
   const trailing = useAnimatedStyle(() => capStyle(slice.value, radius, half, true));
+  const leadingGlow = useAnimatedStyle(() => capStyle(slice.value, radius, half, false, 6));
+  const trailingGlow = useAnimatedStyle(() => capStyle(slice.value, radius, half, true, 6));
   const fullRing = useAnimatedStyle(() => ({
     opacity: slice.value.full ? 1 : 0,
     borderColor: slice.value.color,
   }));
+  const fullGlow = useAnimatedStyle(() => ({
+    opacity: slice.value.full ? 0.14 : 0,
+    borderColor: slice.value.color,
+  }));
   return <>
+    <Animated.View style={[{ position: "absolute", top: -4, left: -4, width: size + 8, height: size + 8,
+      borderRadius: half + 4, borderWidth: stroke + 8 }, fullGlow]} />
     <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: half, borderWidth: stroke }, fullRing]} />
     {[[first, clipFirst], [second, clipSecond]].map(([rotation, clip], index) => (
       <Animated.View key={index} style={[StyleSheet.absoluteFill, rotation]}>
         <View style={{ position: "absolute", left: half, width: half, height: size, overflow: "hidden" }}>
           <Animated.View style={[{ position: "absolute", left: -half, width: size, height: size }, clip]}>
             <View style={{ position: "absolute", left: half, width: half, height: size, overflow: "hidden" }}>
+              <Animated.View style={outerGlow} />
+              <Animated.View style={innerGlow} />
               <Animated.View style={[{ position: "absolute", borderRadius: half }, paint]} />
             </View>
           </Animated.View>
         </View>
       </Animated.View>
     ))}
+    <Animated.View style={[styles.cap, leadingGlow]} />
+    <Animated.View style={[styles.cap, trailingGlow]} />
     <Animated.View style={[styles.cap, leading]} />
     <Animated.View style={[styles.cap, trailing]} />
   </>;
@@ -122,14 +136,24 @@ function sliceGeometry(start: number, total: number, stroke: number, radius: num
 }
 
 function capStyle(slice: { angle: number; sweep: number; thickness: number; color: string; opacity: number; full: boolean },
-  radius: number, center: number, end: boolean) {
+  radius: number, center: number, end: boolean, spread = 0) {
   "worklet";
   const angle = (slice.angle + (end ? slice.sweep : 0)) * Math.PI / 180;
-  const r = slice.thickness / 2;
+  const r = slice.thickness / 2 + spread;
   return {
-    width: slice.thickness, height: slice.thickness, borderRadius: r,
+    width: r * 2, height: r * 2, borderRadius: r,
     left: center + Math.sin(angle) * radius - r, top: center - Math.cos(angle) * radius - r,
-    backgroundColor: slice.color, opacity: slice.full ? 0 : slice.opacity,
+    backgroundColor: slice.color, opacity: slice.full ? 0 : slice.opacity * (spread > 0 ? 0.13 : 1),
+  };
+}
+
+function arcGlow(slice: { thickness: number; color: string; opacity: number }, size: number, spread: number, alpha: number) {
+  "worklet";
+  const inset = (size * 0.115 - slice.thickness) / 2 - spread;
+  return {
+    position: "absolute" as const, width: size - inset * 2, height: size - inset * 2,
+    top: inset, left: inset - size / 2, borderRadius: size / 2 - inset,
+    borderWidth: slice.thickness + spread * 2, borderColor: slice.color, opacity: slice.opacity * alpha,
   };
 }
 

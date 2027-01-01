@@ -173,6 +173,7 @@ export function calculateInsights(
     comparisonMonth: previousMonth,
     income: incomeTotal,
     expense: expenseTotal,
+    dailyAverageSpend: expenseTotal / Math.max(1, elapsed),
     ...incomePosition(incomeTotal, expenseTotal),
     year: {
       label: year,

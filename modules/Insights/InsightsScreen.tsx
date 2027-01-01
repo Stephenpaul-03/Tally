@@ -7,7 +7,6 @@ import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { InsightsLayoutContext } from "./components/InsightsLayoutContext";
 import { useTabletLandscape } from "@/hooks/use-tablet-landscape";
 import { TabletCardGrid } from "@/components/TabletCardGrid";
-import { useQuickShareInsights } from "@/hooks/use-quickshare-insights";
 import { ClassicSpending } from "./components/ClassicSpending";
 import { Gesture } from "react-native-gesture-handler";
 import { useNavigation } from "@react-navigation/native";
@@ -16,8 +15,7 @@ import type { RootParamList } from "@/navigation/types";
 import { TonalSummaryTile } from "./components/TonalSummaryTile";
 import { categoryTone } from "@/theme/sage";
 import { ActivityTypeToggle } from "./components/ActivityTypeToggle";
-import { ShareInsightsSheet } from "./sheets/ShareInsightsSheet";
-import { reportComparisonMode, reportDetailKey } from "./reportSelection";
+import { InsightsReportSheet } from "./sheets/InsightsReportSheet";
 import { dailyActivityDetail } from "./dailyActivityDetail";
 import { useAppShell } from "@/components/AppShellContext";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
@@ -71,6 +69,8 @@ import { DetailsSheet, type Detail } from "./sheets/DetailsSheet";
 import { formatInsightAmount } from "./Utils";
 
 type Panel = "months" | "share";
+
+const SHOW_INSIGHTS_CARDS = false;
 
 type InsightsProps = {
   pagePan?: ReturnType<typeof Gesture.Pan>;
@@ -167,65 +167,6 @@ function WorkspaceInsights({
     return () => registerControls?.([]);
   }, [registerControls]);
   const money = (value: number) => formatInsightAmount(value, a.currency);
-  const reportWorkspace = useAppSelector(selectActiveWorkspace);
-  const reportSummary = React.useMemo(
-    () => ({
-      incomeTotal: a.data.income,
-      expenseTotal: a.data.expense,
-      balanceInHand: a.data.remaining,
-      fullExpenseBreakdown: a.data.expenseCategories
-        .filter((g) => g.count > 0)
-        .map((g) => ({
-          category: g.name,
-          amount: g.amount,
-          color: getCategoryColor(g.name, "expense", a.colors),
-        })),
-      fullIncomeBreakdown: a.data.incomeCategories
-        .filter((g) => g.count > 0)
-        .map((g) => ({
-          category: g.name,
-          amount: g.amount,
-          color: getCategoryColor(g.name, "income", a.colors),
-        })),
-    }),
-    [a.data, a.colors],
-  );
-  const reportExpenseComparison = React.useMemo(
-    () =>
-      a.data.expenseCategories.map((g) => ({
-        category: g.name,
-        currentAmount: g.amount,
-        previousAmount: g.previous,
-      })),
-    [a.data.expenseCategories],
-  );
-  const reportIncomeComparison = React.useMemo(
-    () =>
-      a.data.incomeCategories.map((g) => ({
-        category: g.name,
-        currentAmount: g.amount,
-        previousAmount: g.previous,
-      })),
-    [a.data.incomeCategories],
-  );
-  const report = useQuickShareInsights(
-    reportSummary,
-    monthLabel(a.month),
-    monthLabel(a.data.comparisonMonth),
-    reportWorkspace?.name,
-    a.currency,
-    reportWorkspace?.currencyCode === a.currency
-      ? reportWorkspace.currencySymbol
-      : formatInsightAmount(0, a.currency).replace(/[\d.,\s]/g, ""),
-    reportExpenseComparison,
-    reportIncomeComparison,
-    a.canCompareBudget ? a.overallBudget : undefined,
-    a.canCompareBudget ? a.categoryBudgets : undefined,
-    undefined,
-    a.data.comparisonDescription,
-    { accounts: a.data.accounts.filter(account => account.transactions.length > 0), transactions: a.data.current },
-  );
-
   const hasEntries = a.data.current.length > 0;
   const hasYearEntries = a.data.year.months.some(
     (row) => row.incomeCount || row.expenseCount,
@@ -670,7 +611,7 @@ function WorkspaceInsights({
             }}
           />
         ) : null}
-        <Animated.View
+        {SHOW_INSIGHTS_CARDS && <Animated.View
           pointerEvents={expanded ? "auto" : "none"}
           accessibilityElementsHidden={!expanded}
           importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
@@ -784,20 +725,10 @@ function WorkspaceInsights({
           </TabletCardGrid>}
           {activeTab === "insights" && <CustomRangeCard transactions={a.transactions} currency={a.currency} fallbackCurrency={workspaceCurrency} month={a.month} money={money}
             icons={a.icons} colors={a.colors} onSelect={(group,type,description)=>setDetail({ title:group.name, description, transactions:group.transactions, categoryType:type })} />}
-        </Animated.View>
+        </Animated.View>}
       </ScrollView>
       {details}
-      <ShareInsightsSheet visible={panel === "share"} onClose={closeSheet}
-        canCompareBudget={a.canCompareBudget && a.overallBudget > 0}
-        previousSections={{ includeIncome: a.data.hasPreviousIncome, includeExpenses: a.data.hasPreviousSpending, includeAccounts: a.data.previous.length > 0 }}
-        previousMonth={monthLabel(a.data.comparisonMonth)} sharing={report.isGenerating}
-        onShare={(selection) => { void report.shareInsights(reportComparisonMode(selection), selection); }}
-        groups={[
-          ...a.data.expenseCategories.filter(group => group.count > 0).map(group => ({ key: reportDetailKey("expense", group.name), label: group.name, section: "includeExpenses" as const, count: group.count })),
-          ...a.data.incomeCategories.filter(group => group.count > 0).map(group => ({ key: reportDetailKey("income", group.name), label: group.name, section: "includeIncome" as const, count: group.count })),
-          ...a.data.accounts.filter(account => account.transactions.length > 0).map(account => ({ key: reportDetailKey("account", account.name), label: account.name, section: "includeAccounts" as const, count: account.transactions.length })),
-        ]}
-      />
+      <InsightsReportSheet insights={a} visible={panel === "share"} onClose={closeSheet} />
       <MonthPickerSheet visible={panel === "months"} month={a.month} onChange={selectMonth} onDismiss={closeSheet} />
     </View>
   );

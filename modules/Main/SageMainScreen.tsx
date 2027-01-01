@@ -559,7 +559,7 @@ export function SageMainScreen(p: Props) {
                         {tab === "planning" ? (
                           <PlanningScreen pagePan={pan} registerAdd={registerPlanningAdd} />
                         ) : tab === "overview" ? (
-                          <OverviewScreen active={tab === activeTab} />
+                          <OverviewScreen active={tab === activeTab} pagePan={pan} />
                         ) : tab === "insights" ? (
                           <MainEntrance style={{ flex: 1 }}>
                             <InsightsScreen

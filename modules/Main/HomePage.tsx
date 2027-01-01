@@ -34,6 +34,8 @@ import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import type { Transaction } from "@/utils/Types";
 
+const SHOW_HOME_CARDS = false;
+
 type Props = { active: boolean; pagePan: ReturnType<typeof Gesture.Pan>; raw: Transaction[]; month: string; currency: string; symbol: string; onMonth: (month: string)=>void; onEdit:(id:string)=>void };
 export function HomePage(props: Props) {
   const workspace = useAppSelector(selectActiveWorkspace);
@@ -89,12 +91,13 @@ function HomeContent({ active, currency, symbol, workspaceId, name, onEdit }: Pr
       <MainEntrance delay={85}>
         <View style={{flexDirection:"row",alignItems:"center",gap:12}}>
           <View style={{flex:1}}><HomeWelcome active={active} hour={now.getHours()}/></View>
-          <View style={{backgroundColor:c.surfaceVariant,borderRadius:22,paddingHorizontal:16,paddingVertical:10,alignItems:"center"}}>
+          {SHOW_HOME_CARDS && <View style={{backgroundColor:c.surfaceVariant,borderRadius:22,paddingHorizontal:16,paddingVertical:10,alignItems:"center"}}>
             <Text style={{fontSize:12,color:c.onSurfaceVariant}}>{now.toLocaleDateString(undefined,{weekday:"short",month:"short"})}</Text>
             <Text style={{fontSize:32,fontWeight:"800",color:c.onSurface}}>{now.getDate()}</Text>
-          </View>
+          </View>}
         </View>
       </MainEntrance>
+      {SHOW_HOME_CARDS && <>
       <MainEntrance delay={140}>
         <SpotlightTarget id="overview" enabled={active}>
           <Pressable onPress={()=>shell.requestTab("overview")} accessibilityRole="button" accessibilityLabel="View monthly overview" style={{backgroundColor:c.primaryContainer,borderRadius:32,padding:20,gap:12}}>
@@ -119,6 +122,7 @@ function HomeContent({ active, currency, symbol, workspaceId, name, onEdit }: Pr
           {recent.length ? recent.map((row,index)=><TransactionRow key={row.id} transaction={row} onPressTransaction={onEdit} ledgerDetails compact groupPosition={index===recent.length-1?"last":"middle"}/>) : <Text style={{color:c.onSurfaceVariant,paddingVertical:8}}>Your recent transactions will appear here.</Text>}
         </TabletCard>
       </MainEntrance>
+      </>}
     </ScrollView>
     <WorkspaceModal visible={active && workspaceOpen} onDismiss={()=>setWorkspaceOpen(false)}/>
     <AnimatedPaperModal visible={active && pinsOpen} onDismiss={()=>setPinsOpen(false)} presentation="sheet" contentContainerStyle={{backgroundColor:c.background,borderTopLeftRadius:40,borderTopRightRadius:40,maxHeight:"90%"}}>

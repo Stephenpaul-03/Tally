@@ -1,4 +1,5 @@
 import { attachWidgetRefresh } from "@/modules/Widgets/refresh";
+import { dismissAllMenus, dismissMenusOutside } from "@/components/menuDismissal";
 import { MainDesignProvider } from "@/hooks/use-main-design";
 import { TabBarProvider } from "@/components/tabbar/TabBarContext";
 import { ToastProvider } from "@/components/toast/ToastProvider";
@@ -65,6 +66,10 @@ function AppInner() {
 
   return (
     <GestureHandlerRootView
+      onStartShouldSetResponderCapture={({ nativeEvent }) => {
+        dismissMenusOutside({ x: nativeEvent.pageX, y: nativeEvent.pageY });
+        return false;
+      }}
       style={[styles.root, { backgroundColor: paperTheme.colors.background }]}
     >
       <SafeAreaProvider>
@@ -72,6 +77,7 @@ function AppInner() {
           <PaperProvider theme={paperTheme}>
             <NavigationContainer
               onReady={flushPendingNavigationTargets}
+              onStateChange={dismissAllMenus}
               ref={navigationRef}
               theme={navigationTheme}
             >

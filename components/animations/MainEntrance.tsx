@@ -19,6 +19,8 @@ export function MainEntrance({
   distance = 14,
   duration = 320,
   delay,
+  ready = true,
+  needsOffscreenAlphaCompositing,
   replayKey,
   style,
 }: {
@@ -27,6 +29,8 @@ export function MainEntrance({
   distance?: number;
   duration?: number;
   delay?: number;
+  ready?: boolean;
+  needsOffscreenAlphaCompositing?: boolean;
   replayKey?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -53,7 +57,7 @@ export function MainEntrance({
       }
       return;
     }
-    if (entered.current && lastKey.current === replayKey) return;
+    if (!ready || (entered.current && lastKey.current === replayKey)) return;
     entered.current = true;
     lastKey.current = replayKey;
     cancelAnimation(progress);
@@ -62,10 +66,10 @@ export function MainEntrance({
       (delay ?? Math.min(index, 6) * 45) * timeScale,
       withTiming(1, { duration: duration * timeScale, easing: Easing.out(Easing.cubic) }),
     );
-  }, [focused, enabled, index, duration, delay, replayKey, progress, timeScale]);
+  }, [focused, enabled, index, duration, delay, ready, replayKey, progress, timeScale]);
   const entrance = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [{ translateY: (1 - progress.value) * distance }],
   }));
-  return <Animated.View style={[style, entrance]}>{children}</Animated.View>;
+  return <Animated.View needsOffscreenAlphaCompositing={needsOffscreenAlphaCompositing} style={[style, entrance]}>{children}</Animated.View>;
 }

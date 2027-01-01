@@ -87,6 +87,7 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
     ).trend;
     setDetail({
       title: item.label,
+      categoryIcon: { name: item.icon, color: item.color },
       description: data.periodLabel,
       transactions: category.transactions,
       categoryType: direction,

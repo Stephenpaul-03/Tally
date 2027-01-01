@@ -84,6 +84,7 @@ function DetailRowReveal({
 
 export type Detail = {
   title: string;
+  categoryIcon?: { name: React.ComponentProps<typeof MaterialCommunityIcons>["name"]; color: string };
   description: string;
   transactions: Transaction[];
   summary?: { label: string; value: string };
@@ -450,6 +451,10 @@ function DetailPageSheet({
                 />
               </MotionPressable>
             ) : null}
+            {page.detail?.categoryIcon && (
+              <MaterialCommunityIcons name={page.detail.categoryIcon.name} color={page.detail.categoryIcon.color}
+                size={24} accessible={false} />
+            )}
             <Text
               accessibilityRole="header"
               style={[styles.title, { flex: 1, fontSize: 24, lineHeight: 30 }]}
@@ -488,8 +493,10 @@ function DetailPageSheet({
             >
               <View
                 style={{
-                  borderRadius: 20,
-                  paddingHorizontal: 10,
+                  borderRadius: 22,
+                  minHeight: 44,
+                  justifyContent: "center",
+                  paddingHorizontal: 12,
                   paddingVertical: 6,
                   backgroundColor: theme.colors.elevation.level2,
                 }}

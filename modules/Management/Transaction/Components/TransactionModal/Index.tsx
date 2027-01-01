@@ -3,7 +3,7 @@ import { RecurringControl, RECURRING_PILL_WIDTH } from "@/modules/Recurring/Recu
 import { HistorySuggestionPill } from "./Molecules/HistorySuggestionPill";
 import { suggestTransactionDetails } from "../../suggestions";
 import { recurringForTransaction, editRecurringTemplate, createRecurringTemplate } from "@/modules/Recurring/repository";
-import type { Frequency, RecurringTemplate, RecurringOccurrence } from "@/modules/Recurring/model";
+import { frequencyLabel, type Frequency, type RecurringTemplate, type RecurringOccurrence } from "@/modules/Recurring/model";
 import type { Transaction } from "@/utils/Types";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import { useTransactionPresentation } from "./useTransactionPresentation";
@@ -80,7 +80,8 @@ import {
 import { TransactionFormData, TransactionType } from "@/utils/Types";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { Animated, Keyboard, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import {
+  Dimensions, Animated, Keyboard, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Portal, TextInput, useTheme } from "react-native-paper";
 import { useModalInsets } from "@/hooks/use-modal-insets";
@@ -135,7 +136,7 @@ export function TransactionModal({
     [theme.colors, theme.dark],
   );
   const { width, isMobileLayout } = useBreakpoint();
-  const { bottom } = useModalInsets();
+  const { top, bottom } = useModalInsets();
 
   const storedModalMode = useAppSelector(selectModalMode);
   const modalMode = readOnlyTransaction ? "view" : createRecurring || recurringTemplate || recurringOccurrence ? "add" : storedModalMode;
@@ -177,7 +178,12 @@ export function TransactionModal({
   );
 
   const tablet = useTabletLayout();
-  const { height: screenHeight } = useWindowDimensions();
+  const { height: windowHeight } = useWindowDimensions();
+  const phoneSheet = isMobileLayout && !tablet;
+  const editorMaxHeight = Math.max(0, phoneSheet
+    ? Dimensions.get("screen").height - top
+    : windowHeight - top - bottom - 12);
+  const pinRecurringFooter = createRecurring && phoneSheet;
   const [editorKeyboardOpen, setEditorKeyboardOpen] = React.useState(false);
   const [editorRestingHeight, setEditorRestingHeight] = React.useState(0);
   const isEditMode = modalMode === "edit";
@@ -600,10 +606,14 @@ export function TransactionModal({
     return Object.keys(next).length === 0;
   };
 
-  const handleSubmit = async (autoRecord?:boolean) => {
+  const handleSubmit = async (scheduleConfirmed = false) => {
     if (readOnlyTransaction) return;
     if (savingRef.current || recurringLoading || !validateForm()) return;
-    if(createRecurring && autoRecord===undefined){Keyboard.dismiss();setScheduleConfirmOpen(true);return;}
+    if (createRecurring && !scheduleConfirmed) {
+      Keyboard.dismiss();
+      setScheduleConfirmOpen(true);
+      return;
+    }
     setScheduleConfirmOpen(false);
     const amount = Math.abs(parseFloat(amountString) || 0);
     const data: TransactionFormData = {
@@ -619,7 +629,7 @@ export function TransactionModal({
     setIsSaving(true);
     try {
       if (createRecurring) {
-        await createRecurringTemplate(activeWorkspaceId,data,recurringFrequency,autoRecord===true);
+        await createRecurringTemplate(activeWorkspaceId, data, recurringFrequency, true);
         toast.success("Recurring schedule created");
       } else if (recurringTemplate) {
         await editRecurringTemplate(activeWorkspaceId,recurringTemplate.id,{ ...data, date: formData.date },recurringFrequency);
@@ -1004,6 +1014,7 @@ export function TransactionModal({
             style={{
               alignItems: "center",
               flexDirection: "row",
+              justifyContent: "center",
               gap: 6,
               opacity: modeTransition,
               overflow: "hidden",
@@ -1041,24 +1052,24 @@ export function TransactionModal({
           </Animated.View>
         </View>
   );
-  const categorySection = (<>
+  const renderCategorySection = (readOnly = isViewMode) => (<>
         <View
           style={[
             mainContent.iosAccountRow,
-            tabletEditor && { flexShrink: 1, minWidth: 0, justifyContent: "flex-start", flexWrap: "wrap", gap: 8 },
+            tabletEditor && !readOnly && { flexShrink: 1, minWidth: 0, justifyContent: "flex-start", flexWrap: "wrap", gap: 8 },
           ]}
         >
           <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Select category"
+            accessibilityRole={readOnly ? undefined : "button"}
+            accessibilityLabel={readOnly ? "Category: " + selectedCategory : "Select category"}
             onPress={() => {
               Keyboard.dismiss();
               setCategoryPickerOpen(true);
             }}
-            disabled={isViewMode}
+            disabled={readOnly}
             style={({ pressed }) => [
               mainContent.iosCategoryPill,
-              tabletEditor && { maxWidth: 220, flexShrink: 1 },
+              (tabletEditor || readOnly) && { maxWidth: 220, flexShrink: 1 },
               { backgroundColor: pillBackground },
               { opacity: pressed ? 0.72 : 1 },
             ]}
@@ -1080,7 +1091,7 @@ export function TransactionModal({
             >
               {selectedCategory || "Category"}
             </Text>
-            {!isViewMode ? (
+            {!readOnly ? (
               <MaterialCommunityIcons
                 name="chevron-down"
                 size={18}
@@ -1090,16 +1101,16 @@ export function TransactionModal({
           </Pressable>
 
           <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Select account"
+            accessibilityRole={readOnly ? undefined : "button"}
+            accessibilityLabel={readOnly ? "Account: " + selectedAccountValue : "Select account"}
             onPress={() => {
               Keyboard.dismiss();
               setAccountPickerOpen(true);
             }}
-            disabled={isViewMode}
+            disabled={readOnly}
             style={({ pressed }) => [
               mainContent.iosAccountPill,
-              tabletEditor && { maxWidth: 180, flexShrink: 1 },
+              (tabletEditor || readOnly) && { maxWidth: 180, flexShrink: 1 },
               { backgroundColor: pillBackground },
               { opacity: pressed ? 0.72 : 1 },
             ]}
@@ -1111,7 +1122,7 @@ export function TransactionModal({
                 style={{ width: 36, height: 36, borderRadius: 12 }}
               />
             )}
-            <View style={[mainContent.iosAccountText, tabletEditor && { flexShrink: 1 }]}>
+            <View style={[mainContent.iosAccountText, (tabletEditor || readOnly) && { flexShrink: 1 }]}>
               <Text
                 numberOfLines={1}
                 style={[
@@ -1122,7 +1133,7 @@ export function TransactionModal({
                 {selectedAccountValue}
               </Text>
             </View>
-            {!isViewMode ? (
+            {!readOnly ? (
               <MaterialCommunityIcons
                 name="chevron-down"
                 size={18}
@@ -1133,6 +1144,7 @@ export function TransactionModal({
         </View>
 
   </>);
+  const categorySection = renderCategorySection();
   const amountSection = (<>
         <View
           style={[
@@ -1361,7 +1373,7 @@ export function TransactionModal({
             </Pressable>);
   const saveControl = (<Pressable
               accessibilityRole="button"
-              accessibilityLabel={createRecurring || recurringTemplate ? "Save recurring schedule" : "Save transaction"}
+              accessibilityLabel={createRecurring ? "Review recurring schedule" : recurringTemplate ? "Save recurring schedule" : "Save transaction"}
               accessibilityState={{ disabled: isSaving, busy: isSaving }}
               disabled={isSaving || recurringLoading}
               onPress={()=>void handleSubmit()}
@@ -1370,7 +1382,7 @@ export function TransactionModal({
                 { opacity: pressed ? 0.72 : 1 },
               ]}
             >
-              <Text style={mainContent.iosSaveButtonText}>{isSaving ? "Saving…" : createRecurring || recurringTemplate ? "Save" : recurringOccurrence ? "Record" : "Save"}</Text>
+              <Text style={mainContent.iosSaveButtonText}>{isSaving ? "Saving…" : createRecurring ? "Review" : recurringTemplate ? "Save" : recurringOccurrence ? "Record" : "Save"}</Text>
             </Pressable>);
   const footerSection = (<>
         {!isViewMode ? (
@@ -1392,7 +1404,7 @@ export function TransactionModal({
     <EditorScrollView
       {...(tablet ? { bottomOffset: 24 } : {})}
       onLayout={tablet ? event => { if (!Keyboard.isVisible()) setEditorRestingHeight(event.nativeEvent.layout.height); } : undefined}
-      style={{ flexShrink: 1, minHeight: 0, maxHeight: tablet ? Math.min(screenHeight - 96, editorKeyboardOpen && editorRestingHeight ? editorRestingHeight : Infinity) : undefined }}
+      style={{ flexShrink: 1, minHeight: 0, maxHeight: tablet && editorKeyboardOpen && editorRestingHeight ? Math.min(editorMaxHeight, editorRestingHeight) : editorMaxHeight }}
       keyboardShouldPersistTaps="handled"
       scrollEnabled={tablet || !recurringExpanded}
       showsVerticalScrollIndicator={false}
@@ -1401,7 +1413,7 @@ export function TransactionModal({
         mainContent.iosShell,
         {
           backgroundColor: theme.colors.background,
-          paddingBottom: 18 + bottom,
+          paddingBottom: pinRecurringFooter ? 0 : 18 + bottom,
         },
         isMobileLayout && { paddingTop: 0 },
         tablet && { padding: 0, paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 },
@@ -1488,7 +1500,7 @@ export function TransactionModal({
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             {dateControl}<View style={{ flex: 1, minWidth: 0 }}>{titleSection}</View>{saveControl}
           </View>
-        </View> : <>{categorySection}{isViewMode ? <>{titleSection}{amountSection}</> : <>{amountSection}{titleSection}</>}{keypadSection}{footerSection}</>}
+        </View> : <>{categorySection}{amountSection}{titleSection}{keypadSection}{!pinRecurringFooter ? footerSection : null}</>}
         {isViewMode && !readOnlyTransaction ? <Pressable accessibilityRole="button" accessibilityLabel="Edit transaction"
           onPress={handleSwitchToEdit} style={({ pressed }) => ({ alignSelf: "stretch", minHeight: 52, marginTop: 14,
             alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, borderRadius: 22,
@@ -1542,17 +1554,23 @@ export function TransactionModal({
           escapeEnabled={!isDatePickerOpen}
           zIndex={1000}
           style={modal.sheet}
+          contentWrapperStyle={!isViewMode ? { flex: 1 } : undefined}
           contentContainerStyle={[
             modal.sheetContent,
             {
               backgroundColor: tablet ? theme.colors.background : "transparent",
               paddingBottom: 0,
+              maxHeight: editorMaxHeight,
+              height: !isViewMode ? editorMaxHeight : undefined,
               width: "100%",
             },
           ]}
           includeBottomInset={false}
         >
           {content}
+          {pinRecurringFooter ? <View style={{ backgroundColor: theme.colors.background, paddingHorizontal: 20, paddingTop: 6, paddingBottom: bottom + 12 }}>
+            {footerSection}
+          </View> : null}
         </AnimatedPaperModal>
       ) : (
         <AnimatedPaperModal
@@ -1574,6 +1592,7 @@ export function TransactionModal({
               width: "100%",
               overflow: tablet ? "hidden" : "visible",
               maxWidth: tabletEditor ? 960 : undefined,
+              maxHeight: editorMaxHeight,
             },
           ]}
         >
@@ -1582,10 +1601,40 @@ export function TransactionModal({
       )}
 
       <Portal>
-        <AlertModal isOpen={isOpen && scheduleConfirmOpen} title="Create recurring schedule?"
-          message={`${formData.type==="expense"?"Expense":"Income"} · ${formData.currencySymbol || ""}${amountString} · ${recurringFrequency}, starting ${formData.date}. Choose automatic recording when Tally is active on or after the due date, or record each occurrence yourself. This does not move money.`}
-          confirmLabel="Automatic" tertiaryLabel="Manual recording" cancelLabel="Cancel" onCancel={()=>setScheduleConfirmOpen(false)}
-          onConfirm={()=>handleSubmit(true)} onTertiary={()=>void handleSubmit(false)}/>
+        <AlertModal isOpen={isOpen && scheduleConfirmOpen} title="Review your schedule" icon="calendar-check-outline"
+          containerMaxHeight={editorMaxHeight}
+          message={<View style={{ gap: 14 }}>
+            <View style={{ alignItems: "center", padding: 16, borderRadius: 28, backgroundColor: pillBackground }}>
+              <Text style={{ color: theme.colors.onSurfaceVariant, fontWeight: "700" }}>
+                {formData.type === "expense" ? "Recurring expense" : "Recurring income"}
+              </Text>
+              <AnimatedAmountDisplay currencySymbol={selectedCurrency.symbol} value={amountString}
+                style={mainContent.iosAmount} color={amountColor} />
+              <Text numberOfLines={2} style={{ color: theme.colors.onSurface, fontSize: 18, fontWeight: "800", textAlign: "center" }}>
+                {formData.title.trim() || formData.category}
+              </Text>
+            </View>
+            {renderCategorySection(true)}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <View style={{ flex: 1, minWidth: 120, backgroundColor: pillBackground, borderRadius: 20, padding: 12, gap: 4 }}>
+                <MaterialCommunityIcons name="calendar-blank-outline" color={theme.colors.primary} size={19} />
+                <Text style={{ color: theme.colors.onSurfaceVariant }}>First entry</Text>
+                <Text style={{ fontWeight: "800", color: theme.colors.onSurface }}>
+                  {selectedDateObj.toLocaleDateString(undefined, { dateStyle: "long" })}
+                </Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 120, backgroundColor: pillBackground, borderRadius: 20, padding: 12, gap: 4 }}>
+                <MaterialCommunityIcons name="repeat" color={theme.colors.primary} size={19} />
+                <Text style={{ color: theme.colors.onSurfaceVariant }}>Repeats</Text>
+                <Text style={{ fontWeight: "800", color: theme.colors.onSurface }}>{frequencyLabel(recurringFrequency)}</Text>
+              </View>
+            </View>
+            <Text style={{ color: theme.colors.onSurfaceVariant }}>
+              Tally records each entry when you open the app on or after its due date. This does not move money.
+            </Text>
+          </View>}
+          confirmMode="slide" confirmLabel="Create schedule" cancelLabel="Back"
+          onCancel={() => setScheduleConfirmOpen(false)} onConfirm={() => handleSubmit(true)} />
         <AlertModal
           isOpen={isDeleteConfirmOpen}
           title="Delete Transaction"

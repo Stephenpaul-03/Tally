@@ -1,3 +1,4 @@
+import { SettingsEntranceItem } from "@/components/animations/SettingsCardEntrance";
 import { SettingsAddFab } from "@/modules/Settings/Components/SettingsAddFab";
 import { GoalCard, GoalsEmptyCard } from "./GoalCard";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
@@ -120,6 +121,7 @@ export function GoalsScreen({ planning = false, registerAdd }: { planning?: bool
       setBusy(false);
     }
   };
+  const [progressGoalId, setProgressGoalId] = React.useState<string | null>(null);
   const openRef=React.useRef(open);
   openRef.current=open;
   React.useEffect(()=>{ if(!registerAdd)return; registerAdd(()=>openRef.current("new")); return ()=>registerAdd(null); },[registerAdd]);
@@ -145,25 +147,23 @@ export function GoalsScreen({ planning = false, registerAdd }: { planning?: bool
     }
   };
   return (
-    <SettingsPage style={{ backgroundColor: c.background }}>
-      <SettingsHeader
+    <SettingsPage planning={planning} style={{ backgroundColor: c.background }}>
+      {!planning && <SettingsHeader
         title="Goals" compactTitle={planning}
         onBack={planning ? undefined : () => navigation.goBack()}
-      />
+      />}
       <KeyboardAwareScrollView bottomOffset={16} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ flexGrow: 1, padding: 16, gap: 14, paddingBottom: 96, justifyContent: goals.length ? "flex-start" : "center" }}
+        contentContainerStyle={{ flexGrow: 1, padding: 16, paddingTop: planning ? 8 : 16, gap: 14, paddingBottom: 96, justifyContent: goals.length ? "flex-start" : "center" }}
       >
         {!!error && <Text style={{ color: c.error }}>{error}</Text>}
-        {!goals.length && <GoalsEmptyCard active={!editing && !deleting} onCreate={planning ? undefined : () => open("new")} />}
-        {goals.map(goal => <View key={goal.id} style={{gap:4}}>
-          <GoalCard goal={goal} onEdit={()=>open(goal)}/>
-          <InlineGoalProgress goal={goal}/>
-        </View>)}
-        {!!goals.length && (
-          <Text style={{ fontSize: 12, color: c.onSurfaceVariant }}>
-            Progress is recorded manually. It does not move money or add
-            transactions.
-          </Text>
+        {!goals.length && <SettingsEntranceItem index={0}><GoalsEmptyCard active={!editing && !deleting} onCreate={planning ? undefined : () => open("new")} /></SettingsEntranceItem>}
+        {goals.map((goal, index) =>
+          <SettingsEntranceItem key={goal.id} index={index}>
+          <GoalCard goal={goal} onEdit={() => open(goal)} progressOpen={progressGoalId === goal.id}
+            onProgress={() => setProgressGoalId(current => current === goal.id ? null : goal.id)}
+            progressDrawer={<InlineGoalProgress goal={goal}
+              onComplete={() => setProgressGoalId(current => current === goal.id ? null : current)} />} />
+          </SettingsEntranceItem>
         )}
       </KeyboardAwareScrollView>
       {!planning && <SettingsAddFab label="Add goal" onPress={() => open("new")} />}
@@ -275,7 +275,7 @@ export function GoalsScreen({ planning = false, registerAdd }: { planning?: bool
   );
 }
 
-function InlineGoalProgress({goal}:{goal:Goal}) {
+function InlineGoalProgress({ goal, onComplete }: { goal: Goal; onComplete: () => void }) {
   const theme=useTheme<ExtendedMD3Theme>(),c=theme.colors;
   const [amount,setAmount]=React.useState("");
   const [busy,setBusy]=React.useState(false);
@@ -284,14 +284,19 @@ function InlineGoalProgress({goal}:{goal:Goal}) {
   const apply=async(direction:"add"|"remove")=>{
     if(!valid||lock.current)return;
     lock.current=true;setBusy(true);
-    try { await updateGoals(all=>all.map(item=>item.id===goal.id?{...item,saved:adjustGoalProgress(item.saved,Number(amount),direction),updatedAt:new Date().toISOString()}:item));setAmount("");Keyboard.dismiss(); }
+    try { await updateGoals(all=>all.map(item=>item.id===goal.id?{...item,saved:adjustGoalProgress(item.saved,Number(amount),direction),updatedAt:new Date().toISOString()}:item));setAmount("");Keyboard.dismiss();onComplete(); }
     catch(error){toast.error(error instanceof Error?error.message:"Could not update progress");}
     finally{lock.current=false;setBusy(false);}
   };
   const control=(direction:"add"|"remove")=><Pressable accessibilityRole="button" accessibilityLabel={direction==="add"?"Add goal progress":"Remove goal progress"} onPress={()=>void apply(direction)} disabled={!valid||busy} style={{width:48,height:48,borderRadius:24,backgroundColor:c.surfaceVariant,alignItems:"center",justifyContent:"center",opacity:valid&&!busy?1:0.45}}><Icon name={direction==="add"?"plus":"minus"} size={24} color={c.onSurface}/></Pressable>;
-  return <View style={{backgroundColor:c.surface,borderRadius:24,padding:8,flexDirection:"row",gap:8,alignItems:"center"}}>
+  return <View style={{ gap: 6 }}>
+    <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
     {control("remove")}
     <NativeTextInput accessibilityLabel="Goal progress amount" keyboardType="decimal-pad" returnKeyType="done" placeholder={goal.currencySymbol+" Amount"} placeholderTextColor={c.onSurfaceVariant} value={amount} onChangeText={setAmount} onSubmitEditing={()=>void apply("add")} editable={!busy} style={{flex:1,minWidth:0,padding:8,textAlign:"center",color:c.onSurface,fontSize:18,fontFamily:"Figtree-700"}}/>
     {control("add")}
+    </View>
+    <Text style={{ color: c.onSurfaceVariant, fontSize: 12, textAlign: "center" }}>
+      Updates this goal only. Your balances and transactions stay the same.
+    </Text>
   </View>;
 }

@@ -1,5 +1,5 @@
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import Animated from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { AlertModal } from "@/components/alert/AlertModal";
 import { toast } from "@/components/toast/ToastProvider";
 import { clearBudgetsAsync, updateCategoryBudgetAsync, selectCategoryBudgets, selectOverallBudget } from "@/modules/Core/Slices/TransactionSlice";
@@ -8,7 +8,7 @@ import { settingsShape } from "@/theme/settingsShape";
 import { typography } from "@/theme/typography";
 import { SettingsEntranceItem } from "@/components/animations/SettingsCardEntrance";
 import { SettingsPage } from "@/modules/Settings/Components/SettingsPage";
-import { Disclosure, motionLayout } from "@/components/animations/Motion";
+import { Disclosure, useMotionEnabled } from "@/components/animations/Motion";
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 
@@ -29,6 +29,15 @@ import { DesignText as Text } from "@/components/DesignText";
 import { BudgetDetailsSheet } from "./Components/BudgetDetailsSheet";
 import { formatInr, useBudgetManagement } from "./Hooks";
 import { budgetStyles } from "./Styles";
+import { BUDGET_STATUS_GROUPS, budgetStatus, type BudgetStatusGroupId } from "./status";
+
+const budgetTransitionDuration = 420;
+const budgetEasing = Easing.inOut(Easing.cubic);
+const budgetCardLayout = LinearTransition.duration(budgetTransitionDuration).easing(budgetEasing);
+const budgetEditorEnter = FadeIn.duration(budgetTransitionDuration).easing(budgetEasing);
+const budgetMoveIn = FadeIn.duration(260).delay(100);
+const budgetMoveOut = FadeOut.duration(200);
+const budgetEditorExit = FadeOut.duration(budgetTransitionDuration).easing(budgetEasing);
 
 type BudgetSortField = "budget" | "spent" | "remaining" | "name" | "usage";
 type BudgetSortDirection = "asc" | "desc";
@@ -74,50 +83,6 @@ const BUDGET_SORT_OPTIONS: {
 type BudgetCategoryEntry = ReturnType<
   typeof useBudgetManagement
 >["categoryEntries"][number];
-type BudgetStatusGroupId =
-  | "overbudget"
-  | "empty"
-  | "nearlyEmpty"
-  | "safe"
-  | "unbudgeted";
-
-const BUDGET_STATUS_GROUPS: {
-  id: BudgetStatusGroupId;
-  title: string;
-  icon: string;
-  color: string;
-}[] = [
-  {
-    id: "safe",
-    title: "Safe",
-    icon: "shield-check-outline",
-    color: "#2E7D32",
-  },
-  {
-    id: "nearlyEmpty",
-    title: "Nearly empty",
-    icon: "progress-alert",
-    color: "#C77700",
-  },
-  {
-    id: "empty",
-    title: "Budget used up",
-    icon: "playlist-remove",
-    color: "#5E6AD2",
-  },
-  {
-    id: "overbudget",
-    title: "Over budget",
-    icon: "alert-circle-outline",
-    color: "#B3261E",
-  },
-  {
-    id: "unbudgeted",
-    title: "No Budget set",
-    icon: "shape-outline",
-    color: "#5E6AD2",
-  },
-];
 
 
 export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) {
@@ -139,6 +104,8 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
   const [selectedCategoryName, setSelectedCategoryName] = React.useState<
     string | null
   >(null);
+  const [expandedCategoryName, setExpandedCategoryName] = React.useState<string | null>(null);
+  const [editorGroup, setEditorGroup] = React.useState<BudgetStatusGroupId | null>(null);
   const [detailsOpen, setDetailsOpen] = React.useState(false);
   const [budgetDraft, setBudgetDraft] = React.useState("");
   const [savingBudget, setSavingBudget] = React.useState(false);
@@ -151,6 +118,12 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
   const [collapsedSections, setCollapsedSections] = React.useState<
     Partial<Record<BudgetStatusGroupId, boolean>>
   >({});
+  const selectedCard = React.useRef<View>(null);
+  const touchStart = React.useRef<{ x: number; y: number } | null>(null);
+  const closeBudget = () => {
+    Keyboard.dismiss();
+    setExpandedCategoryName(null);
+  };
   const normalizedQuery = query.trim().toLowerCase();
 
   const currentCategory = React.useMemo(
@@ -223,14 +196,7 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
     workspaceDefaults.budgetSortDirection,
     workspaceDefaults.budgetSortField,
   ]);
-  const safeBelowPercent = Math.max(
-    0,
-    Math.min(100, Math.round(workspaceDefaults.budgetSafeBelowPercent)),
-  );
-  const nearlyEmptyFromPercent = Math.max(
-    0,
-    Math.min(100, Math.round(workspaceDefaults.budgetNearlyEmptyFromPercent)),
-  );
+  const nearlyEmptyFromPercent = workspaceDefaults.budgetNearlyEmptyFromPercent;
   const groupedCategoryEntries = React.useMemo(() => {
     const groups: Record<BudgetStatusGroupId, BudgetCategoryEntry[]> = {
       overbudget: [],
@@ -240,29 +206,12 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
       unbudgeted: [],
     };
 
-    sortedCategoryEntries.forEach((category) => {
-      const hasBudget = category.budget > 0;
-      const percentUsed = hasBudget
-        ? (category.spent / category.budget) * 100
-        : 0;
-
-      if (!hasBudget) {
-        groups.unbudgeted.push(category);
-      } else if (percentUsed > 100) {
-        groups.overbudget.push(category);
-      } else if (percentUsed >= 100) {
-        groups.empty.push(category);
-      } else if (percentUsed >= nearlyEmptyFromPercent) {
-        groups.nearlyEmpty.push(category);
-      } else if (percentUsed < safeBelowPercent) {
-        groups.safe.push(category);
-      } else {
-        groups.safe.push(category);
-      }
-    });
+    for (const category of sortedCategoryEntries) {
+      groups[budgetStatus(category.budget, category.spent, nearlyEmptyFromPercent)].push(category);
+    }
 
     return groups;
-  }, [nearlyEmptyFromPercent, safeBelowPercent, sortedCategoryEntries]);
+  }, [nearlyEmptyFromPercent, sortedCategoryEntries]);
   const visibleGroups = React.useMemo(
     () =>
       BUDGET_STATUS_GROUPS.filter(
@@ -270,8 +219,16 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
       ),
     [groupedCategoryEntries],
   );
-  const handleOpenCategory = (category: (typeof categoryEntries)[number]) => {
+  const handleOpenCategory = (category: BudgetCategoryEntry, group: BudgetStatusGroupId) => {
+    if (planning && expandedCategoryName === category.name) {
+      closeBudget();
+      return;
+    }
     setSelectedCategoryName(category.name);
+    if (planning) {
+      setExpandedCategoryName(category.name);
+      setEditorGroup(group);
+    }
     setBudgetDraft(String(category.budget || Math.round(category.last30DaysSpent / 500) * 500 || 0));
     setDetailsOpen(!planning);
   };
@@ -309,7 +266,23 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
   );
 
   return (
-    <SettingsPage
+    <SettingsPage planning={planning}
+      onTouchStart={event => {
+        const { pageX, pageY } = event.nativeEvent;
+        touchStart.current = { x: pageX, y: pageY };
+      }}
+      onTouchEnd={event => {
+        if (!planning || !expandedCategoryName || savingBudget || !touchStart.current) return;
+        const { pageX, pageY } = event.nativeEvent;
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (Math.hypot(pageX - start.x, pageY - start.y) > 8) return;
+        selectedCard.current?.measure((_x, _y, width, height, left, top) => {
+          if (pageX >= left && pageX <= left + width && pageY >= top && pageY <= top + height) return;
+          Keyboard.dismiss();
+          setExpandedCategoryName(current => current === expandedCategoryName ? null : current);
+        });
+      }}
       style={[
         budgetStyles.safeArea,
         { backgroundColor: theme.colors.background },
@@ -332,7 +305,7 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
         style={{ flex: 1 }}
         contentContainerStyle={budgetStyles.scrollContent}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="always"
       >
         {visibleGroups.length > 0 ? (
           visibleGroups.map((group) => (
@@ -342,13 +315,16 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
               color={group.color}
               entries={groupedCategoryEntries[group.id]}
               expanded
-              selectedName={planning ? selectedCategoryName : null}
+              selectedName={planning && editorGroup === group.id ? expandedCategoryName : null}
+              planning={planning}
+              editorName={selectedCategoryName}
+              selectedCard={selectedCard}
               editor={planning && currentCategory ? <InlineBudgetEditor category={currentCategory} amount={budgetDraft} onChange={setBudgetDraft}
                 symbol={activeWorkspace?.currencySymbol || "₹"} busy={savingBudget}
-                onCancel={()=>{Keyboard.dismiss();setSelectedCategoryName(null);}}
-                onSave={async()=>{setSavingBudget(true);try { await dispatch(updateCategoryBudgetAsync({categoryName:currentCategory.name,amount:Number(budgetDraft)})).unwrap(); Keyboard.dismiss();setSelectedCategoryName(null); } catch {toast.error("Could not save budget");} finally {setSavingBudget(false);} }} /> : null}
+                onCancel={closeBudget}
+                onSave={async()=>{setSavingBudget(true);try { await dispatch(updateCategoryBudgetAsync({categoryName:currentCategory.name,amount:Number(budgetDraft)})).unwrap(); closeBudget(); } catch {toast.error("Could not save budget");} finally {setSavingBudget(false);} }} /> : null}
               icon={group.icon}
-              onOpenCategory={handleOpenCategory}
+              onOpenCategory={category => handleOpenCategory(category, group.id)}
               onToggle={() => toggleSection(group.id)}
               theme={theme}
               title={group.title}
@@ -434,9 +410,12 @@ function BudgetStatusSection({
   onToggle,
   theme,
   title,
-  selectedName, editor,
+  selectedName, planning, editorName, editor, selectedCard,
 }: {
+  planning: boolean;
+  editorName: string | null;
   selectedName?: string | null; editor?: React.ReactNode;
+  selectedCard: React.RefObject<View | null>;
   collapsed: boolean;
   color: string;
   entries: BudgetCategoryEntry[];
@@ -447,25 +426,54 @@ function BudgetStatusSection({
   theme: ExtendedMD3Theme;
   title: string;
 }) {
-  const rows = React.useMemo(() => {
-    const result: BudgetCategoryEntry[][] = [];
-    let pair: BudgetCategoryEntry[] = [];
-    for (const entry of entries) {
-      if (entry.name === selectedName) {
-        if (pair.length) result.push(pair);
-        pair = [];
-        result.push([entry]);
-      } else {
-        pair.push(entry);
-        if (pair.length === 2) { result.push(pair); pair = []; }
-      }
-    }
-    if (pair.length) result.push(pair);
-    return result;
-  }, [entries, selectedName]);
+  const motion = useMotionEnabled();
+  const layout = planning && motion ? budgetCardLayout : undefined;
+  const pairs: BudgetCategoryEntry[][] = [];
+  for (let index = 0; index < entries.length; index += 2) {
+    pairs.push(entries.slice(index, index + 2));
+  }
+  const [gridWidth, setGridWidth] = React.useState(0);
+  const columnWidth = gridWidth > 8 ? (gridWidth - 8) / 2 : "48%";
+  const cards = <View style={budgetStyles.categoryList}>
+    <View style={{ gap: 8 }} onLayout={event => setGridWidth(event.nativeEvent.layout.width)}>
+      {pairs.map(([first, second]) => {
+        const stack = first.name === selectedName || second?.name === selectedName;
+        return (
+          <Animated.View key={first.name} collapsable={false} layout={layout}
+            style={{ gap: 8, flexDirection: stack ? second?.name === selectedName ? "column-reverse" : "column" : "row" }}>
+            {(second ? [first, second] : [first]).map(category => {
+              const selected = category.name === selectedName;
+              return (
+                <Animated.View key={category.name} layout={layout}
+                  entering={layout && category.name === editorName ? budgetMoveIn : undefined}
+                  exiting={layout && category.name === editorName ? budgetMoveOut : undefined}
+                  style={[settingsShape(theme), {
+                    overflow: "hidden",
+                    width: stack ? "100%" : columnWidth,
+                    zIndex: category.name === editorName ? 1 : 0,
+                  }]}>
+                  <SettingsEntranceItem style={{ backgroundColor: theme.colors.surface }}>
+                    <View ref={selected ? selectedCard : undefined} collapsable={false}>
+                      <BudgetCategoryRow category={category} theme={theme} expanded={expanded}
+                        onPress={() => onOpenCategory(category)} editorOpen={selected} />
+                      {selected && <Animated.View
+                        entering={motion ? budgetEditorEnter : undefined}
+                        exiting={motion ? budgetEditorExit : undefined}>
+                        {editor}
+                      </Animated.View>}
+                    </View>
+                  </SettingsEntranceItem>
+                </Animated.View>
+              );
+            })}
+          </Animated.View>
+        );
+      })}
+    </View>
+  </View>;
 
   return (
-    <View style={budgetStyles.budgetSection}>
+    <Animated.View collapsable={false} layout={layout} style={budgetStyles.budgetSection}>
       <SettingsEntranceItem>
       <Pressable
         accessibilityRole="button"
@@ -519,28 +527,8 @@ function BudgetStatusSection({
         />
       </Pressable>
       </SettingsEntranceItem>
-      <Disclosure open={!collapsed}>
-        <View style={budgetStyles.categoryList}>
-          {rows.map((row) => row[0].name === selectedName ? <Animated.View key={row[0].name} layout={motionLayout}>{editor}</Animated.View> : (
-            <Animated.View key={row[0].name} layout={motionLayout} style={budgetStyles.categoryGridRow}>
-              {row.map((category) => (
-                <SettingsEntranceItem key={category.name} style={budgetStyles.categoryGridItem}>
-                  <BudgetCategoryRow
-                    category={category}
-                    theme={theme}
-                    onPress={() => onOpenCategory(category)}
-                    expanded={expanded}
-                  />
-                </SettingsEntranceItem>
-              ))}
-              {row.length === 1 ? (
-                <View style={budgetStyles.categoryGridItem} />
-              ) : null}
-            </Animated.View>
-          ))}
-        </View>
-      </Disclosure>
-    </View>
+      {planning ? !collapsed && cards : <Disclosure open={!collapsed}>{cards}</Disclosure>}
+    </Animated.View>
   );
 }
 
@@ -549,6 +537,7 @@ function BudgetCategoryRow({
   theme,
   onPress,
   expanded,
+  editorOpen,
 }: {
   category: {
     name: string;
@@ -561,6 +550,7 @@ function BudgetCategoryRow({
   theme: ExtendedMD3Theme;
   onPress: () => void;
   expanded: boolean;
+  editorOpen: boolean;
 }) {
   const hasBudget = category.budget > 0;
   const rawPercent = hasBudget
@@ -580,6 +570,7 @@ function BudgetCategoryRow({
         category.budget,
       )}${hasBudget ? `, ${Math.max(0, rawPercent)}% used` : ""}`}
       accessibilityRole="button"
+      accessibilityState={{ expanded: editorOpen }}
       onPress={onPress}
       style={({ pressed }) => [
         budgetStyles.accountLikeTile,
@@ -642,8 +633,7 @@ function BudgetCategoryRow({
         />
       </View>
 
-      {hasBudget ? (
-        <Disclosure open={expanded}>
+      {hasBudget && expanded ? (
           <View style={{ gap: 8 }}>
             <View
               style={[
@@ -679,7 +669,6 @@ function BudgetCategoryRow({
               </Text>
             </View>
           </View>
-        </Disclosure>
       ) : null}
     </Pressable>
   );
@@ -693,12 +682,7 @@ function InlineBudgetEditor({category,amount,onChange,symbol,busy,onCancel,onSav
   const adjust=(delta:number)=>onChange(String(Math.max(0,Math.min(1e15-1,(Number(amount)||0)+delta))));
   const action=(icon:"minus"|"plus",delta:number)=><Pressable accessibilityRole="button" accessibilityLabel={delta<0?"Decrease budget by 1000":"Increase budget by 1000"} disabled={busy} onPress={()=>adjust(delta)}
     style={{height:48,width:48,borderRadius:24,backgroundColor:c.surfaceVariant,alignItems:"center",justifyContent:"center"}}><MaterialCommunityIcons name={icon} size={24} color={c.onSurface}/></Pressable>;
-  return <View style={{minHeight:220,backgroundColor:c.surface,borderRadius:28,padding:16,gap:12}}>
-    <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
-      <CategoryIconBadge categoryName={category.name} icon={category.icon as any} color={category.color}/>
-      <Text style={{flex:1,color:c.onSurface,fontSize:18,fontWeight:"800"}}>{category.name}</Text>
-      <Pressable onPress={onCancel} disabled={busy} accessibilityRole="button" accessibilityLabel="Cancel budget edit"><MaterialCommunityIcons name="close" size={24} color={c.onSurfaceVariant}/></Pressable>
-    </View>
+  return <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, gap: 12 }}>
     <Text style={{color:c.onSurfaceVariant}}>Monthly budget · {symbol}{category.spent.toLocaleString()} spent</Text>
     <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
       {action("minus",-1000)}

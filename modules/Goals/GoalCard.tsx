@@ -1,6 +1,9 @@
+import { useMotionEnabled } from "@/components/animations/Motion";
+import { goalTone } from "./appearance";
+import { mixHex } from "@/theme/expressivePalette";
 import { GoalOverviewCard } from "./GoalOverviewCard";
 import { useIsFocused } from "@react-navigation/native";
-import Animated, { FadeIn, FadeOut, ReduceMotion, useReducedMotion } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, Easing } from "react-native-reanimated";
 import React from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { Button, useTheme } from "react-native-paper";
@@ -9,10 +12,37 @@ import { DesignText as Text } from "@/components/DesignText";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { type Goal } from "./model";
 
-export function GoalCard({ goal, compact = false, onEdit, onProgress }: {
-  goal: Goal; compact?: boolean; onEdit?: () => void; onProgress?: () => void;
+export function GoalCard({ goal, compact = false, onEdit, onProgress, progressOpen, progressDrawer }: {
+  goal: Goal; compact?: boolean; onEdit?: () => void; onProgress?: () => void; progressOpen?: boolean; progressDrawer?: React.ReactNode;
 }) {
-  return <GoalOverviewCard goal={goal} onPress={onEdit} editing={!compact} showReason={!compact} onProgress={compact ? undefined : onProgress} />;
+  const theme = useTheme<ExtendedMD3Theme>();
+  const tone = goalTone(goal.color, theme);
+  const motion = useMotionEnabled();
+  const [drawerHeight, setDrawerHeight] = React.useState(0);
+  const progress = useSharedValue(0);
+  React.useEffect(() => {
+    const target = progressOpen ? 1 : 0;
+    progress.value = motion ? withTiming(target, { duration: 320, easing: Easing.inOut(Easing.cubic) }) : target;
+  }, [motion, progress, progressOpen]);
+  const frame = useAnimatedStyle(() => ({ height: progress.value * drawerHeight, marginTop: -10 * progress.value }));
+  const drawer = useAnimatedStyle(() => ({ transform: [{ translateY: (progress.value - 1) * drawerHeight }] }));
+
+  return <View>
+    <View style={{ zIndex: 1 }}>
+      <GoalOverviewCard goal={goal} onPress={compact ? onEdit : onProgress} editing={!compact} showReason={!compact}
+        onEdit={compact ? undefined : onEdit} progressOpen={progressOpen} />
+    </View>
+    {progressDrawer ? <Animated.View style={[{ overflow: "hidden", marginHorizontal: 8 }, frame]}
+      pointerEvents={progressOpen ? "auto" : "none"} accessibilityElementsHidden={!progressOpen}
+      importantForAccessibility={progressOpen ? "auto" : "no-hide-descendants"}>
+      <Animated.View onLayout={event => setDrawerHeight(event.nativeEvent.layout.height)}
+        style={[{ position: "absolute", top: 0, left: 0, right: 0, borderBottomLeftRadius: 22, borderBottomRightRadius: 22,
+          backgroundColor: mixHex(tone.background, theme.colors.surfaceVariant, 0.35), borderWidth: 1, borderTopWidth: 0, borderColor: theme.colors.outlineVariant,
+          paddingHorizontal: 14, paddingTop: 10, paddingBottom: 12 }, drawer]}>
+        {progressDrawer}
+      </Animated.View>
+    </Animated.View> : null}
+  </View>;
 }
 
 export function GoalsEmptyCard({ onCreate, compact = false, active = true }: { onCreate?: () => void; compact?: boolean; active?: boolean }) {

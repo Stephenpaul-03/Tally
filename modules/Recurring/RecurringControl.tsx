@@ -42,8 +42,12 @@ export function RecurringControl({ open, enabled, frequency, required, disabled,
   React.useEffect(() => {
     if (!dragging.value) position.value = withTiming(selected, { duration: motion ? 160 : 0 });
   }, [selected, motion, position, dragging]);
-  const slot = Math.min(82, (budget - closeWidth) / options.length);
-  const widths = options.map((_, index) => showAllLabels ? slot : index === selected ? Math.max(44, Math.min(88, budget - closeWidth - (options.length - 1) * 44)) : 44);
+  const optionSpace = Math.max(0, budget - closeWidth);
+  const slot = Math.min(82, optionSpace / options.length);
+  const iconSlot = Math.min(44, slot);
+  const selectedSlot = Math.min(88, optionSpace - iconSlot * (options.length - 1));
+  const showSelectedLabel = selectedSlot >= 58;
+  const widths = options.map((_, index) => showAllLabels ? slot : index === selected ? selectedSlot : iconSlot);
   const offsets = widths.map((_, index) => widths.slice(0, index).reduce((sum, value) => sum + value, 0));
   const centers = widths.map((value, index) => offsets[index] + value / 2);
   const indexes = options.map((_, index) => index);
@@ -79,7 +83,7 @@ export function RecurringControl({ open, enabled, frequency, required, disabled,
           {options.map((value, index) => <Pressable key={value || "off"} accessibilityRole="tab" accessibilityLabel={value ? frequencyLabel(value) : "Do not repeat"} accessibilityState={{ selected: index === selected, disabled }} disabled={disabled} onPress={() => choose(index)}
             style={{ width: widths[index], height: 44, alignItems: "center", justifyContent: "center", flexDirection: "row", paddingHorizontal: 5, gap: 4 }}>
             <Icon name={ICONS[value || "off"]} size={16} color={index === selected ? c.onSecondaryContainer : c.onSurfaceVariant} />
-            {(showAllLabels || index === selected) && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ flexShrink: 1, fontSize: slot < 72 ? 10 : 12, fontWeight: index === selected ? "800" : "600", color: index === selected ? c.onSecondaryContainer : c.onSurfaceVariant }}>{value ? frequencyLabel(value) : "Off"}</Text>}
+            {(showAllLabels || (index === selected && showSelectedLabel)) && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ flexShrink: 1, fontSize: slot < 72 ? 10 : 12, fontWeight: index === selected ? "800" : "600", color: index === selected ? c.onSecondaryContainer : c.onSurfaceVariant }}>{value ? frequencyLabel(value) : "Off"}</Text>}
           </Pressable>)}
         </View>
       </GestureDetector>

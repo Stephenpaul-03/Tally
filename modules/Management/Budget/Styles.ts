@@ -384,14 +384,6 @@ export const budgetStyles = StyleSheet.create({
     paddingHorizontal: 20,
     gap: 8,
   },
-  categoryGridRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  categoryGridItem: {
-    flex: 1,
-    maxWidth: "50%",
-  },
   accountLikeTile: {
     borderRadius: 16,
     gap: 8,

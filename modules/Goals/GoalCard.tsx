@@ -12,8 +12,8 @@ import { DesignText as Text } from "@/components/DesignText";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { type Goal } from "./model";
 
-export function GoalCard({ goal, compact = false, onEdit, onProgress, progressOpen, progressDrawer }: {
-  goal: Goal; compact?: boolean; onEdit?: () => void; onProgress?: () => void; progressOpen?: boolean; progressDrawer?: React.ReactNode;
+export function GoalCard({ goal, compact = false, square = false, onEdit, onProgress, progressOpen, progressDrawer }: {
+  goal: Goal; compact?: boolean; square?: boolean; onEdit?: () => void; onProgress?: () => void; progressOpen?: boolean; progressDrawer?: React.ReactNode;
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
   const tone = goalTone(goal.color, theme);
@@ -29,7 +29,7 @@ export function GoalCard({ goal, compact = false, onEdit, onProgress, progressOp
 
   return <View>
     <View style={{ zIndex: 1 }}>
-      <GoalOverviewCard goal={goal} onPress={compact ? onEdit : onProgress} editing={!compact} showReason={!compact}
+      <GoalOverviewCard goal={goal} onPress={compact ? onEdit : onProgress} editing={!compact} square={square} showReason={!compact}
         onEdit={compact ? undefined : onEdit} progressOpen={progressOpen} />
     </View>
     {progressDrawer ? <Animated.View style={[{ overflow: "hidden", marginHorizontal: 8 }, frame]}

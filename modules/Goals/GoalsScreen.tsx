@@ -153,13 +153,15 @@ export function GoalsScreen({ planning = false, registerAdd }: { planning?: bool
         onBack={planning ? undefined : () => navigation.goBack()}
       />}
       <KeyboardAwareScrollView bottomOffset={16} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ flexGrow: 1, padding: 16, paddingTop: planning ? 8 : 16, gap: 14, paddingBottom: 96, justifyContent: goals.length ? "flex-start" : "center" }}
+        contentContainerStyle={{ flexGrow: 1, padding: 16, paddingTop: planning ? 8 : 16, gap: 14, paddingBottom: 96,
+          justifyContent: goals.length ? "flex-start" : "center", flexDirection: goals.length ? "row" : "column",
+          flexWrap: goals.length ? "wrap" : "nowrap" }}
       >
-        {!!error && <Text style={{ color: c.error }}>{error}</Text>}
-        {!goals.length && <SettingsEntranceItem index={0}><GoalsEmptyCard active={!editing && !deleting} onCreate={planning ? undefined : () => open("new")} /></SettingsEntranceItem>}
+        {!!error && <Text style={{ width: "100%", color: c.error }}>{error}</Text>}
+        {!goals.length && <SettingsEntranceItem index={0} style={{ width: "100%" }}><GoalsEmptyCard active={!editing && !deleting} onCreate={planning ? undefined : () => open("new")} /></SettingsEntranceItem>}
         {goals.map((goal, index) =>
-          <SettingsEntranceItem key={goal.id} index={index}>
-          <GoalCard goal={goal} onEdit={() => open(goal)} progressOpen={progressGoalId === goal.id}
+          <SettingsEntranceItem key={goal.id} index={index} style={{ width: planning ? (width - 46) / 2 : width - 32 }}>
+          <GoalCard goal={goal} square={planning} onEdit={() => open(goal)} progressOpen={progressGoalId === goal.id}
             onProgress={() => setProgressGoalId(current => current === goal.id ? null : goal.id)}
             progressDrawer={<InlineGoalProgress goal={goal}
               onComplete={() => setProgressGoalId(current => current === goal.id ? null : current)} />} />
@@ -288,14 +290,13 @@ function InlineGoalProgress({ goal, onComplete }: { goal: Goal; onComplete: () =
     catch(error){toast.error(error instanceof Error?error.message:"Could not update progress");}
     finally{lock.current=false;setBusy(false);}
   };
-  const control=(direction:"add"|"remove")=><Pressable accessibilityRole="button" accessibilityLabel={direction==="add"?"Add goal progress":"Remove goal progress"} onPress={()=>void apply(direction)} disabled={!valid||busy} style={{width:48,height:48,borderRadius:24,backgroundColor:c.surfaceVariant,alignItems:"center",justifyContent:"center",opacity:valid&&!busy?1:0.45}}><Icon name={direction==="add"?"plus":"minus"} size={24} color={c.onSurface}/></Pressable>;
-  return <View style={{ gap: 6 }}>
-    <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-    {control("remove")}
-    <NativeTextInput accessibilityLabel="Goal progress amount" keyboardType="decimal-pad" returnKeyType="done" placeholder={goal.currencySymbol+" Amount"} placeholderTextColor={c.onSurfaceVariant} value={amount} onChangeText={setAmount} onSubmitEditing={()=>void apply("add")} editable={!busy} style={{flex:1,minWidth:0,padding:8,textAlign:"center",color:c.onSurface,fontSize:18,fontFamily:"Figtree-700"}}/>
-    {control("add")}
+  const control=(direction:"add"|"remove")=><Pressable accessibilityRole="button" accessibilityLabel={direction==="add"?"Add goal progress":"Remove goal progress"} onPress={()=>void apply(direction)} disabled={!valid||busy} style={{flex:1,minWidth:0,minHeight:38,borderRadius:19,backgroundColor:c.surfaceVariant,flexDirection:"row",gap:4,alignItems:"center",justifyContent:"center",opacity:valid&&!busy?1:0.45}}><Icon name={direction==="add"?"plus":"minus"} size={17} color={c.onSurface}/><Text style={{fontSize:12,fontWeight:"700",color:c.onSurface}}>{direction==="add"?"Add":"Remove"}</Text></Pressable>;
+  return <View style={{ gap: 8 }}>
+    <NativeTextInput accessibilityLabel="Goal progress amount" keyboardType="decimal-pad" returnKeyType="done" placeholder={goal.currencySymbol+" Amount"} placeholderTextColor={c.onSurfaceVariant} value={amount} onChangeText={setAmount} onSubmitEditing={()=>void apply("add")} editable={!busy} style={{minWidth:0,height:40,paddingHorizontal:10,textAlign:"center",borderRadius:20,backgroundColor:c.surfaceVariant,color:c.onSurface,fontSize:16,fontFamily:"Figtree-700"}}/>
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      {control("remove")}{control("add")}
     </View>
-    <Text style={{ color: c.onSurfaceVariant, fontSize: 12, textAlign: "center" }}>
+    <Text style={{ color: c.onSurfaceVariant, fontSize: 10, lineHeight: 14, textAlign: "center" }}>
       Updates this goal only. Your balances and transactions stay the same.
     </Text>
   </View>;

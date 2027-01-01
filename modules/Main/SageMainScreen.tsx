@@ -559,8 +559,7 @@ export function SageMainScreen(p: Props) {
                         }
                       >
                         {tab === "planning" ? (
-                          <PlanningScreen pagePan={pan} registerAdd={registerPlanningAdd}
-                            month={p.month} onChooseMonth={chooseMonth} />
+                          <PlanningScreen pagePan={pan} registerAdd={registerPlanningAdd} />
                         ) : tab === "overview" ? (
                           <OverviewScreen active={tab === activeTab} pagePan={pan} month={p.month} onChooseMonth={chooseMonth} />
                         ) : tab === "insights" ? (

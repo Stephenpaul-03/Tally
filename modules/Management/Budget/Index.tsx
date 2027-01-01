@@ -219,6 +219,14 @@ export function BudgetScreen({ planning = false, month }: { planning?: boolean; 
       ),
     [groupedCategoryEntries],
   );
+  const groupEntranceOffsets = React.useMemo(() => {
+    let next = 0;
+    return visibleGroups.map(group => {
+      const offset = next;
+      next += 1 + groupedCategoryEntries[group.id].length;
+      return offset;
+    });
+  }, [groupedCategoryEntries, visibleGroups]);
   const handleOpenCategory = (category: BudgetCategoryEntry, group: BudgetStatusGroupId) => {
     if (planning && expandedCategoryName === category.name) {
       closeBudget();
@@ -308,7 +316,7 @@ export function BudgetScreen({ planning = false, month }: { planning?: boolean; 
         keyboardShouldPersistTaps="always"
       >
         {visibleGroups.length > 0 ? (
-          visibleGroups.map((group) => (
+          visibleGroups.map((group, groupIndex) => (
             <BudgetStatusSection
               key={group.id}
               collapsed={Boolean(collapsedSections[group.id])}
@@ -319,6 +327,7 @@ export function BudgetScreen({ planning = false, month }: { planning?: boolean; 
               planning={planning}
               editorName={selectedCategoryName}
               selectedCard={selectedCard}
+              entranceIndex={groupEntranceOffsets[groupIndex]}
               editor={planning && currentCategory ? <InlineBudgetEditor category={currentCategory} amount={budgetDraft} onChange={setBudgetDraft}
                 symbol={activeWorkspace?.currencySymbol || "₹"} busy={savingBudget}
                 onCancel={closeBudget}
@@ -411,11 +420,13 @@ function BudgetStatusSection({
   theme,
   title,
   selectedName, planning, editorName, editor, selectedCard,
+  entranceIndex,
 }: {
   planning: boolean;
   editorName: string | null;
   selectedName?: string | null; editor?: React.ReactNode;
   selectedCard: React.RefObject<View | null>;
+  entranceIndex: number;
   collapsed: boolean;
   color: string;
   entries: BudgetCategoryEntry[];
@@ -452,7 +463,8 @@ function BudgetStatusSection({
                     width: stack ? "100%" : columnWidth,
                     zIndex: category.name === editorName ? 1 : 0,
                   }]}>
-                  <SettingsEntranceItem style={{ backgroundColor: theme.colors.surface }}>
+                  <SettingsEntranceItem index={entranceIndex + 1 + entries.findIndex(entry => entry.name === category.name)}
+                    style={{ backgroundColor: theme.colors.surface }}>
                     <View ref={selected ? selectedCard : undefined} collapsable={false}>
                       <BudgetCategoryRow category={category} theme={theme} expanded={expanded}
                         onPress={() => onOpenCategory(category)} editorOpen={selected} />
@@ -474,7 +486,7 @@ function BudgetStatusSection({
 
   return (
     <Animated.View collapsable={false} layout={layout} style={budgetStyles.budgetSection}>
-      <SettingsEntranceItem>
+      <SettingsEntranceItem index={entranceIndex}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${collapsed ? "Expand" : "Collapse"} ${title}`}

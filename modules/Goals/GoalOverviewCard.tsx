@@ -10,10 +10,10 @@ import { mixHex } from "@/theme/expressivePalette";
 import { ledgerMoney } from "@/modules/Main/presentation";
 
 /** Shared goal overview for Home, management and progress sheets. */
-export function GoalOverviewCard({ goal, onPress, onProgress, onEdit, progressOpen, editing = false, showReason = false, compact = false }: {
+export function GoalOverviewCard({ goal, onPress, onProgress, onEdit, progressOpen, editing = false, showReason = false, compact = false, square = false }: {
   onEdit?: () => void;
   progressOpen?: boolean;
-  goal?: Goal; onPress?: () => void; onProgress?: () => void; editing?: boolean; showReason?: boolean; compact?: boolean;
+  goal?: Goal; onPress?: () => void; onProgress?: () => void; editing?: boolean; showReason?: boolean; compact?: boolean; square?: boolean;
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
   const tone = goalTone(goal?.color, theme);
@@ -21,6 +21,38 @@ export function GoalOverviewCard({ goal, onPress, onProgress, onEdit, progressOp
   const money = (amount: number) => goal ? ledgerMoney(amount, goal.currencyCode, goal.currencySymbol) : "";
   const progressColor = tone.iconForeground;
   const inactiveColor = mixHex(tone.background, progressColor, 0.12);
+  if (square && goal && state) return <View style={{ aspectRatio: 1, padding: 14, borderRadius: 24,
+    overflow: "hidden", backgroundColor: tone.background, borderWidth: 1, borderColor: theme.colors.outlineVariant }}>
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "button" : undefined}
+      accessibilityState={editing ? { expanded: progressOpen } : undefined}
+      accessibilityLabel={`Update progress for ${goal.name}, ${money(goal.saved)} saved of ${money(goal.target)}`}
+      style={({ pressed }) => ({ flex: 1, justifyContent: "space-between", opacity: pressed ? 0.72 : 1 })}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+        <View style={{ width: 52, height: 52, borderRadius: 18, alignItems: "center", justifyContent: "center",
+          backgroundColor: inactiveColor }}>
+          <Icon name={goal.icon as React.ComponentProps<typeof Icon>["name"]} size={25} color={progressColor} />
+        </View>
+      </View>
+      <View style={{ gap: 5 }}>
+        <Text numberOfLines={2} style={{ color: tone.foreground, fontSize: 15, lineHeight: 19, fontWeight: "800" }}>{goal.name}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: tone.foreground, fontSize: 21, lineHeight: 26, fontWeight: "800", letterSpacing: -0.5 }}>{money(goal.saved)}</Text>
+        <Text numberOfLines={1} style={{ color: tone.foreground, opacity: 0.76, fontSize: 11 }}>of {money(goal.target)}</Text>
+      </View>
+      <View style={{ gap: 7 }}>
+        <View style={{ height: 5, borderRadius: 3, overflow: "hidden", backgroundColor: inactiveColor }}>
+          <View style={{ width: `${state.fraction * 100}%`, height: "100%", borderRadius: 3, backgroundColor: progressColor }} />
+        </View>
+        <Text numberOfLines={1} style={{ color: tone.foreground, opacity: 0.8, fontSize: 10 }}>
+          {state.complete ? "Goal reached" : `${Math.round(state.fraction * 100)}% · ${money(state.remaining)} left`}{goal.deadline ? ` · ${new Date(`${goal.deadline}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}
+        </Text>
+      </View>
+    </Pressable>
+    {onEdit && <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${goal.name}`} onPress={onEdit}
+      style={{ position: "absolute", top: 14, right: 14, width: 34, height: 34, borderRadius: 17,
+        backgroundColor: inactiveColor, alignItems: "center", justifyContent: "center" }}>
+      <Icon name="pencil-outline" size={17} color={tone.foreground} />
+    </Pressable>}
+  </View>;
   return <View style={{ padding: compact ? 12 : 18, borderRadius: 30, overflow: "hidden",
     ...(editing ? { borderWidth: 1, borderColor: theme.colors.outlineVariant } : { borderTopRightRadius: 12 }),
     backgroundColor: tone.background }}>

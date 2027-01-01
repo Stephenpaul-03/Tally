@@ -9,8 +9,6 @@ import { BudgetScreen } from "@/modules/Management/Budget/Index";
 import { GoalsScreen } from "@/modules/Goals/GoalsScreen";
 import { RecurringScreen } from "@/modules/Recurring/RecurringScreen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MonthHeaderButton } from "./MonthPickerSheet";
-import { TabHeaderControls } from "./TabHeaderMotion";
 
 const planningOptions: React.ComponentProps<typeof SlidingPillToggle<PlanningPage>>["options"] = [
   { key: "budgets", label: "Budgets", icon: "wallet-outline", color: "#356EB9" },
@@ -18,18 +16,15 @@ const planningOptions: React.ComponentProps<typeof SlidingPillToggle<PlanningPag
   { key: "recurring", label: "Recurring", icon: "calendar-refresh-outline", color: "#147C72" },
 ];
 
-export function PlanningScreen({ pagePan, registerAdd, month, onChooseMonth }: {
+export function PlanningScreen({ pagePan, registerAdd }: {
   pagePan: ReturnType<typeof Gesture.Pan>;
   registerAdd: (callback: (() => void) | null) => void;
-  month: string;
-  onChooseMonth: () => void;
 }) {
   const { planningPage, setPlanningPage } = useAppShell();
   const height = useTabBarHeight();
   const { bottom } = useSafeAreaInsets();
   const toggleGesture = Gesture.Native().blocksExternalGesture(pagePan);
   return <View style={{ flex: 1, paddingBottom: height + bottom + 8 }}>
-    <TabHeaderControls tab="planning"><MonthHeaderButton month={month} onPress={onChooseMonth} /></TabHeaderControls>
     <View style={{ paddingHorizontal: 16 }}>
       <GestureDetector gesture={toggleGesture}>
         <View collapsable={false}>
@@ -38,7 +33,7 @@ export function PlanningScreen({ pagePan, registerAdd, month, onChooseMonth }: {
       </GestureDetector>
     </View>
     <SettingsDetailContext.Provider value={true}>
-      {planningPage === "budgets" ? <BudgetScreen planning month={month} /> : planningPage === "goals" ? <GoalsScreen planning registerAdd={registerAdd} /> : <RecurringScreen planning pagePan={pagePan} registerAdd={registerAdd} />}
+      {planningPage === "budgets" ? <BudgetScreen planning /> : planningPage === "goals" ? <GoalsScreen planning registerAdd={registerAdd} /> : <RecurringScreen planning pagePan={pagePan} registerAdd={registerAdd} />}
     </SettingsDetailContext.Provider>
   </View>;
 }

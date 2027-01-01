@@ -245,7 +245,7 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
             </Animated.View>}
             <Animated.View pointerEvents={view === "month" ? "auto" : "none"}
               style={[StyleSheet.absoluteFillObject, calendarSceneStyle]}>
-              <MonthDayTotals days={data.days} type={type} money={money} height={legendHeight}
+              <MonthDayTotals days={data.days} type={type} progress={toggle.progress} money={money} height={legendHeight}
                 onDay={day => setDetail(dailyActivityDetail(day, type, money))} />
             </Animated.View>
             {hasYearEntries && <Animated.View pointerEvents={view === "activity" ? "auto" : "none"}

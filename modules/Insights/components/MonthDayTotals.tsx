@@ -1,17 +1,35 @@
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useTheme } from "react-native-paper";
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { DesignText as Text } from "@/components/DesignText";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { typography } from "@/theme/typography";
 import { type calculateInsights } from "../calculations";
 
 type Day = ReturnType<typeof calculateInsights>["days"][number];
+type DayType = "income" | "expense";
 
-export function MonthDayTotals({ days, type, money, height, onDay }: {
+export function MonthDayTotals({ days, type, progress, money, height, onDay }: {
   days: Day[];
-  type: "income" | "expense";
+  type: DayType;
+  progress: SharedValue<number>;
+  money: (amount: number) => string;
+  height: number;
+  onDay: (day: Day) => void;
+}) {
+  return <View style={{ width: "100%", height, position: "relative" }}>
+    {(["expense", "income"] as const).map(direction => <DayList key={direction} days={days}
+      type={direction} selectedType={type} progress={progress} money={money} height={height}
+      onDay={onDay} />)}
+  </View>;
+}
+
+function DayList({ days, type, selectedType, progress, money, height, onDay }: {
+  days: Day[];
+  type: DayType;
+  selectedType: DayType;
+  progress: SharedValue<number>;
   money: (amount: number) => string;
   height: number;
   onDay: (day: Day) => void;
@@ -19,40 +37,55 @@ export function MonthDayTotals({ days, type, money, height, onDay }: {
   const theme = useTheme<ExtendedMD3Theme>();
   const scroll = React.useRef<ScrollView>(null);
   const activeDays = days.filter(day => day[type] > 0).slice().reverse();
-  React.useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [type]);
-  return <ScrollView ref={scroll} nestedScrollEnabled style={{ width: "100%", height }}
-    contentContainerStyle={{ paddingHorizontal: 5, paddingVertical: 2 }}
-    scrollEnabled={activeDays.length > 4} bounces={false} overScrollMode="never"
-    showsVerticalScrollIndicator={activeDays.length > 4}>
-    {activeDays.length ? activeDays.map((day, index) => {
-      const date = new Date(`${day.date}T00:00:00`);
-      const weekday = date.toLocaleDateString(undefined, { weekday: "short" });
-      const number = date.getDate();
-      const entries = day.transactions.filter(row => row.type === type).length;
-      return <StaggeredDayRow key={`${type}-${day.date}`} index={index} day={day} type={type} weekday={weekday} number={number}
-        entries={entries} amount={money(day[type])} onPress={() => onDay(day)} />;
-    }) : <View style={{ height, alignItems: "center", justifyContent: "center" }}>
-      <Text style={{ ...typography.bodyMedium, fontSize: 13, color: theme.colors.onSurfaceVariant }}>
-        {type === "expense" ? "No spending recorded" : "No income recorded"}
-      </Text>
-    </View>}
-  </ScrollView>;
+  React.useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [selectedType]);
+  const listStyle = useListOpacity(progress, type, 0, Math.max(1, activeDays.length));
+
+  return <Animated.View pointerEvents={selectedType === type ? "auto" : "none"} style={[
+    { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }, listStyle,
+  ]}>
+    <ScrollView ref={scroll} nestedScrollEnabled style={{ width: "100%", height }}
+      contentContainerStyle={{ paddingHorizontal: 5, paddingVertical: 2 }}
+      scrollEnabled={activeDays.length > 4} bounces={false} overScrollMode="never"
+      showsVerticalScrollIndicator={activeDays.length > 4}>
+      {activeDays.length ? activeDays.map((day, index) => {
+        const date = new Date(`${day.date}T00:00:00`);
+        const weekday = date.toLocaleDateString(undefined, { weekday: "short" });
+        const number = date.getDate();
+        const entries = day.transactions.filter(row => row.type === type).length;
+        return <StaggeredDayRow key={`${type}-${day.date}`} index={index} count={activeDays.length}
+          progress={progress} type={type} day={day} weekday={weekday} number={number}
+          entries={entries} amount={money(day[type])} onPress={() => onDay(day)} />;
+      }) : <Animated.View style={[{ height, alignItems: "center", justifyContent: "center" }, listStyle]}>
+        <Text style={{ ...typography.bodyMedium, fontSize: 13, color: theme.colors.onSurfaceVariant }}>
+          {type === "expense" ? "No spending recorded" : "No income recorded"}
+        </Text>
+      </Animated.View>}
+    </ScrollView>
+  </Animated.View>;
 }
 
-function StaggeredDayRow({ index, ...props }: React.ComponentProps<typeof TextRow> & { index: number }) {
-  const opacity = useSharedValue(0);
-  React.useEffect(() => {
-    opacity.value = withDelay(index * 42, withTiming(1, { duration: 220 }));
-  }, [index, opacity]);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+function useListOpacity(progress: SharedValue<number>, type: DayType, index: number, count: number) {
+  return useAnimatedStyle(() => {
+    const delay = count > 1 ? index / (count - 1) * 0.34 : 0;
+    const localProgress = Math.max(0, Math.min(1, (progress.value - delay) / 0.66));
+    return { opacity: type === "income" ? localProgress : 1 - localProgress };
+  }, [count, index, type]);
+}
+
+function StaggeredDayRow({ index, count, progress, type, ...props }: React.ComponentProps<typeof TextRow> & {
+  index: number;
+  count: number;
+  progress: SharedValue<number>;
+}) {
+  const style = useListOpacity(progress, type, index, count);
   return <Animated.View style={style}>
-    <TextRow {...props} />
+    <TextRow {...props} type={type} />
   </Animated.View>;
 }
 
 function TextRow({ day, type, weekday, number, entries, amount, onPress }: {
   day: Day;
-  type: "income" | "expense";
+  type: DayType;
   weekday: string;
   number: number;
   entries: number;

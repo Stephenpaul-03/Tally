@@ -66,16 +66,20 @@ function RingSlice({ from, to, progress, size }: {
       opacity: Math.min(1, total / 6),
     };
   });
-  const first = useAnimatedStyle(() => ({ transform: [{ rotate: `${slice.value.angle}deg` }] }));
+  const joinOverlap = 0.6;
+  const first = useAnimatedStyle(() => ({
+    opacity: slice.value.full ? 0 : 1,
+    transform: [{ rotate: `${slice.value.angle}deg` }],
+  }));
   const second = useAnimatedStyle(() => ({
-    opacity: slice.value.sweep > 180 ? 1 : 0,
-    transform: [{ rotate: `${slice.value.angle + 180}deg` }],
+    opacity: !slice.value.full && slice.value.sweep > 180 ? 1 : 0,
+    transform: [{ rotate: `${slice.value.angle + 180 - joinOverlap}deg` }],
   }));
   const clipFirst = useAnimatedStyle(() => ({
     transform: [{ rotate: `${Math.min(slice.value.sweep, 180) - 180}deg` }],
   }));
   const clipSecond = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${Math.max(0, slice.value.sweep - 180) - 180}deg` }],
+    transform: [{ rotate: `${Math.max(0, slice.value.sweep - 180 + joinOverlap) - 180}deg` }],
   }));
   const paint = useAnimatedStyle(() => {
     const inset = (stroke - slice.value.thickness) / 2;
@@ -86,7 +90,12 @@ function RingSlice({ from, to, progress, size }: {
   });
   const leading = useAnimatedStyle(() => capStyle(slice.value, radius, half, false));
   const trailing = useAnimatedStyle(() => capStyle(slice.value, radius, half, true));
+  const fullRing = useAnimatedStyle(() => ({
+    opacity: slice.value.full ? 1 : 0,
+    borderColor: slice.value.color,
+  }));
   return <>
+    <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: half, borderWidth: stroke }, fullRing]} />
     {[[first, clipFirst], [second, clipSecond]].map(([rotation, clip], index) => (
       <Animated.View key={index} style={[StyleSheet.absoluteFill, rotation]}>
         <View style={{ position: "absolute", left: half, width: half, height: size, overflow: "hidden" }}>

@@ -27,10 +27,11 @@ type LegendItem = {
   amount: number;
   color: string;
   icon: React.ComponentProps<typeof Icon>["name"];
-  group: Group;
+  groups: Group[];
 };
 
 const TYPES = ["expense", "income"] as const;
+const MAX_SEGMENTS = 9;
 
 export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, initialMonth, pagePan }: {
   workspaceCurrency: string;
@@ -62,11 +63,22 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   const palette = (color: string) => colorTreatment(color, theme.dark, false, theme.colors.background).foregroundColor;
   const itemsFor = (direction: TransactionType, groups: Group[]) => {
     const segments = spendingRingSegments(groups);
-    return segments.map(({ label, amount, group }): LegendItem => ({
-      id: `category:${label}`, label, amount, group,
+    const hasOverflow = segments.length > MAX_SEGMENTS;
+    const direct = hasOverflow ? MAX_SEGMENTS - 1 : MAX_SEGMENTS;
+    const items = segments.slice(0, direct).map(({ label, amount, group }): LegendItem => ({
+      id: `category:${label}`, label, amount, groups: [group],
       color: palette(getCategoryColor(label, direction, categoryColors)),
       icon: getCategoryIconName(label, direction, categoryIcons) as LegendItem["icon"],
     }));
+    if (hasOverflow) {
+      const remaining = segments.slice(direct);
+      items.push({
+        id: "overflow", label: "Other", icon: "dots-horizontal", color: theme.colors.onSurfaceVariant,
+        amount: remaining.reduce((total, item) => total + item.amount, 0),
+        groups: remaining.map(item => item.group),
+      });
+    }
+    return items;
   };
   const expense = itemsFor("expense", data.expenseCategories);
   const income = itemsFor("income", data.incomeCategories);
@@ -78,18 +90,18 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   const diameter = Math.max(minDiameter, Math.min(maxDiameter, height - legendHeight - 84 - currencySpace));
   const money = (amount: number) => formatInsightAmount(amount, currency);
   const openItem = (item: LegendItem, direction: TransactionType) => {
-    const category = item.group;
-    const budget = direction === "expense" && insights.canCompareBudget
+    const category = item.groups.length === 1 ? item.groups[0] : undefined;
+    const budget = category && direction === "expense" && insights.canCompareBudget
       ? insights.categoryBudgets[category.name] ?? 0 : 0;
-    const trend = calculateInsights(
+    const trend = category ? calculateInsights(
       insights.transactions.filter(row => row.category === category.name && row.type === direction),
       insights.month, currency, workspaceCurrency, insights.matchedDays, new Date(), insights.comparisonMonth ?? undefined,
-    ).trend;
+    ).trend : undefined;
     setDetail({
       title: item.label,
       categoryIcon: { name: item.icon, color: item.color },
       description: data.periodLabel,
-      transactions: category.transactions,
+      transactions: item.groups.flatMap(group => group.transactions),
       categoryType: direction,
       summary: { label: direction === "expense" ? "Spending recorded" : "Income recorded", value: money(item.amount) },
       budget: budget > 0 && Number.isFinite(budget) ? { amount: budget, spent: item.amount } : undefined,

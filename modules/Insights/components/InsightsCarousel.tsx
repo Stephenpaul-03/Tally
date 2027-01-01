@@ -138,8 +138,8 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
               const item = (type === "expense" ? expense : income)[index];
               if (item) openItem(item, type);
             }} />
-          <RingTotal direction="expense" value={money(data.expense)} size={diameter} progress={toggle.progress} active={type === "expense"} />
-          <RingTotal direction="income" value={money(data.income)} size={diameter} progress={toggle.progress} active={type === "income"} />
+          <RingTotal type={type} expense={money(data.expense)} income={money(data.income)}
+            size={diameter} progress={toggle.progress} />
         </View>
       </View>
       <View style={styles.toggle}>
@@ -189,23 +189,33 @@ function sectors(items: LegendItem[]): RingSector[] {
   });
 }
 
-function RingTotal({ direction, value, size, progress, active }: {
-  direction: TransactionType;
-  value: string;
+function RingTotal({ type, expense, income, size, progress }: {
+  type: TransactionType;
+  expense: string;
+  income: string;
   size: number;
   progress: SharedValue<number>;
-  active: boolean;
 }) {
   const { colors } = useTheme();
-  const style = useAnimatedStyle(() => ({ opacity: direction === "income" ? progress.value : 1 - progress.value }));
-  return <Animated.View pointerEvents="none" accessible={active} accessibilityElementsHidden={!active}
-    importantForAccessibility={active ? "yes" : "no-hide-descendants"}
-    accessibilityLabel={`${direction === "expense" ? "Total spent" : "Total income"}, ${value}`}
-    style={[styles.total, style]}>
-    <Text style={[styles.totalLabel, { color: colors.onSurfaceVariant }]}>{direction === "expense" ? "Spent" : "Earned"}</Text>
-    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
-      style={{ maxWidth: size * 0.66, fontSize: Math.min(50, size * 0.17), fontWeight: "800", color: colors.onSurface }}>{value}</Text>
-  </Animated.View>;
+  const { fontScale } = useWindowDimensions();
+  const fontSize = Math.min(50, size * 0.17);
+  const lineHeight = Math.ceil(fontSize * Math.max(1, fontScale) * 1.22);
+  const roll = useAnimatedStyle(() => ({ transform: [{ translateY: -progress.value * lineHeight }] }));
+  const spending = type === "expense";
+  return <View pointerEvents="none" accessible style={styles.total}
+    accessibilityLabel={`${spending ? "Total spent" : "Total income"}, ${spending ? expense : income}`}>
+    <Text style={[styles.totalLabel, { color: colors.onSurfaceVariant }]}>{spending ? "Spent" : "Earned"}</Text>
+    <View style={{ height: lineHeight, width: size * 0.66, overflow: "hidden" }}>
+      <Animated.View style={roll}>
+        {[expense, income].map((value, index) => (
+          <View key={TYPES[index]} style={{ height: lineHeight, justifyContent: "center" }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
+              style={{ fontSize, fontWeight: "800", color: colors.onSurface, textAlign: "center" }}>{value}</Text>
+          </View>
+        ))}
+      </Animated.View>
+    </View>
+  </View>;
 }
 
 function Legend({ direction, items, active, rowHeight, money, progress, onSelect }: {

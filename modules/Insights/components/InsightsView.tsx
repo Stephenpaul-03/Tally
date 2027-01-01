@@ -26,7 +26,7 @@ import { formatInsightAmount } from "../Utils";
 import { CashFlowRing, type RingSector } from "./CashFlowRing";
 import { CategorySection } from "./CategorySection";
 import { ActivityHeatmap } from "../charts/Charts";
-import { YEAR_ACTIVITY_MODES, YearActivityChart, YearMonthGrid, type YearActivityMode } from "./YearActivity";
+import { YearActivityChart, YearMonthGrid } from "./YearActivity";
 import { MonthDayTotals } from "./MonthDayTotals";
 
 type LegendItem = {
@@ -62,10 +62,7 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
   const [type, setType] = React.useState<TransactionType>("expense");
   const [view, setView] = React.useState<(typeof VIEW_MODES)[number]>("chart");
   const viewMotion = useMultiChoiceMotion(view, VIEW_MODES, setView, 360);
-  const [activityMode, setActivityMode] = React.useState<YearActivityMode>("combined");
-  const activityModeMotion = useMultiChoiceMotion(activityMode, YEAR_ACTIVITY_MODES, setActivityMode, 320);
   const ringDrawProgress = useDerivedValue(() => Math.max(0, 1 - viewMotion.progress.value * 2));
-  const activityDrawProgress = useDerivedValue(() => Math.max(0, Math.min(1, (viewMotion.progress.value - 1.5) * 2)));
   const calendarDrawProgress = useDerivedValue(() => {
     const position = viewMotion.progress.value;
     return position <= 1
@@ -86,14 +83,6 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
   const activitySceneStyle = useAnimatedStyle(() => {
     const progress = Math.max(0, Math.min(1, (viewMotion.progress.value - 1.5) * 2));
     return { opacity: progress, transform: [{ translateY: (1 - progress) * 18 }] };
-  });
-  const regularToggleStyle = useAnimatedStyle(() => {
-    const progress = Math.max(0, Math.min(1, (viewMotion.progress.value - 1.5) * 2));
-    return { opacity: 1 - progress, transform: [{ translateY: -progress * 10 }] };
-  });
-  const activityToggleStyle = useAnimatedStyle(() => {
-    const progress = Math.max(0, Math.min(1, (viewMotion.progress.value - 1.5) * 2));
-    return { opacity: progress, transform: [{ translateY: (1 - progress) * 10 }] };
   });
   const regularSlotStyle = useAnimatedStyle(() => ({
     opacity: Math.max(0, 1 - viewMotion.progress.value * 2),
@@ -140,7 +129,7 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
   const rows = Math.ceil(Math.max(expense.length, income.length, 1) / 2);
   const hasYearEntries = data.year.months.some(row => row.incomeCount || row.expenseCount);
   const hasAnyData = data.current.length > 0 || hasYearEntries;
-  const showTypeToggle = activeItems.length > 0 || (view === "month" && data.current.length > 0);
+  const showTypeToggle = hasAnyData;
   const currencySpace = insights.currencies.length > 1 ? 44 : 0;
   const legendHeight = RESERVED_CATEGORY_ROWS * rowHeight;
   const diameter = Math.max(1, Math.min(300, width * 0.6, height * 0.6, height - 150 - currencySpace - legendHeight));
@@ -229,22 +218,14 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
             <Animated.View pointerEvents={view === "activity" ? "auto" : "none"}
               style={[StyleSheet.absoluteFillObject, styles.chartScene, activitySceneStyle]}>
               <View style={styles.yearContent}>
-                <YearActivityChart year={data.year} selectedMonth={insights.month} mode={activityMode} money={money} />
+                <YearActivityChart year={data.year} selectedMonth={insights.month} type={type} money={money} />
               </View>
             </Animated.View>
           </View>
-          {(showTypeToggle || hasYearEntries) && <View style={styles.toggleSlot}>
-            {showTypeToggle && <Animated.View pointerEvents={view === "activity" ? "none" : "auto"}
-              style={[styles.toggle, styles.toggleOverlay, regularToggleStyle]}>
+          {showTypeToggle && <View style={styles.toggleSlot}>
+            <View pointerEvents="auto" style={[styles.toggle, styles.toggleOverlay]}>
               <TypeToggle value={type} motion={toggle} pagePan={pagePan} radius={24} />
-            </Animated.View>}
-            {hasYearEntries && <Animated.View pointerEvents={view === "activity" ? "auto" : "none"}
-              style={[styles.toggle, styles.toggleOverlay, activityToggleStyle]}>
-              <MultiChoiceToggle value={activityMode} options={YEAR_ACTIVITY_MODES}
-                labels={["Expense", "Income", "Combined"]}
-                icons={["trending-down", "trending-up", "scale-balance"]}
-                motion={activityModeMotion} revealLastProgress={activityDrawProgress} />
-            </Animated.View>}
+            </View>
           </View>}
           <View style={[styles.legend, { height: legendHeight }]}>
             {activeItems.length > 0 && <Animated.View pointerEvents={view === "activity" ? "none" : "auto"}
@@ -267,7 +248,7 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
             </Animated.View>
             {hasYearEntries && <Animated.View pointerEvents={view === "activity" ? "auto" : "none"}
               style={[StyleSheet.absoluteFillObject, activitySlotStyle]}>
-              <YearMonthGrid year={data.year} mode={activityMode} money={money} height={legendHeight}
+              <YearMonthGrid year={data.year} type={type} money={money} height={legendHeight}
                 onMonth={key => { insights.setMonth(key); viewMotion.select("month"); }} />
             </Animated.View>}
           </View>

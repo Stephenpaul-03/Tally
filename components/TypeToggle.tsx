@@ -12,6 +12,8 @@ import { Text, useTheme } from "react-native-paper";
 import { useBinaryToggleMotion, useTypeToggleMotion, useTypeTogglePan, type TypeToggleMotion } from "./useTypeToggleMotion";
 import { useMotionEnabled } from "./animations/Motion";
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 type TrackAppearance = {
   mini?: boolean;
   radius?: number;
@@ -211,12 +213,12 @@ function MultiChoiceTab<T extends string>({ option, index, value, label, icon, o
     const regularWidth = segmentWidth.value * (1.5 - revealLastProgress.value * 0.5);
     return { width: index === optionsLength - 1 ? segmentWidth.value * revealLastProgress.value : regularWidth };
   });
-  return <Pressable accessibilityRole="tab" accessibilityLabel={label}
+  return <AnimatedPressable accessibilityRole="tab" accessibilityLabel={label}
     accessibilityState={{ selected: active }} onPress={() => motion.select(option)}
     style={[styles.tabMini, { flex: 0, minWidth: 0, zIndex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 3 }, optionStyle]}>
     {icon ? <MaterialCommunityIcons name={icon} size={13} color={active ? colors.onPrimaryContainer : colors.onSurfaceVariant} /> : null}
     <Text numberOfLines={1} style={[styles.labelMini, { color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant, letterSpacing: 0.4 }]}>{label}</Text>
-  </Pressable>;
+  </AnimatedPressable>;
 }
 
 function ToggleTrack<T extends string>({

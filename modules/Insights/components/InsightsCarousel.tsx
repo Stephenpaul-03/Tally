@@ -31,7 +31,7 @@ type LegendItem = {
 };
 
 const TYPES = ["expense", "income"] as const;
-const MAX_SEGMENTS = 9;
+const MAX_SEGMENTS = 10;
 
 export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, initialMonth, pagePan }: {
   workspaceCurrency: string;

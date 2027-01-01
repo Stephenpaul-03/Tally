@@ -64,7 +64,6 @@ const detailSearchItems: MenuItem[] = [
   ["Appearance", "AMOLED Dark Mode", "theme-light-dark", "True black surfaces in dark mode"],
   ["Appearance", "Theme Mode", "weather-night", "Choose Light, Dark, or System"],
   ["Workspaces", "Add Workspace", "briefcase-plus-outline", "Create a workspace"],
-  ["Interface", "Group similar entries in Insights", "layers-triple-outline", "Combine matching entries"],
   ["Notifications", "Daily Reminders", "bell-outline", "Set days and times for reminders"],
   ["Security", "Biometric Lock", "lock-outline", "Protect Tally with biometrics"],
   ["Data", "Create Backup", "cloud-upload-outline", "Export a backup of your data"],

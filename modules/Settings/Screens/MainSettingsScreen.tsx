@@ -142,9 +142,6 @@ export function MainSettingsScreen() {
   }, []);
   const settingsItems = React.useMemo<SettingsSearchItem[]>(
     () => [
-      { id: "insights-grouping", icon: "layers-triple-outline", label: "Group similar entries in Insights",
-        description: "Combine matching titles, categories and accounts in Insights",
-        keywords: ["insights", "grouping", "similar", "matching", "entries"], onPress: openInterfaceModal },
       {
         id: "workspaces",
         icon: "briefcase-outline",

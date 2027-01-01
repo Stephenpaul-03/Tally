@@ -1,10 +1,12 @@
 import React from "react";
-import { InformationModal, InformationText, type InformationModalProps } from "./InformationModal";
+import { supportLinks } from "../supportLinks";
+import { InformationModal, InformationSection, type InformationModalProps } from "./InformationModal";
 
 export function AboutAppModal(props: InformationModalProps) {
   return (
-    <InformationModal {...props} title="About App" artwork="app" accent="#307A71">
-      <InformationText>Tally helps you track income and expenses, manage budgets, and review spending across workspaces.</InformationText>
+    <InformationModal {...props} title="About App" links={[{ label: "View the project", url: supportLinks.development, icon: "github" }]}>
+      <InformationSection title="Track and plan">Track income and expenses, set spending limits, save toward goals, and schedule repeating entries.</InformationSection>
+      <InformationSection title="Review your activity">Use Insights to review spending and keep separate records in different workspaces.</InformationSection>
     </InformationModal>
   );
 }

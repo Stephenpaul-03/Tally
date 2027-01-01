@@ -6,7 +6,7 @@ import { AnimatedPaperModal } from "@/components/modal/modal";
 import { SheetCard } from "@/components/SheetCard";
 import Constants from "expo-constants";
 import React from "react";
-import { ScrollView } from "react-native";
+import { Image, ScrollView, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
 import { destinationModals, type InformationDestination } from "./destinationModals";
@@ -65,6 +65,15 @@ export function AboutModal({ visible, onDismiss }: Props) {
           contentContainerStyle={SettingsStyles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 20 }}>
+            <Image source={require("@/assets/images/icon.png")} style={{ width: 64, height: 64, borderRadius: 18 }} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text variant="titleLarge">Tally</Text>
+              <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                Track spending, plan ahead and see where your money goes.
+              </Text>
+            </View>
+          </View>
           <SectionLabel label="Info" />
           <SheetCard theme={theme}>
             <ActionRow

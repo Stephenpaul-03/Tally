@@ -1,13 +1,15 @@
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { interpolateColor, useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
+import { AmbientGlow } from "@/components/AmbientGlow";
 
 export type RingSector = { start: number; sweep: number; color: string };
 
-export function CashFlowRing({ expense, income, progress, size, isIncome, onSelect }: {
+export function CashFlowRing({ expense, income, progress, drawProgress, size, isIncome, onSelect }: {
   expense: RingSector[];
   income: RingSector[];
   progress: SharedValue<number>;
+  drawProgress: SharedValue<number>;
   size: number;
   isIncome: boolean;
   onSelect: (index: number) => void;
@@ -19,6 +21,7 @@ export function CashFlowRing({ expense, income, progress, size, isIncome, onSele
     to: income[index] ?? empty(expense[index].color),
   }));
   return <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={({ nativeEvent: { locationX, locationY } }) => {
+    if (drawProgress.value < 0.98) return;
     if (Math.abs(progress.value - Number(isIncome)) > 0.01) return;
     const segments = isIncome ? income : expense;
     const stroke = size * 0.115;
@@ -44,58 +47,64 @@ export function CashFlowRing({ expense, income, progress, size, isIncome, onSele
   }}>
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {pairs.map(({ from, to }, index) => (
-        <RingLight key={`light:${index}`} size={size} progress={progress} from={from} to={to} />
+        <RingLight key={`light:${index}`} size={size} progress={progress} drawProgress={drawProgress} from={from} to={to} />
       ))}
       {pairs.map(({ from, to }, index) => (
-        <RingSlice key={index} size={size} progress={progress} from={from} to={to} />
+        <RingSlice key={index} size={size} progress={progress} drawProgress={drawProgress} from={from} to={to} />
       ))}
     </View>
   </Pressable>;
 }
 
-type SliceProps = { from: RingSector; to: RingSector; progress: SharedValue<number>; size: number };
+type SliceProps = { from: RingSector; to: RingSector; progress: SharedValue<number>; drawProgress: SharedValue<number>; size: number };
 
-function RingLight({ from, to, progress, size }: SliceProps) {
+function RingLight({ from, to, progress, drawProgress, size }: SliceProps) {
   const samples = Math.max(1, Math.ceil(Math.max(from.sweep, to.sweep) / 22));
   const radius = size * 0.4425;
+  const spreadDistance = Math.min(size / 2 * 0.16, 6 + Math.max(from.sweep, to.sweep) * 0.8);
   const light = useDerivedValue(() => {
     const p = progress.value;
+    const draw = drawProgress.value;
     return {
-      start: from.start + (to.start - from.start) * p,
-      sweep: from.sweep + (to.sweep - from.sweep) * p,
-      color: interpolateColor(p, [0, 1], [from.color, to.color]),
+      start: (from.start + (to.start - from.start) * p) * draw,
+      sweep: (from.sweep + (to.sweep - from.sweep) * p) * draw,
     };
   });
   return <>{Array.from({ length: samples }, (_, index) => (
-    <LightPoint key={index} fraction={(index + 0.5) / samples} samples={samples} center={size / 2} radius={radius} light={light} />
+    <LightPoint key={index} fraction={(index + 0.5) / samples} samples={samples} center={size / 2} radius={radius}
+      light={light} fromColor={from.color} toColor={to.color} progress={progress} spreadDistance={spreadDistance} />
   ))}</>;
 }
 
-function LightPoint({ fraction, samples, center, radius, light }: {
+function LightPoint({ fraction, samples, center, radius, light, fromColor, toColor, progress, spreadDistance }: {
   fraction: number;
   samples: number;
   center: number;
   radius: number;
-  light: SharedValue<{ start: number; sweep: number; color: string }>;
+  light: SharedValue<{ start: number; sweep: number }>;
+  fromColor: string;
+  toColor: string;
+  progress: SharedValue<number>;
+  spreadDistance: number;
 }) {
   const style = useAnimatedStyle(() => {
-    const { start, sweep, color } = light.value;
+    const { start, sweep } = light.value;
     const angle = (start + sweep * fraction) * Math.PI / 180;
-    const spread = Math.min(center * 0.16, 6 + sweep * 0.8);
     return {
       left: center + Math.sin(angle) * radius - 2,
       top: center - Math.cos(angle) * radius - 2,
       opacity: 0.32 * Math.min(1, sweep / (samples * 14)),
-      boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: center * 0.34, spreadDistance: spread, color }],
     };
   });
-  return <Animated.View style={[styles.light, style]} />;
+  return <AmbientGlow fromColor={fromColor} toColor={toColor} progress={progress}
+    blurRadius={center * 0.34} spreadDistance={spreadDistance} style={[styles.light, style]} />;
 }
 
-function RingSlice({ from, to, progress, size }: {
+function RingSlice({ from, to, progress, drawProgress, size }: {
   from: RingSector;
   to: RingSector;
   progress: SharedValue<number>;
+  drawProgress: SharedValue<number>;
   size: number;
 }) {
   const half = size / 2;
@@ -103,9 +112,10 @@ function RingSlice({ from, to, progress, size }: {
   const radius = half - stroke / 2;
   const slice = useDerivedValue(() => {
     const p = progress.value;
-    const total = from.sweep + (to.sweep - from.sweep) * p;
+    const draw = drawProgress.value;
+    const total = (from.sweep + (to.sweep - from.sweep) * p) * draw;
     return {
-      ...sliceGeometry(from.start + (to.start - from.start) * p, total, stroke, radius),
+      ...sliceGeometry((from.start + (to.start - from.start) * p) * draw, total, stroke, radius),
       color: interpolateColor(p, [0, 1], [from.color, to.color]),
       opacity: Math.min(1, total / 6),
     };

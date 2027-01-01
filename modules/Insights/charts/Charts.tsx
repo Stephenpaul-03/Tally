@@ -5,9 +5,11 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { colorTreatment } from "@/theme/colorTreatment";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
+import { AmbientGlow } from "@/components/AmbientGlow";
 import { DesignText as Text, resolveDesignTextStyle } from "@/components/DesignText";
 import { AnimatedBar, MotionPressable } from "../components/Motion";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
+import { categoryTone } from "@/theme/sage";
 import { Muted, styles, CardFooterAction } from "../components/Primitives";
 import { monthLabel, type calculateInsights } from "../calculations";
 import { typography } from "@/theme/typography";
@@ -85,7 +87,7 @@ function DayHighlight({ day, progress }: { day: Data["days"][number]; progress: 
   return <>
     {(["expense", "income"] as const).map((kind) => <Animated.View key={kind} pointerEvents="none"
       style={[{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 12,
-        borderWidth: 1, borderColor: theme.semantic[kind] + "60", backgroundColor: theme.semantic[kind] + "24" },
+        borderWidth: 1, borderColor: theme.semantic[kind], backgroundColor: theme.semantic[kind] },
         kind === "expense" ? expense : income]} />)}
   </>;
 }
@@ -94,8 +96,10 @@ function DayNumber({ day, number, progress }: {
   day: Data["days"][number]; number: number; progress: SharedValue<number>;
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
-  const expenseColor = day.expense ? theme.semantic.expense : theme.colors.onSurface;
-  const incomeColor = day.income ? theme.semantic.income : theme.colors.onSurface;
+  const [, expenseInk] = categoryTone("", theme.dark, theme.semantic.expense);
+  const [, incomeInk] = categoryTone("", theme.dark, theme.semantic.income);
+  const expenseColor = day.expense ? expenseInk : theme.colors.onSurface;
+  const incomeColor = day.income ? incomeInk : theme.colors.onSurface;
   const color = useAnimatedStyle(() => ({
     color: interpolateColor(progress.value, [0, 1], [expenseColor, incomeColor]),
   }));
@@ -111,9 +115,11 @@ export function ActivityHeatmap({
   onDay,
   dragProgress,
   compact = false,
+  staggerProgress,
 }: {
   dragProgress?: SharedValue<number>;
   compact?: boolean;
+  staggerProgress?: SharedValue<number>;
   days: Data["days"];
   type: "income" | "expense";
   money: (value: number) => string;
@@ -136,9 +142,10 @@ export function ActivityHeatmap({
     "Saturday",
     "Sunday",
   ];
+  const weekdaysStyle = useAnimatedStyle(() => ({ opacity: staggerProgress ? Math.min(1, staggerProgress.value * 4) : 1 }));
   return (
     <View style={{ gap: compact ? 4 : 8 }}>
-      <View style={{ flexDirection: "row" }}>
+      <Animated.View style={[{ flexDirection: "row" }, weekdaysStyle]}>
         {weekdays.map((label) => (
           <Text
             key={label}
@@ -153,13 +160,14 @@ export function ActivityHeatmap({
             {label[0]}
           </Text>
         ))}
-      </View>
+      </Animated.View>
       <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
         {Array.from({ length: offset }, (_, i) => (
           <View key={"empty" + i} style={{ width: "14.285%" }} />
         ))}
         {days.map((day, i) => (
-          <View key={day.date} style={{ width: "14.285%", padding: 2 }}>
+          <CalendarDayCell key={day.date} index={i} count={days.length} staggerProgress={staggerProgress}>
+            <CalendarDayGlow day={day} progress={progress} />
             <MotionPressable
               disabled={day.future}
               accessibilityRole="button"
@@ -187,11 +195,37 @@ export function ActivityHeatmap({
               <DayHighlight day={day} progress={progress} />
               <DayNumber day={day} number={i + 1} progress={progress} />
             </MotionPressable>
-          </View>
+          </CalendarDayCell>
         ))}
       </View>
     </View>
   );
+}
+
+function CalendarDayCell({ children, index, count, staggerProgress }: {
+  children: React.ReactNode;
+  index: number;
+  count: number;
+  staggerProgress?: SharedValue<number>;
+}) {
+  const entry = useAnimatedStyle(() => {
+    if (!staggerProgress) return { opacity: 1, transform: [{ translateY: 0 }] };
+    const start = index / Math.max(count - 1, 1) * 0.78;
+    const progress = Math.max(0, Math.min(1, (staggerProgress.value - start) / 0.2));
+    return { opacity: progress, transform: [{ translateY: (1 - progress) * 8 }] };
+  });
+  return <Animated.View style={[{ width: "14.285%", padding: 2, position: "relative" }, entry]}>{children}</Animated.View>;
+}
+
+function CalendarDayGlow({ day, progress }: { day: Data["days"][number]; progress: SharedValue<number> }) {
+  const theme = useTheme<ExtendedMD3Theme>();
+  const expense = useAnimatedStyle(() => ({ opacity: day.expense > 0 ? (1 - progress.value) * 0.6 : 0 }));
+  const income = useAnimatedStyle(() => ({ opacity: day.income > 0 ? progress.value * 0.6 : 0 }));
+  const bounds = { top: 8, right: 8, bottom: 8, left: 8, borderRadius: 12 };
+  return <>
+    <AmbientGlow color={theme.semantic.expense} blurRadius={24} spreadDistance={5} style={[bounds, expense]} />
+    <AmbientGlow color={theme.semantic.income} blurRadius={24} spreadDistance={5} style={[bounds, income]} />
+  </>;
 }
 
 export function YearOverview({
@@ -200,12 +234,14 @@ export function YearOverview({
   money,
   onShowTotals,
   fill = false,
+  showTotalsAction = true,
 }: {
   fill?: boolean;
+  showTotalsAction?: boolean;
   year: Data["year"];
   selectedMonth: string;
   money: (value: number) => string;
-  onShowTotals: () => void;
+  onShowTotals?: () => void;
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
   const [chartHeight, setChartHeight] = React.useState(112);
@@ -342,7 +378,7 @@ export function YearOverview({
           </View>
         ))}
       </View>
-      <CardFooterAction label="Monthly totals" onPress={onShowTotals} />
+      {showTotalsAction && onShowTotals ? <CardFooterAction label="Monthly totals" onPress={onShowTotals} /> : null}
     </View>
   );
 }

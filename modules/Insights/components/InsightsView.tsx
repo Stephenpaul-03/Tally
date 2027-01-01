@@ -4,25 +4,28 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "re
 import type { Gesture } from "react-native-gesture-handler";
 import { useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
 import { useAppShell } from "@/components/AppShellContext";
 import { MainEntrance } from "@/components/animations/MainEntrance";
 import { DesignText as Text } from "@/components/DesignText";
-import { TypeToggle } from "@/components/TypeToggle";
+import { MonthEmptyState } from "@/components/MonthEmptyState";
+import { MultiChoiceToggle, TypeToggle, useMultiChoiceMotion } from "@/components/TypeToggle";
 import { useTabBarHeight } from "@/components/tabbar/TabBarContext";
 import { useTypeToggleMotion } from "@/components/useTypeToggleMotion";
 import { useAppDispatch } from "@/hooks/Redux";
-import { openViewModal } from "@/modules/Core/Slices/TransactionSlice";
+import { openAddModal, openViewModal } from "@/modules/Core/Slices/TransactionSlice";
 import { colorTreatment } from "@/theme/colorTreatment";
 import { getCategoryColor, getCategoryIconName } from "@/utils/Helpers";
 import type { TransactionType } from "@/utils/Types";
 import { calculateInsights, type Group } from "../calculations";
+import { dailyActivityDetail } from "../dailyActivityDetail";
 import { useInsights } from "../hooks/useInsights";
 import { DetailsSheet, type Detail } from "../sheets/DetailsSheet";
 import { spendingRingSegments } from "../spendingRingModel";
 import { formatInsightAmount } from "../Utils";
 import { CashFlowRing, type RingSector } from "./CashFlowRing";
 import { CategorySection } from "./CategorySection";
+import { ActivityHeatmap, YearOverview } from "../charts/Charts";
 
 type LegendItem = {
   id: string;
@@ -34,9 +37,11 @@ type LegendItem = {
 };
 
 const TYPES = ["expense", "income"] as const;
+const VIEW_MODES = ["chart", "month", "activity"] as const;
 const MAX_SEGMENTS = 10;
+const RESERVED_CATEGORY_ROWS = Math.ceil(MAX_SEGMENTS / 2);
 
-export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, initialMonth, pagePan }: {
+export function InsightsView({ workspaceCurrency, month, onMonthChange, initialMonth, pagePan }: {
   workspaceCurrency: string;
   month?: string;
   onMonthChange?: (month: string) => void;
@@ -53,6 +58,30 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   const { fontScale } = useWindowDimensions();
   const [{ width, height }, setViewport] = React.useState({ width: 0, height: 0 });
   const [type, setType] = React.useState<TransactionType>("expense");
+  const [view, setView] = React.useState<(typeof VIEW_MODES)[number]>("chart");
+  const viewMotion = useMultiChoiceMotion(view, VIEW_MODES, setView, 360);
+  const ringDrawProgress = useDerivedValue(() => Math.max(0, 1 - viewMotion.progress.value * 2));
+  const calendarDrawProgress = useDerivedValue(() => {
+    const position = viewMotion.progress.value;
+    return position <= 1
+      ? Math.max(0, Math.min(1, (position - 0.5) * 2))
+      : Math.max(0, Math.min(1, (1.5 - position) * 2));
+  });
+  const ringSceneStyle = useAnimatedStyle(() => ({
+    opacity: Math.max(0, 1 - viewMotion.progress.value * 2),
+    transform: [{ translateY: -viewMotion.progress.value * 18 }],
+  }));
+  const calendarSceneStyle = useAnimatedStyle(() => {
+    const position = viewMotion.progress.value;
+    const progress = position <= 1
+      ? Math.max(0, Math.min(1, (position - 0.5) * 2))
+      : Math.max(0, Math.min(1, (1.5 - position) * 2));
+    return { opacity: progress, transform: [{ translateY: (1 - progress) * 18 }] };
+  });
+  const activitySceneStyle = useAnimatedStyle(() => {
+    const progress = Math.max(0, Math.min(1, (viewMotion.progress.value - 1.5) * 2));
+    return { opacity: progress, transform: [{ translateY: (1 - progress) * 18 }] };
+  });
   const legendScroll = React.useRef<ScrollView>(null);
   const [detail, setDetail] = React.useState<Detail | null>(null);
   const [overflow, setOverflow] = React.useState<{ groups: Group[]; direction: TransactionType } | null>(null);
@@ -87,10 +116,13 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   };
   const expense = itemsFor("expense", data.expenseCategories);
   const income = itemsFor("income", data.incomeCategories);
+  const activeItems = type === "expense" ? expense : income;
   const rows = Math.ceil(Math.max(expense.length, income.length, 1) / 2);
+  const hasYearEntries = data.year.months.some(row => row.incomeCount || row.expenseCount);
+  const hasAnyData = data.current.length > 0 || hasYearEntries;
   const currencySpace = insights.currencies.length > 1 ? 44 : 0;
-  const diameter = Math.max(1, Math.min(300, width * 0.6, height * 0.6, height - 104 - currencySpace - rowHeight));
-  const legendHeight = Math.min(rows * rowHeight, Math.max(rowHeight, height - diameter - 104 - currencySpace));
+  const legendHeight = RESERVED_CATEGORY_ROWS * rowHeight;
+  const diameter = Math.max(1, Math.min(300, width * 0.6, height * 0.6, height - 150 - currencySpace - legendHeight));
   const money = (amount: number) => formatInsightAmount(amount, currency);
   const openCategory = (category: Group, direction: TransactionType) => {
     const budget = direction === "expense" && insights.canCompareBudget
@@ -118,58 +150,85 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
     else openCategory(item.groups[0], direction);
   };
 
-  const pages = [
-    <MainEntrance key="cash-flow" ready={activeTab === "insights"} duration={480} distance={12} needsOffscreenAlphaCompositing>
-    <View style={[styles.flow, { height }]}>
-      {insights.currencies.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.currencyPicker}
-          contentContainerStyle={styles.currencyOptions}>
-          {insights.currencies.map(code => (
-            <Pressable key={code} accessibilityRole="button" accessibilityState={{ selected: currency === code }}
-              onPress={() => insights.setCurrency(code)} style={[styles.currency,
-                { backgroundColor: currency === code ? theme.colors.primaryContainer : theme.colors.surface }]}>
-              <Text style={{ color: currency === code ? theme.colors.onPrimaryContainer : theme.colors.onSurface }}>{code}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      )}
-      <View style={styles.chart}>
-        <View style={[styles.ring, { width: diameter, height: diameter }]}>
-          <CashFlowRing expense={sectors(expense)} income={sectors(income)} progress={toggle.progress}
-            size={diameter} isIncome={type === "income"} onSelect={index => {
-              const item = (type === "expense" ? expense : income)[index];
-              if (item) openItem(item, type);
-            }} />
-          <RingTotal type={type} expense={money(data.expense)} income={money(data.income)}
-            size={diameter} progress={toggle.progress} />
-        </View>
-      </View>
-      <View style={styles.toggle}>
-        <TypeToggle value={type} motion={toggle} pagePan={pagePan} radius={24} />
-      </View>
-      <ScrollView ref={legendScroll} nestedScrollEnabled style={[styles.legend, { height: legendHeight }]}
-        scrollEnabled={rows * rowHeight > legendHeight} bounces={false} overScrollMode="never">
-        <View style={{ height: rows * rowHeight }}>
-        {TYPES.map(direction => (
-          <Legend key={direction} direction={direction} active={direction === type}
-            items={direction === "expense" ? expense : income} rowHeight={rowHeight} money={money}
-            progress={toggle.progress} onSelect={item => openItem(item, direction)} />
-        ))}
-        </View>
-      </ScrollView>
-    </View>
-    </MainEntrance>,
-  ];
-
   return <View style={[styles.viewport, { marginBottom: tabBarHeight + bottom }]}
     onLayout={({ nativeEvent: { layout } }) => setViewport(previous =>
       previous.height === layout.height && previous.width === layout.width ? previous : { height: layout.height, width: layout.width })}>
-    {height > 0 && (
-      <ScrollView pagingEnabled scrollEnabled={pages.length > 1} bounces={false} overScrollMode="never"
-        showsVerticalScrollIndicator={false}>
-        {pages}
-      </ScrollView>
-    )}
+    {height > 0 && <MainEntrance ready={activeTab === "insights"} duration={480} distance={12} needsOffscreenAlphaCompositing>
+      <View style={[styles.flow, { height }]}>
+        {insights.currencies.length > 1 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.currencyPicker}
+            contentContainerStyle={styles.currencyOptions}>
+            {insights.currencies.map(code => (
+              <Pressable key={code} accessibilityRole="button" accessibilityState={{ selected: currency === code }}
+                onPress={() => insights.setCurrency(code)} style={[styles.currency,
+                  { backgroundColor: currency === code ? theme.colors.primaryContainer : theme.colors.surface }]}>
+                <Text style={{ color: currency === code ? theme.colors.onPrimaryContainer : theme.colors.onSurface }}>{code}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+        {hasAnyData && <View style={styles.viewToggle}>
+          <MultiChoiceToggle value={view} options={VIEW_MODES}
+            labels={["Chart", "Month", "Activity"]}
+            icons={["chart-donut", "calendar-month-outline", "chart-bar"]} motion={viewMotion} />
+        </View>}
+        {!hasAnyData ? (
+          <View style={styles.chart}>
+            <MonthEmptyState insights active={activeTab === "insights"}
+              onAdd={() => dispatch(openAddModal({ type, date: null }))} />
+          </View>
+        ) : <>
+          <View style={styles.chart}>
+            <Animated.View pointerEvents={view === "chart" ? "auto" : "none"}
+              style={[StyleSheet.absoluteFillObject, styles.chartScene, ringSceneStyle]}>
+              {activeItems.length && data.current.length > 0 ? (
+                <View style={[styles.ring, { width: diameter, height: diameter }]}>
+                  <CashFlowRing expense={sectors(expense)} income={sectors(income)} progress={toggle.progress}
+                    drawProgress={ringDrawProgress} size={diameter} isIncome={type === "income"} onSelect={index => {
+                      const item = activeItems[index];
+                      if (item) openItem(item, type);
+                    }} />
+                  <RingTotal type={type} expense={money(data.expense)} income={money(data.income)}
+                    size={diameter} progress={toggle.progress} />
+                </View>
+              ) : (
+                <MonthEmptyState insights active={activeTab === "insights"}
+                  onAdd={() => dispatch(openAddModal({ type, date: null }))} />
+              )}
+            </Animated.View>
+            <Animated.View pointerEvents={view === "month" ? "auto" : "none"}
+              style={[StyleSheet.absoluteFillObject, styles.chartScene, calendarSceneStyle]}>
+              {data.current.length > 0 ? <View style={styles.calendarContent}>
+                <ActivityHeatmap days={data.days} type={type} money={money} dragProgress={toggle.progress}
+                  staggerProgress={calendarDrawProgress}
+                  onDay={day => setDetail(dailyActivityDetail(day, type, money))} />
+              </View> : <MonthEmptyState insights active={activeTab === "insights"}
+                onAdd={() => dispatch(openAddModal({ type, date: null }))} />}
+            </Animated.View>
+            <Animated.View pointerEvents={view === "activity" ? "auto" : "none"}
+              style={[StyleSheet.absoluteFillObject, styles.chartScene, activitySceneStyle]}>
+              <View style={styles.yearContent}>
+                <YearOverview year={data.year} selectedMonth={insights.month} money={money}
+                  fill showTotalsAction={false} />
+              </View>
+            </Animated.View>
+          </View>
+          {activeItems.length > 0 && <View style={styles.toggle}>
+            <TypeToggle value={type} motion={toggle} pagePan={pagePan} radius={24} />
+          </View>}
+          {activeItems.length > 0 && <ScrollView ref={legendScroll} nestedScrollEnabled style={[styles.legend, { height: legendHeight }]}
+            scrollEnabled={rows * rowHeight > legendHeight} bounces={false} overScrollMode="never">
+            <View style={{ height: legendHeight }}>
+              {TYPES.map(direction => (
+                <Legend key={direction} direction={direction} active={direction === type}
+                  items={direction === "expense" ? expense : income} rowHeight={rowHeight} money={money}
+                  progress={toggle.progress} onSelect={item => openItem(item, direction)} />
+              ))}
+            </View>
+          </ScrollView>}
+        </>}
+      </View>
+    </MainEntrance>}
     <DetailsSheet detail={detail} panel={overflow ? {
       title: "Other categories",
       description: data.periodLabel,
@@ -325,11 +384,15 @@ function LegendFlip({ income, index, progress, children }: {
 const styles = StyleSheet.create({
   viewport: { flex: 1, minHeight: 0 },
   flow: { width: "100%", maxWidth: 720, alignSelf: "center", alignItems: "center", paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14 },
+  viewToggle: { width: "100%", maxWidth: 250, marginTop: 2 },
   toggle: { width: "100%", maxWidth: 250 },
   currencyPicker: { flexGrow: 0, maxHeight: 38, marginTop: 6 },
   currencyOptions: { alignItems: "center", gap: 6 },
   currency: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },
-  chart: { flex: 1, minHeight: 0, justifyContent: "center", marginTop: 8, marginBottom: 12 },
+  chart: { flex: 1, minHeight: 0, width: "100%", justifyContent: "center", marginTop: 8, marginBottom: 12 },
+  chartScene: { alignItems: "center", justifyContent: "center" },
+  calendarContent: { width: "100%" },
+  yearContent: { width: "100%", flex: 1, minHeight: 0 },
   ring: { justifyContent: "center", alignItems: "center" },
   total: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", gap: 2 },
   totalLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 0.5 },

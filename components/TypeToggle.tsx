@@ -6,10 +6,11 @@ import type { TransactionType } from "@/utils/Types";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { GestureDetector, type Gesture } from "react-native-gesture-handler";
-import Animated, { interpolateColor, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, { cancelAnimation, Easing, interpolateColor, runOnJS, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { Text, useTheme } from "react-native-paper";
 import { useBinaryToggleMotion, useTypeToggleMotion, useTypeTogglePan, type TypeToggleMotion } from "./useTypeToggleMotion";
+import { useMotionEnabled } from "./animations/Motion";
 
 type TrackAppearance = {
   mini?: boolean;
@@ -71,23 +72,127 @@ export function CardSizeToggle({ value, onChange, label }: {
     borders={[colors.outlineVariant, colors.outlineVariant]} />;
 }
 
-export function MiniChoiceToggle<T extends string>({ value, onChange, options, labels, icons }: {
+export function MiniChoiceToggle<T extends string>({ value, onChange, options, labels, icons, motion }: {
   value: T;
   onChange: (value: T) => void;
   options: readonly [T, T];
   labels: readonly [string, string];
   icons?: readonly [React.ComponentProps<typeof MaterialCommunityIcons>["name"], React.ComponentProps<typeof MaterialCommunityIcons>["name"]];
+  motion?: Omit<TypeToggleMotion, "select"> & { select: (value: T) => void };
 }) {
   const { colors } = useTheme();
   const [first, second] = options;
   const keys = React.useMemo(() => [first, second] as const, [first, second]);
-  const motion = useBinaryToggleMotion(value, onChange, keys);
-  return <ToggleTrack mini radius={20} value={value} motion={motion}
+  const localMotion = useBinaryToggleMotion(value, onChange, keys);
+  return <ToggleTrack mini radius={20} value={value} motion={motion ?? localMotion}
     options={[{ key: first, label: labels[0], icon: icons?.[0] }, { key: second, label: labels[1], icon: icons?.[1] }]}
     trackBackgroundColor={colors.elevation.level1}
     fills={[colors.primaryContainer, colors.primaryContainer]}
     inks={[colors.onPrimaryContainer, colors.onPrimaryContainer]}
     borders={[colors.outlineVariant, colors.outlineVariant]} />;
+}
+
+export type MultiChoiceMotion<T extends string> = {
+  progress: SharedValue<number>;
+  selected: SharedValue<number>;
+  duration: number;
+  apply: (index: number) => void;
+  select: (value: T) => void;
+};
+
+export function useMultiChoiceMotion<T extends string>(value: T, options: readonly T[], onChange: (value: T) => void, settleDuration = 300): MultiChoiceMotion<T> {
+  const motionEnabled = useMotionEnabled();
+  const valueIndex = Math.max(0, options.indexOf(value));
+  const progress = useSharedValue(valueIndex);
+  const selected = useSharedValue(valueIndex);
+  const changeRef = React.useRef(onChange);
+  React.useLayoutEffect(() => { changeRef.current = onChange; }, [onChange]);
+  const duration = motionEnabled ? settleDuration : 0;
+  const apply = React.useCallback((index: number) => {
+    const next = options[index];
+    if (next !== undefined) changeRef.current(next);
+  }, [options]);
+  const select = React.useCallback((next: T) => {
+    const index = options.indexOf(next);
+    if (index < 0 || index === selected.value) return;
+    selected.value = index;
+    progress.value = withTiming(index, { duration, easing: Easing.out(Easing.quad) });
+    apply(index);
+  }, [apply, duration, options, progress, selected]);
+  React.useEffect(() => {
+    if (selected.value === valueIndex) return;
+    selected.value = valueIndex;
+    progress.value = withTiming(valueIndex, { duration, easing: Easing.out(Easing.quad) });
+  }, [duration, progress, selected, valueIndex]);
+  return React.useMemo(() => ({ progress, selected, duration, apply, select }), [apply, duration, progress, select, selected]);
+}
+
+export function MultiChoiceToggle<T extends string>({ value, options, labels, icons, motion }: {
+  value: T;
+  options: readonly [T, T, ...T[]];
+  labels: readonly string[];
+  icons?: readonly React.ComponentProps<typeof MaterialCommunityIcons>["name"][];
+  motion: MultiChoiceMotion<T>;
+}) {
+  const { colors } = useTheme();
+  const segmentWidth = useSharedValue(0);
+  const origin = useSharedValue(0);
+  const dragging = useSharedValue(false);
+  const thumb = useAnimatedStyle(() => ({
+    width: segmentWidth.value,
+    opacity: segmentWidth.value > 0 ? 1 : 0,
+    backgroundColor: colors.primaryContainer,
+    transform: [{ translateX: motion.progress.value * segmentWidth.value }],
+  }));
+  const pan = React.useMemo(() => Gesture.Pan()
+    .activeOffsetX([-3, 3])
+    .failOffsetY([-12, 12])
+    .onStart(() => {
+      cancelAnimation(motion.progress);
+      origin.value = motion.progress.value;
+      dragging.value = true;
+    })
+    .onUpdate(({ translationX }) => {
+      motion.progress.value = Math.max(0, Math.min(options.length - 1,
+        origin.value + translationX / Math.max(1, segmentWidth.value)));
+    })
+    .onEnd(({ velocityX }, success) => {
+      if (!success) return;
+      dragging.value = false;
+      const projected = motion.progress.value + velocityX * 0.1 / Math.max(1, segmentWidth.value);
+      const next = Math.max(0, Math.min(options.length - 1, Math.round(projected)));
+      motion.progress.value = withTiming(next, { duration: motion.duration, easing: Easing.out(Easing.quad) }, finished => {
+        if (!finished || next === motion.selected.value) return;
+        motion.selected.value = next;
+        runOnJS(motion.apply)(next);
+      });
+    })
+    .onFinalize(() => {
+      if (!dragging.value) return;
+      dragging.value = false;
+      motion.progress.value = withTiming(motion.selected.value, { duration: motion.duration, easing: Easing.out(Easing.quad) });
+    }), [dragging, motion, options.length, origin, segmentWidth]);
+
+  return <GestureDetector gesture={pan}>
+    <View collapsable={false} accessibilityRole="tablist"
+      style={[styles.track, { backgroundColor: colors.elevation.level1, borderRadius: 20, padding: 3 }]}
+      onLayout={event => { segmentWidth.value = Math.max(0, (event.nativeEvent.layout.width - 6) / options.length); }}>
+      <Animated.View pointerEvents="none" style={[styles.slider, thumb, {
+        top: 3, bottom: 3, left: 3, borderRadius: 17,
+      }]} />
+      {options.map((option, index) => {
+        const active = value === option;
+        const label = labels[index] ?? option;
+        const icon = icons?.[index];
+        return <Pressable key={option} accessibilityRole="tab" accessibilityLabel={label}
+          accessibilityState={{ selected: active }} onPress={() => motion.select(option)}
+          style={[styles.tabMini, { flex: 1, minWidth: 0, zIndex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 3 }] }>
+          {icon ? <MaterialCommunityIcons name={icon} size={13} color={active ? colors.onPrimaryContainer : colors.onSurfaceVariant} /> : null}
+          <Text numberOfLines={1} style={[styles.labelMini, { color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant, letterSpacing: 0.4 }]}>{label}</Text>
+        </Pressable>;
+      })}
+    </View>
+  </GestureDetector>;
 }
 
 function ToggleTrack<T extends string>({

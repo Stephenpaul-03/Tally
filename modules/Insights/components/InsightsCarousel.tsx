@@ -4,10 +4,9 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "re
 import type { Gesture } from "react-native-gesture-handler";
 import { useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { DesignText as Text } from "@/components/DesignText";
 import { TypeToggle } from "@/components/TypeToggle";
-import { useMotionEnabled } from "@/components/animations/Motion";
 import { useTabBarHeight } from "@/components/tabbar/TabBarContext";
 import { useTypeToggleMotion } from "@/components/useTypeToggleMotion";
 import { useAppDispatch } from "@/hooks/Redux";
@@ -28,7 +27,7 @@ type LegendItem = {
   amount: number;
   color: string;
   icon: React.ComponentProps<typeof Icon>["name"];
-  groups: Group[];
+  group: Group;
 };
 
 const TYPES = ["expense", "income"] as const;
@@ -49,57 +48,47 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   const { fontScale } = useWindowDimensions();
   const [{ width, height }, setViewport] = React.useState({ width: 0, height: 0 });
   const [type, setType] = React.useState<TransactionType>("expense");
+  const legendScroll = React.useRef<ScrollView>(null);
   const [detail, setDetail] = React.useState<Detail | null>(null);
-  const enabled = useMotionEnabled();
   const toggle = useTypeToggleMotion(type, setType, 440);
-  const legendProgress = useSharedValue(0);
+  React.useEffect(() => {
+    legendScroll.current?.scrollTo({ y: 0, animated: false });
+  }, [type]);
   const setMonth = insights.setMonth;
   React.useEffect(() => {
     if (initialMonth) setMonth(initialMonth);
   }, [initialMonth]); // eslint-disable-line react-hooks/exhaustive-deps
-  React.useEffect(() => {
-    legendProgress.value = withTiming(type === "income" ? 1 : 0, {
-      duration: enabled ? 620 : 0, easing: Easing.linear,
-    });
-  }, [type, enabled, legendProgress]);
-
   const rowHeight = Math.max(40, Math.ceil(27 * fontScale));
-  const maxRows = Math.max(1, Math.min(4, Math.floor((height - 192) / rowHeight)));
-  const maxItems = maxRows * 2;
   const palette = (color: string) => colorTreatment(color, theme.dark, false, theme.colors.background).foregroundColor;
   const itemsFor = (direction: TransactionType, groups: Group[]) => {
     const segments = spendingRingSegments(groups);
-    const direct = segments.length > maxItems ? maxItems - 1 : maxItems;
-    const rows = segments.slice(0, direct).map(({ label, amount, group }): LegendItem => ({
-      id: `category:${label}`, label, amount, groups: [group],
+    return segments.map(({ label, amount, group }): LegendItem => ({
+      id: `category:${label}`, label, amount, group,
       color: palette(getCategoryColor(label, direction, categoryColors)),
       icon: getCategoryIconName(label, direction, categoryIcons) as LegendItem["icon"],
     }));
-    if (segments.length > direct) {
-      const rest = segments.slice(direct);
-      rows.push({ id: "other", label: "Other", amount: rest.reduce((sum, item) => sum + item.amount, 0),
-        color: theme.colors.onSurfaceVariant, icon: "dots-horizontal", groups: rest.map(item => item.group) });
-    }
-    return rows;
   };
   const expense = itemsFor("expense", data.expenseCategories);
   const income = itemsFor("income", data.incomeCategories);
   const rows = Math.ceil(Math.max(expense.length, income.length, 1) / 2);
-  const diameter = Math.max(1, Math.min(300, width - 54,
-    height - rows * rowHeight - 104 - (insights.currencies.length > 1 ? 44 : 0)));
+  const currencySpace = insights.currencies.length > 1 ? 44 : 0;
+  const maxDiameter = Math.max(1, Math.min(300, width - 54, height - 84 - currencySpace - rowHeight));
+  const minDiameter = Math.min(160, maxDiameter);
+  const legendHeight = Math.min(rows * rowHeight, Math.max(rowHeight, height - minDiameter - 84 - currencySpace));
+  const diameter = Math.max(minDiameter, Math.min(maxDiameter, height - legendHeight - 84 - currencySpace));
   const money = (amount: number) => formatInsightAmount(amount, currency);
   const openItem = (item: LegendItem, direction: TransactionType) => {
-    const category = item.id === "other" ? undefined : item.groups[0];
-    const budget = category && direction === "expense" && insights.canCompareBudget
+    const category = item.group;
+    const budget = direction === "expense" && insights.canCompareBudget
       ? insights.categoryBudgets[category.name] ?? 0 : 0;
-    const trend = category ? calculateInsights(
+    const trend = calculateInsights(
       insights.transactions.filter(row => row.category === category.name && row.type === direction),
       insights.month, currency, workspaceCurrency, insights.matchedDays, new Date(), insights.comparisonMonth ?? undefined,
-    ).trend : undefined;
+    ).trend;
     setDetail({
       title: item.label,
       description: data.periodLabel,
-      transactions: item.groups.flatMap(group => group.transactions),
+      transactions: category.transactions,
       categoryType: direction,
       summary: { label: direction === "expense" ? "Spending recorded" : "Income recorded", value: money(item.amount) },
       budget: budget > 0 && Number.isFinite(budget) ? { amount: budget, spent: item.amount } : undefined,
@@ -109,9 +98,6 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
 
   const pages = [
     <View key="cash-flow" style={[styles.flow, { height }]}>
-      <View style={styles.toggle}>
-        <TypeToggle value={type} motion={toggle} pagePan={pagePan} radius={24} />
-      </View>
       {insights.currencies.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.currencyPicker}
           contentContainerStyle={styles.currencyOptions}>
@@ -135,13 +121,19 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
           <RingTotal direction="income" value={money(data.income)} size={diameter} progress={toggle.progress} active={type === "income"} />
         </View>
       </View>
-      <View style={[styles.legend, { height: rows * rowHeight }]}>
+      <View style={styles.toggle}>
+        <TypeToggle value={type} motion={toggle} pagePan={pagePan} radius={24} />
+      </View>
+      <ScrollView ref={legendScroll} nestedScrollEnabled style={[styles.legend, { height: legendHeight }]}
+        scrollEnabled={rows * rowHeight > legendHeight}>
+        <View style={{ height: rows * rowHeight }}>
         {TYPES.map(direction => (
           <Legend key={direction} direction={direction} active={direction === type}
             items={direction === "expense" ? expense : income} rowHeight={rowHeight} money={money}
-            progress={legendProgress} onSelect={item => openItem(item, direction)} />
+            progress={toggle.progress} onSelect={item => openItem(item, direction)} />
         ))}
-      </View>
+        </View>
+      </ScrollView>
     </View>,
   ];
 
@@ -235,7 +227,7 @@ function LegendFlip({ income, index, progress, children }: {
   children: React.ReactNode;
 }) {
   const style = useAnimatedStyle(() => {
-    const start = (income ? 0.49 : 0) + index * 0.045;
+    const start = (income ? 0.49 : 0) + Math.min(index, 6) * 0.045;
     const phase = Math.max(0, Math.min(1, (progress.value - start) / 0.19));
     return {
       opacity: income ? phase : 1 - phase,
@@ -256,7 +248,7 @@ const styles = StyleSheet.create({
   ring: { justifyContent: "center", alignItems: "center" },
   total: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", gap: 2 },
   totalLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 0.5 },
-  legend: { width: "100%", maxWidth: 510 },
+  legend: { width: "100%", maxWidth: 510, flexGrow: 0, marginTop: 8 },
   legendGrid: { flexDirection: "row", flexWrap: "wrap" },
   legendRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   legendName: { flex: 1, minWidth: 0, fontSize: 12 },

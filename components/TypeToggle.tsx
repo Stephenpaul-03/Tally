@@ -127,23 +127,29 @@ export function useMultiChoiceMotion<T extends string>(value: T, options: readon
   return React.useMemo(() => ({ progress, selected, duration, apply, select }), [apply, duration, progress, select, selected]);
 }
 
-export function MultiChoiceToggle<T extends string>({ value, options, labels, icons, motion }: {
+export function MultiChoiceToggle<T extends string>({ value, options, labels, icons, motion, revealLastProgress }: {
   value: T;
   options: readonly [T, T, ...T[]];
   labels: readonly string[];
   icons?: readonly React.ComponentProps<typeof MaterialCommunityIcons>["name"][];
   motion: MultiChoiceMotion<T>;
+  revealLastProgress?: SharedValue<number>;
 }) {
   const { colors } = useTheme();
   const segmentWidth = useSharedValue(0);
   const origin = useSharedValue(0);
   const dragging = useSharedValue(false);
-  const thumb = useAnimatedStyle(() => ({
-    width: segmentWidth.value,
+  const thumb = useAnimatedStyle(() => {
+    const reveal = revealLastProgress?.value ?? 1;
+    const regularWidth = segmentWidth.value * (1.5 - reveal * 0.5);
+    const lastWidth = segmentWidth.value * reveal;
+    const index = motion.progress.value;
+    return {
+    width: index >= options.length - 1 ? lastWidth : regularWidth,
     opacity: segmentWidth.value > 0 ? 1 : 0,
     backgroundColor: colors.primaryContainer,
-    transform: [{ translateX: motion.progress.value * segmentWidth.value }],
-  }));
+    transform: [{ translateX: index < 1 ? index * regularWidth : regularWidth + (index - 1) * regularWidth }],
+  }; });
   const pan = React.useMemo(() => Gesture.Pan()
     .activeOffsetX([-3, 3])
     .failOffsetY([-12, 12])
@@ -180,19 +186,37 @@ export function MultiChoiceToggle<T extends string>({ value, options, labels, ic
       <Animated.View pointerEvents="none" style={[styles.slider, thumb, {
         top: 3, bottom: 3, left: 3, borderRadius: 17,
       }]} />
-      {options.map((option, index) => {
-        const active = value === option;
-        const label = labels[index] ?? option;
-        const icon = icons?.[index];
-        return <Pressable key={option} accessibilityRole="tab" accessibilityLabel={label}
-          accessibilityState={{ selected: active }} onPress={() => motion.select(option)}
-          style={[styles.tabMini, { flex: 1, minWidth: 0, zIndex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 3 }] }>
-          {icon ? <MaterialCommunityIcons name={icon} size={13} color={active ? colors.onPrimaryContainer : colors.onSurfaceVariant} /> : null}
-          <Text numberOfLines={1} style={[styles.labelMini, { color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant, letterSpacing: 0.4 }]}>{label}</Text>
-        </Pressable>;
-      })}
+      {options.map((option, index) => <MultiChoiceTab key={option} option={option} index={index} value={value}
+        label={labels[index] ?? option} icon={icons?.[index]} optionsLength={options.length}
+        motion={motion} segmentWidth={segmentWidth} revealLastProgress={revealLastProgress} />)}
     </View>
   </GestureDetector>;
+}
+
+function MultiChoiceTab<T extends string>({ option, index, value, label, icon, optionsLength, motion, segmentWidth, revealLastProgress }: {
+  option: T;
+  index: number;
+  value: T;
+  label: string;
+  icon?: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+  optionsLength: number;
+  motion: MultiChoiceMotion<T>;
+  segmentWidth: SharedValue<number>;
+  revealLastProgress?: SharedValue<number>;
+}) {
+  const { colors } = useTheme();
+  const active = value === option;
+  const optionStyle = useAnimatedStyle(() => {
+    if (revealLastProgress === undefined) return { width: segmentWidth.value };
+    const regularWidth = segmentWidth.value * (1.5 - revealLastProgress.value * 0.5);
+    return { width: index === optionsLength - 1 ? segmentWidth.value * revealLastProgress.value : regularWidth };
+  });
+  return <Pressable accessibilityRole="tab" accessibilityLabel={label}
+    accessibilityState={{ selected: active }} onPress={() => motion.select(option)}
+    style={[styles.tabMini, { flex: 0, minWidth: 0, zIndex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 3 }, optionStyle]}>
+    {icon ? <MaterialCommunityIcons name={icon} size={13} color={active ? colors.onPrimaryContainer : colors.onSurfaceVariant} /> : null}
+    <Text numberOfLines={1} style={[styles.labelMini, { color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant, letterSpacing: 0.4 }]}>{label}</Text>
+  </Pressable>;
 }
 
 function ToggleTrack<T extends string>({

@@ -25,7 +25,8 @@ import { spendingRingSegments } from "../spendingRingModel";
 import { formatInsightAmount } from "../Utils";
 import { CashFlowRing, type RingSector } from "./CashFlowRing";
 import { CategorySection } from "./CategorySection";
-import { ActivityHeatmap, YearOverview } from "../charts/Charts";
+import { ActivityHeatmap } from "../charts/Charts";
+import { YEAR_ACTIVITY_MODES, YearActivityChart, YearMonthGrid, type YearActivityMode } from "./YearActivity";
 
 type LegendItem = {
   id: string;
@@ -60,7 +61,10 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
   const [type, setType] = React.useState<TransactionType>("expense");
   const [view, setView] = React.useState<(typeof VIEW_MODES)[number]>("chart");
   const viewMotion = useMultiChoiceMotion(view, VIEW_MODES, setView, 360);
+  const [activityMode, setActivityMode] = React.useState<YearActivityMode>("combined");
+  const activityModeMotion = useMultiChoiceMotion(activityMode, YEAR_ACTIVITY_MODES, setActivityMode, 320);
   const ringDrawProgress = useDerivedValue(() => Math.max(0, 1 - viewMotion.progress.value * 2));
+  const activityDrawProgress = useDerivedValue(() => Math.max(0, Math.min(1, (viewMotion.progress.value - 1.5) * 2)));
   const calendarDrawProgress = useDerivedValue(() => {
     const position = viewMotion.progress.value;
     return position <= 1
@@ -82,6 +86,20 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
     const progress = Math.max(0, Math.min(1, (viewMotion.progress.value - 1.5) * 2));
     return { opacity: progress, transform: [{ translateY: (1 - progress) * 18 }] };
   });
+  const regularToggleStyle = useAnimatedStyle(() => {
+    const progress = Math.max(0, Math.min(1, (viewMotion.progress.value - 1.5) * 2));
+    return { opacity: 1 - progress, transform: [{ translateY: -progress * 10 }] };
+  });
+  const activityToggleStyle = useAnimatedStyle(() => {
+    const progress = Math.max(0, Math.min(1, (viewMotion.progress.value - 1.5) * 2));
+    return { opacity: progress, transform: [{ translateY: (1 - progress) * 10 }] };
+  });
+  const regularSlotStyle = useAnimatedStyle(() => ({
+    opacity: 1 - Math.max(0, Math.min(1, (viewMotion.progress.value - 1.5) * 2)),
+  }));
+  const activitySlotStyle = useAnimatedStyle(() => ({
+    opacity: Math.max(0, Math.min(1, (viewMotion.progress.value - 1.5) * 2)),
+  }));
   const legendScroll = React.useRef<ScrollView>(null);
   const [detail, setDetail] = React.useState<Detail | null>(null);
   const [overflow, setOverflow] = React.useState<{ groups: Group[]; direction: TransactionType } | null>(null);
@@ -208,24 +226,43 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
             <Animated.View pointerEvents={view === "activity" ? "auto" : "none"}
               style={[StyleSheet.absoluteFillObject, styles.chartScene, activitySceneStyle]}>
               <View style={styles.yearContent}>
-                <YearOverview year={data.year} selectedMonth={insights.month} money={money}
-                  fill showTotalsAction={false} />
+                <YearActivityChart year={data.year} selectedMonth={insights.month} mode={activityMode} money={money} />
               </View>
             </Animated.View>
           </View>
-          {activeItems.length > 0 && <View style={styles.toggle}>
-            <TypeToggle value={type} motion={toggle} pagePan={pagePan} radius={24} />
+          {(activeItems.length > 0 || hasYearEntries) && <View style={styles.toggleSlot}>
+            {activeItems.length > 0 && <Animated.View pointerEvents={view === "activity" ? "none" : "auto"}
+              style={[styles.toggle, styles.toggleOverlay, regularToggleStyle]}>
+              <TypeToggle value={type} motion={toggle} pagePan={pagePan} radius={24} />
+            </Animated.View>}
+            {hasYearEntries && <Animated.View pointerEvents={view === "activity" ? "auto" : "none"}
+              style={[styles.toggle, styles.toggleOverlay, activityToggleStyle]}>
+              <MultiChoiceToggle value={activityMode} options={YEAR_ACTIVITY_MODES}
+                labels={["Expense", "Income", "Combined"]}
+                icons={["trending-down", "trending-up", "scale-balance"]}
+                motion={activityModeMotion} revealLastProgress={activityDrawProgress} />
+            </Animated.View>}
           </View>}
-          {activeItems.length > 0 && <ScrollView ref={legendScroll} nestedScrollEnabled style={[styles.legend, { height: legendHeight }]}
-            scrollEnabled={rows * rowHeight > legendHeight} bounces={false} overScrollMode="never">
-            <View style={{ height: legendHeight }}>
-              {TYPES.map(direction => (
-                <Legend key={direction} direction={direction} active={direction === type}
-                  items={direction === "expense" ? expense : income} rowHeight={rowHeight} money={money}
-                  progress={toggle.progress} onSelect={item => openItem(item, direction)} />
-              ))}
-            </View>
-          </ScrollView>}
+          <View style={[styles.legend, { height: legendHeight }]}>
+            {activeItems.length > 0 && <Animated.View pointerEvents={view === "activity" ? "none" : "auto"}
+              style={[StyleSheet.absoluteFillObject, regularSlotStyle]}>
+              <ScrollView ref={legendScroll} nestedScrollEnabled style={StyleSheet.absoluteFill}
+                scrollEnabled={rows * rowHeight > legendHeight} bounces={false} overScrollMode="never">
+                <View style={{ height: legendHeight }}>
+                  {TYPES.map(direction => (
+                    <Legend key={direction} direction={direction} active={direction === type}
+                      items={direction === "expense" ? expense : income} rowHeight={rowHeight} money={money}
+                      progress={toggle.progress} onSelect={item => openItem(item, direction)} />
+                  ))}
+                </View>
+              </ScrollView>
+            </Animated.View>}
+            {hasYearEntries && <Animated.View pointerEvents={view === "activity" ? "auto" : "none"}
+              style={[StyleSheet.absoluteFillObject, activitySlotStyle]}>
+              <YearMonthGrid year={data.year} mode={activityMode} money={money} height={legendHeight}
+                onMonth={key => { insights.setMonth(key); viewMotion.select("month"); }} />
+            </Animated.View>}
+          </View>
         </>}
       </View>
     </MainEntrance>}
@@ -386,6 +423,8 @@ const styles = StyleSheet.create({
   flow: { width: "100%", maxWidth: 720, alignSelf: "center", alignItems: "center", paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14 },
   viewToggle: { width: "100%", maxWidth: 250, marginTop: 2 },
   toggle: { width: "100%", maxWidth: 250 },
+  toggleSlot: { width: "100%", maxWidth: 250, height: 62, alignSelf: "center", justifyContent: "center" },
+  toggleOverlay: { position: "absolute", left: 0, right: 0, top: 0 },
   currencyPicker: { flexGrow: 0, maxHeight: 38, marginTop: 6 },
   currencyOptions: { alignItems: "center", gap: 6 },
   currency: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },

@@ -6,7 +6,7 @@ import type { TransactionType } from "@/utils/Types";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { GestureDetector } from "react-native-gesture-handler";
+import { GestureDetector, type Gesture } from "react-native-gesture-handler";
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { Text, useTheme } from "react-native-paper";
 import { useBinaryToggleMotion, useTypeToggleMotion, useTypeTogglePan, type TypeToggleMotion } from "./useTypeToggleMotion";
@@ -17,6 +17,7 @@ type TrackAppearance = {
   height?: number;
   trackBackgroundColor?: string;
   borderWidth?: number;
+  pagePan?: ReturnType<typeof Gesture.Pan>;
 };
 type TrackProps = TrackAppearance & { value: TransactionType };
 
@@ -70,9 +71,28 @@ export function CardSizeToggle({ value, onChange, label }: {
     borders={[colors.outlineVariant, colors.outlineVariant]} />;
 }
 
+export function MiniChoiceToggle<T extends string>({ value, onChange, options, labels, icons }: {
+  value: T;
+  onChange: (value: T) => void;
+  options: readonly [T, T];
+  labels: readonly [string, string];
+  icons?: readonly [React.ComponentProps<typeof MaterialCommunityIcons>["name"], React.ComponentProps<typeof MaterialCommunityIcons>["name"]];
+}) {
+  const { colors } = useTheme();
+  const [first, second] = options;
+  const keys = React.useMemo(() => [first, second] as const, [first, second]);
+  const motion = useBinaryToggleMotion(value, onChange, keys);
+  return <ToggleTrack mini radius={20} value={value} motion={motion}
+    options={[{ key: first, label: labels[0], icon: icons?.[0] }, { key: second, label: labels[1], icon: icons?.[1] }]}
+    trackBackgroundColor={colors.elevation.level1}
+    fills={[colors.primaryContainer, colors.primaryContainer]}
+    inks={[colors.onPrimaryContainer, colors.onPrimaryContainer]}
+    borders={[colors.outlineVariant, colors.outlineVariant]} />;
+}
+
 function ToggleTrack<T extends string>({
   value, motion, options, fills, inks, borders,
-  mini = false, radius, height, trackBackgroundColor, borderWidth = 0,
+  mini = false, radius, height, trackBackgroundColor, borderWidth = 0, pagePan,
 }: TrackAppearance & {
   value: T;
   motion: Omit<TypeToggleMotion, "select"> & { select: (value: T) => void };
@@ -83,7 +103,7 @@ function ToggleTrack<T extends string>({
 }) {
   const { colors } = useTheme();
   const tabWidth = useSharedValue(0);
-  const pan = useTypeTogglePan(motion, tabWidth);
+  const pan = useTypeTogglePan(motion, tabWidth, false, true, pagePan);
   const padding = mini ? 3 : 4;
   const { progress } = motion;
   const thumb = useAnimatedStyle(() => ({

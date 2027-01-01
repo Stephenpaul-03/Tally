@@ -1,4 +1,3 @@
-import { useAddonPrefs } from "@/hooks/use-addon-prefs";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
 import { groupInsightEntries, type InsightEntryGroup } from "../entryGrouping";
 import { GroupedEntriesSheet } from "./GroupedEntriesSheet";
@@ -155,10 +154,9 @@ function DetailPageSheet({
   suspended?: boolean;
 }) {
   const theme = useTheme<ExtendedMD3Theme>();
-  const { insightsGroupingEnabled } = useAddonPrefs();
   const workspace = useAppSelector(selectActiveWorkspace);
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
-  useEffect(() => { setSelectedGroupKey(null); }, [detail, insightsGroupingEnabled]);
+  useEffect(() => { setSelectedGroupKey(null); }, [detail]);
 
   const reduceMotion = useReducedMotion();
   const { height: screenHeight } = useWindowDimensions();
@@ -211,8 +209,8 @@ function DetailPageSheet({
       ),
     [page.detail?.transactions],
   );
-  const displayEntries = useMemo(() => groupInsightEntries(transactions, insightsGroupingEnabled, workspace?.currencyCode || "INR"),
-    [transactions, insightsGroupingEnabled, workspace?.currencyCode]);
+  const displayEntries = useMemo(() => groupInsightEntries(transactions, true, workspace?.currencyCode || "INR"),
+    [transactions, workspace?.currencyCode]);
   const maxHeight = screenHeight * 0.84;
   // Virtualized batches must not resize the sheet during its entrance.
   const sheetHeight =

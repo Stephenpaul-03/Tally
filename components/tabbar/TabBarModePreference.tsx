@@ -1,6 +1,7 @@
 // context/TabBarModePreference.tsx
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React from "react";
+import { useWindowDimensions } from "react-native";
 
 export type TabBarMode = "basic";
 const STORAGE_KEY = "appTabBarMode";
@@ -8,6 +9,7 @@ const HIDE_LABELS_STORAGE_KEY = "appHideControlLabels";
 const FAB_SIDE_KEY = "tally.fabSide";
 const TABLET_NAVIGATION_SIDE_KEY = "tabletNavigationSide";
 const DEFAULT_MODE: TabBarMode = "basic";
+const COMPACT_LABEL_WIDTH = 400;
 
 function isTabBarMode(value: string): value is TabBarMode {
   return value === "basic";
@@ -36,7 +38,9 @@ export function TabBarModePreferenceProvider({
   const [tabBarMode, setTabBarModeState] =
     React.useState<TabBarMode>(DEFAULT_MODE);
   const [fabSide, setFabSide] = React.useState<"left" | "right">("right");
-  const [hideLabels, setHideLabels] = React.useState(false);
+  const { width, height } = useWindowDimensions();
+  const [savedHideLabels, setHideLabels] = React.useState<boolean | null>(null);
+  const hideLabels = savedHideLabels ?? (Math.min(width, height) < COMPACT_LABEL_WIDTH);
   const [tabletNavigationSide, setTabletNavigationSide] = React.useState<"left" | "right">("left");
   const [isHydrated, setIsHydrated] = React.useState(false);
 
@@ -55,7 +59,7 @@ export function TabBarModePreferenceProvider({
           setTabBarModeState(storedMode);
         else setTabBarModeState(DEFAULT_MODE);
         setFabSide(storedFabSide === "left" ? "left" : "right");
-        setHideLabels(storedHideLabels === "true");
+        setHideLabels(storedHideLabels === null ? null : storedHideLabels === "true");
         setTabletNavigationSide(storedTabletSide === "right" ? "right" : "left");
       } finally {
         if (isMounted) setIsHydrated(true);
@@ -71,13 +75,13 @@ export function TabBarModePreferenceProvider({
     const id = setTimeout(() => {
       void Promise.all([
         AsyncStorage.setItem(STORAGE_KEY, tabBarMode),
-        AsyncStorage.setItem(HIDE_LABELS_STORAGE_KEY, String(hideLabels)),
+        ...(savedHideLabels === null ? [] : [AsyncStorage.setItem(HIDE_LABELS_STORAGE_KEY, String(savedHideLabels))]),
         AsyncStorage.setItem(TABLET_NAVIGATION_SIDE_KEY, tabletNavigationSide),
         AsyncStorage.setItem(FAB_SIDE_KEY, fabSide),
       ]);
     }, 250);
     return () => clearTimeout(id);
-  }, [tabBarMode, hideLabels, tabletNavigationSide, fabSide, isHydrated]);
+  }, [tabBarMode, savedHideLabels, tabletNavigationSide, fabSide, isHydrated]);
 
   const setTabBarMode = React.useCallback((mode: TabBarMode) => {
     setTabBarModeState(mode);

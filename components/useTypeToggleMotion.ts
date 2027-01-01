@@ -47,40 +47,44 @@ export function useTypeTogglePan(
   distance: SharedValue<number>,
   page = false,
   enabled = true,
+  pagePan?: ReturnType<typeof Gesture.Pan>,
 ) {
   const origin = useSharedValue(0);
   const dragging = useSharedValue(false);
   const direction = page ? -1 : 1;
   const threshold = page ? 0.34 : 0.5;
   const activation = page ? 6 : 3;
-  return React.useMemo(() => Gesture.Pan()
-    .enabled(enabled)
-    .activeOffsetX([-activation, activation])
-    .failOffsetY([-12, 12])
-    .onStart(() => {
-      cancelAnimation(progress);
-      origin.value = progress.value;
-      dragging.value = true;
-    })
-    .onUpdate(({ translationX }) => {
-      progress.value = Math.min(1, Math.max(0, origin.value + direction * translationX / Math.max(1, distance.value)));
-    })
-    .onEnd(({ velocityX }, success) => {
-      if (!success) return;
-      dragging.value = false;
-      const projected = progress.value + direction * velocityX * 0.1 / Math.max(1, distance.value);
-      const previous = selected.value;
-      const boundary = previous === 0 ? threshold : 1 - threshold;
-      const next = projected >= boundary ? 1 : 0;
-      progress.value = withTiming(next, { duration, easing: Easing.out(Easing.quad) }, finished => {
-        if (!finished || next === selected.value) return;
-        selected.value = next;
-        runOnJS(apply)(next);
+  return React.useMemo(() => {
+    const pan = Gesture.Pan()
+      .enabled(enabled)
+      .activeOffsetX([-activation, activation])
+      .failOffsetY([-12, 12])
+      .onStart(() => {
+        cancelAnimation(progress);
+        origin.value = progress.value;
+        dragging.value = true;
+      })
+      .onUpdate(({ translationX }) => {
+        progress.value = Math.min(1, Math.max(0, origin.value + direction * translationX / Math.max(1, distance.value)));
+      })
+      .onEnd(({ velocityX }, success) => {
+        if (!success) return;
+        dragging.value = false;
+        const projected = progress.value + direction * velocityX * 0.1 / Math.max(1, distance.value);
+        const previous = selected.value;
+        const boundary = previous === 0 ? threshold : 1 - threshold;
+        const next = projected >= boundary ? 1 : 0;
+        progress.value = withTiming(next, { duration, easing: Easing.out(Easing.quad) }, finished => {
+          if (!finished || next === selected.value) return;
+          selected.value = next;
+          runOnJS(apply)(next);
+        });
+      })
+      .onFinalize(() => {
+        if (!dragging.value) return;
+        dragging.value = false;
+        progress.value = withTiming(selected.value, { duration, easing: Easing.out(Easing.quad) });
       });
-    })
-    .onFinalize(() => {
-      if (!dragging.value) return;
-      dragging.value = false;
-      progress.value = withTiming(selected.value, { duration, easing: Easing.out(Easing.quad) });
-    }), [activation, apply, direction, distance, dragging, duration, enabled, origin, progress, selected, threshold]);
+    return pagePan ? pan.blocksExternalGesture(pagePan) : pan;
+  }, [activation, apply, direction, distance, dragging, duration, enabled, origin, pagePan, progress, selected, threshold]);
 }

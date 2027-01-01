@@ -32,6 +32,7 @@ type UniversalSearchBarProps = {
     externalWidth?: boolean;
     duration?: number;
     clearOnCollapse?: boolean;
+    keepCloseVisible?: boolean;
   };
 };
 
@@ -59,6 +60,7 @@ export function UniversalSearchBar({
   const expandedWidth =
     animation?.expandedWidth ?? Math.max(56, windowWidth - 40);
   const expanded = animation?.expanded ?? true;
+  const wasExpanded = React.useRef(expanded);
   const mode = animation?.mode ?? "center";
   const surfaceColor = bg || theme.colors.elevation.level3;
   const animatedAlignSelf: ViewStyle["alignSelf"] =
@@ -75,10 +77,11 @@ export function UniversalSearchBar({
       }
     });
 
-    if (!expanded) {
+    if (!expanded && wasExpanded.current) {
       inputRef.current?.blur();
       Keyboard.dismiss();
     }
+    wasExpanded.current = expanded;
   }, [animated, animation?.duration, autoFocus, expanded, progress]);
 
   React.useEffect(() => {
@@ -124,7 +127,7 @@ export function UniversalSearchBar({
     animation?.onExpandedChange(false);
   }, [animation, onChangeText]);
 
-  const showCloseButton = animated && expanded && isFocused;
+  const showCloseButton = animated && expanded && (isFocused || animation?.keepCloseVisible);
 
   return (
     <Animated.View
@@ -176,6 +179,8 @@ export function UniversalSearchBar({
       {animated ? (
         <Animated.View
           pointerEvents={expanded ? "auto" : "none"}
+          accessibilityElementsHidden={!expanded}
+          importantForAccessibility={expanded ? "auto" : "no-hide-descendants"}
           style={[styles.animatedInputWrap, { opacity: inputOpacity }]}
         >
           <TextInput
@@ -183,7 +188,7 @@ export function UniversalSearchBar({
             value={value}
             onChangeText={onChangeText}
             placeholder={placeholder}
-            autoFocus={autoFocus}
+            autoFocus={autoFocus && expanded}
             onBlur={() => setIsFocused(false)}
             onFocus={() => setIsFocused(true)}
             placeholderTextColor={theme.colors.onSurfaceVariant}

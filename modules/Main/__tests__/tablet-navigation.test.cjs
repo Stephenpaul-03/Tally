@@ -35,6 +35,7 @@ function preferenceHarness(savedSide) {
   };
   const { TabBarModePreferenceProvider } = loader({
     react: React,
+    "react-native": { useWindowDimensions: () => ({ width: 720, height: 1152 }) },
     "react/jsx-runtime": { jsx: (type, props) => ({ type, props }) },
     "@react-native-async-storage/async-storage": {
       getItem: async (key) => stored.get(key) ?? null,

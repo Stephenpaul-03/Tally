@@ -20,6 +20,7 @@ import { DetailsSheet, type Detail } from "../sheets/DetailsSheet";
 import { spendingRingSegments } from "../spendingRingModel";
 import { formatInsightAmount } from "../Utils";
 import { CashFlowRing, type RingSector } from "./CashFlowRing";
+import { CategorySection } from "./CategorySection";
 
 type LegendItem = {
   id: string;
@@ -51,6 +52,7 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   const [type, setType] = React.useState<TransactionType>("expense");
   const legendScroll = React.useRef<ScrollView>(null);
   const [detail, setDetail] = React.useState<Detail | null>(null);
+  const [overflow, setOverflow] = React.useState<{ groups: Group[]; direction: TransactionType } | null>(null);
   const toggle = useTypeToggleMotion(type, setType, 440);
   React.useEffect(() => {
     legendScroll.current?.scrollTo({ y: 0, animated: false });
@@ -89,24 +91,30 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   const legendHeight = Math.min(rows * rowHeight, Math.max(rowHeight, height - minDiameter - 84 - currencySpace));
   const diameter = Math.max(minDiameter, Math.min(maxDiameter, height - legendHeight - 84 - currencySpace));
   const money = (amount: number) => formatInsightAmount(amount, currency);
-  const openItem = (item: LegendItem, direction: TransactionType) => {
-    const category = item.groups.length === 1 ? item.groups[0] : undefined;
-    const budget = category && direction === "expense" && insights.canCompareBudget
+  const openCategory = (category: Group, direction: TransactionType) => {
+    const budget = direction === "expense" && insights.canCompareBudget
       ? insights.categoryBudgets[category.name] ?? 0 : 0;
-    const trend = category ? calculateInsights(
+    const trend = calculateInsights(
       insights.transactions.filter(row => row.category === category.name && row.type === direction),
       insights.month, currency, workspaceCurrency, insights.matchedDays, new Date(), insights.comparisonMonth ?? undefined,
-    ).trend : undefined;
+    ).trend;
     setDetail({
-      title: item.label,
-      categoryIcon: { name: item.icon, color: item.color },
+      title: category.name,
+      categoryIcon: {
+        name: getCategoryIconName(category.name, direction, categoryIcons) as LegendItem["icon"],
+        color: palette(getCategoryColor(category.name, direction, categoryColors)),
+      },
       description: data.periodLabel,
-      transactions: item.groups.flatMap(group => group.transactions),
+      transactions: category.transactions,
       categoryType: direction,
-      summary: { label: direction === "expense" ? "Spending recorded" : "Income recorded", value: money(item.amount) },
-      budget: budget > 0 && Number.isFinite(budget) ? { amount: budget, spent: item.amount } : undefined,
+      summary: { label: direction === "expense" ? "Spending recorded" : "Income recorded", value: money(category.amount) },
+      budget: budget > 0 && Number.isFinite(budget) ? { amount: budget, spent: category.amount } : undefined,
       trend,
     });
+  };
+  const openItem = (item: LegendItem, direction: TransactionType) => {
+    if (item.id === "overflow") setOverflow({ groups: item.groups, direction });
+    else openCategory(item.groups[0], direction);
   };
 
   const pages = [
@@ -159,7 +167,13 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
         {pages}
       </ScrollView>
     )}
-    <DetailsSheet detail={detail} onClose={() => setDetail(null)} money={money}
+    <DetailsSheet detail={detail} panel={overflow ? {
+      title: "Other categories",
+      description: data.periodLabel,
+      content: <CategorySection showAll type={overflow.direction} groups={overflow.groups} money={money}
+        icons={categoryIcons} colors={categoryColors} onSelect={group => openCategory(group, overflow.direction)} />,
+    } : null}
+      onBack={() => setDetail(null)} onClose={() => { setDetail(null); setOverflow(null); }} money={money}
       onTransaction={id => dispatch(openViewModal(id))} />
   </View>;
 }

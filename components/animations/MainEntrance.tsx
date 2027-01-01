@@ -3,6 +3,7 @@ import type { StyleProp, ViewStyle } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
+  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -20,6 +21,7 @@ export function MainEntrance({
   duration = 320,
   delay,
   ready = true,
+  onEntered,
   needsOffscreenAlphaCompositing,
   replayKey,
   style,
@@ -30,6 +32,7 @@ export function MainEntrance({
   duration?: number;
   delay?: number;
   ready?: boolean;
+  onEntered?: () => void;
   needsOffscreenAlphaCompositing?: boolean;
   replayKey?: string;
   style?: StyleProp<ViewStyle>;
@@ -44,8 +47,9 @@ export function MainEntrance({
     if (!enabled) {
       cancelAnimation(progress);
       progress.value = 1;
-      entered.current = true;
+      entered.current = ready;
       lastKey.current = replayKey;
+      if (ready) onEntered?.();
       return;
     }
     if (!focused) {
@@ -54,6 +58,7 @@ export function MainEntrance({
         lastKey.current = replayKey;
         cancelAnimation(progress);
         progress.value = 1;
+        onEntered?.();
       }
       return;
     }
@@ -64,9 +69,11 @@ export function MainEntrance({
     progress.value = 0;
     progress.value = withDelay(
       (delay ?? Math.min(index, 6) * 45) * timeScale,
-      withTiming(1, { duration: duration * timeScale, easing: Easing.out(Easing.cubic) }),
+      withTiming(1, { duration: duration * timeScale, easing: Easing.out(Easing.cubic) }, finished => {
+        if (finished && onEntered) runOnJS(onEntered)();
+      }),
     );
-  }, [focused, enabled, index, duration, delay, ready, replayKey, progress, timeScale]);
+  }, [focused, enabled, index, duration, delay, ready, onEntered, replayKey, progress, timeScale]);
   const entrance = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [{ translateY: (1 - progress.value) * distance }],

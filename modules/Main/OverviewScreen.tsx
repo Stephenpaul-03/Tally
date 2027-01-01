@@ -8,6 +8,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootParamList } from "@/navigation/types";
 import { DesignText as Text } from "@/components/DesignText";
 import { MainEntrance } from "@/components/animations/MainEntrance";
+import { useMotionEnabled } from "@/components/animations/Motion";
 import { useTabBarHeight } from "@/components/tabbar/TabBarContext";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppDispatch, useAppSelector } from "@/hooks/Redux";
@@ -30,6 +31,8 @@ import { WorkspaceModal } from "@/modules/Settings/Modals/WorkspaceModal";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 
 const SHOW_OVERVIEW_CARDS = false;
+const CARD_ENTRANCE_DURATION = 440;
+const CARD_ENTRANCE_INTERVAL = 95;
 
 type OverviewProps = { active: boolean; month: string; onChooseMonth: () => void; pagePan: ReturnType<typeof Gesture.Pan> };
 
@@ -49,6 +52,10 @@ function WorkspaceOverview({ currency, workspaceId, workspaceName, active, month
   const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
   const shell = useAppShell();
   const dispatch = useAppDispatch();
+  const motion = useMotionEnabled();
+  const [entranceComplete, setEntranceComplete] = React.useState(false);
+  const finishEntrance = React.useCallback(() => setEntranceComplete(true), []);
+  const showCardContent = !motion || entranceComplete;
   const overviewScroll = React.useMemo(() => Gesture.Native(), []);
   const openPlanning = (page: PlanningPage) => { shell.setPlanningPage(page); shell.requestTab("planning"); };
   const [detail, setDetail] = React.useState<Detail | null>(null);
@@ -63,26 +70,27 @@ function WorkspaceOverview({ currency, workspaceId, workspaceName, active, month
     <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, gap: 16, paddingBottom: bar + bottom + 24 }}>
       {a.currencies.length > 1 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{a.currencies.map(code => <Chip key={code} selected={code === a.currency} onPress={() => a.setCurrency(code)}>{code}</Chip>)}</View>}
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <MainEntrance ready={active} index={0} style={{ width: "75%" }}>
+        <MainEntrance ready={active} delay={0} duration={CARD_ENTRANCE_DURATION} style={{ width: "75%" }}>
           <ConsistencyCard active={active} month={month} onChooseMonth={onChooseMonth}
             workspaceName={workspaceName} onWorkspace={() => setWorkspaceOpen(true)} />
         </MainEntrance>
-        <MainEntrance ready={active} index={1} style={{ width: "20%" }}>
+        <MainEntrance ready={active} delay={CARD_ENTRANCE_INTERVAL} duration={CARD_ENTRANCE_DURATION} style={{ width: "20%" }}>
           <OverviewActionsCard onReport={() => setReportOpen(true)} />
         </MainEntrance>
       </View>
-      <MainEntrance ready={active} index={2} needsOffscreenAlphaCompositing>
+      <MainEntrance ready={active} delay={2 * CARD_ENTRANCE_INTERVAL} duration={CARD_ENTRANCE_DURATION} needsOffscreenAlphaCompositing>
         <OverviewBalanceCard currency={a.currency} balance={snapshot.balance}
           income={snapshot.income} spent={snapshot.spent} dailyAverage={a.data.dailyAverageSpend}
           onAdd={() => dispatch(openAddModal({ type: "expense", date: null }))} />
       </MainEntrance>
-      <MainEntrance ready={active} index={3} needsOffscreenAlphaCompositing>
+      <MainEntrance ready={active} delay={3 * CARD_ENTRANCE_INTERVAL} duration={CARD_ENTRANCE_DURATION} needsOffscreenAlphaCompositing>
         <OverviewUpcomingCard month={month} workspaceId={workspaceId} currency={currency} active={active} pagePan={pagePan}
-          overviewScroll={overviewScroll} onOpen={() => openPlanning("recurring")} />
+          overviewScroll={overviewScroll} onOpen={() => openPlanning("recurring")} showEntries={showCardContent} />
       </MainEntrance>
-      <MainEntrance ready={active} index={4} needsOffscreenAlphaCompositing>
+      <MainEntrance ready={active} delay={4 * CARD_ENTRANCE_INTERVAL} duration={CARD_ENTRANCE_DURATION}
+        onEntered={finishEntrance} needsOffscreenAlphaCompositing>
         <OverviewBudgetCard month={month} workspaceId={workspaceId} currency={currency} active={active} pagePan={pagePan}
-          onOpen={() => openPlanning("budgets")} />
+          onOpen={() => openPlanning("budgets")} showEntries={showCardContent} />
       </MainEntrance>
       {SHOW_OVERVIEW_CARDS && <>
       <Pressable accessibilityRole="button" accessibilityLabel="Explore all recorded balances" onPress={()=>navigation.navigate("DatabaseSummary",{currency:a.currency})} style={{backgroundColor:c.primaryContainer,borderRadius:32,padding:20,gap:8}}>

@@ -29,7 +29,7 @@ function dayOffset(start: string, end: string) {
   return (Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / DAY_MS;
 }
 
-export function OverviewUpcomingCard({ month, workspaceId, currency, active, onOpen, pagePan, overviewScroll }: {
+export function OverviewUpcomingCard({ month, workspaceId, currency, active, onOpen, pagePan, overviewScroll, showEntries }: {
   month: string;
   workspaceId: string;
   currency: string;
@@ -37,6 +37,7 @@ export function OverviewUpcomingCard({ month, workspaceId, currency, active, onO
   onOpen: () => void;
   pagePan: ReturnType<typeof Gesture.Pan>;
   overviewScroll: ReturnType<typeof Gesture.Native>;
+  showEntries: boolean;
 }) {
   const { colors } = useTheme();
   const surface = useOverviewCardSurface();
@@ -83,7 +84,7 @@ export function OverviewUpcomingCard({ month, workspaceId, currency, active, onO
   const entries = scheduled.filter(entry => entry.date === selectedDate);
   const emptyTitle = scheduled.length ? "Nothing due this day" : "Nothing scheduled";
   const emptyAction = scheduled.length ? "View recurring" : "Set up recurring";
-  const showingEntries = !loading && !error && entries.length > 0 && previewWidth > 0;
+  const showingEntries = showEntries && !loading && !error && entries.length > 0 && previewWidth > 0;
   const previouslyShowingEntries = React.useRef(false);
   const staggerEntries = showingEntries && !previouslyShowingEntries.current;
   React.useLayoutEffect(() => {
@@ -96,7 +97,7 @@ export function OverviewUpcomingCard({ month, workspaceId, currency, active, onO
         active={active} pagePan={pagePan} overviewScroll={overviewScroll} onSelect={setChosenDate} />
       <View style={styles.preview} onLayout={event => setPreviewWidth(event.nativeEvent.layout.width)}>
         {!loading && !error && entries.length > 0 ? (
-          previewWidth > 0 && (
+          showingEntries && (
             <EntryCarousel key={`${selectedDate}:${previewWidth}:${entries.length}`}
               width={previewWidth} entries={entries} currency={currency} active={active}
               pagePan={pagePan} overviewScroll={overviewScroll} today={today} staggerEntries={staggerEntries} />
@@ -278,7 +279,7 @@ function EntryCarousel({ entries, currency, active, pagePan, overviewScroll, tod
         {entries.map((entry, index) => (
           <ScheduleEntryCard key={entry.template.id} entry={entry} currency={currency} today={today}
             width={cardWidth} snapOffset={positionForPage(index)} scaleInterval={stride - peek - gap} offset={offset}
-            current={index === page} entranceDelay={motion && active && staggerEntries ? Math.min(index, 6) * 55 : undefined}
+            current={index === page} entranceDelay={motion && active && staggerEntries ? Math.min(index, 6) * 85 : undefined}
             onPrevious={index > 0 ? () => runOnUI(settle)(index - 1) : undefined}
             onNext={index < last ? () => runOnUI(settle)(index + 1) : undefined} />
         ))}
@@ -312,7 +313,7 @@ function ScheduleEntryCard({ entry, currency, today, width, snapOffset, scaleInt
 
   return (
     <Animated.View needsOffscreenAlphaCompositing
-      entering={entranceDelay === undefined ? undefined : FadeIn.duration(240).delay(entranceDelay)}
+      entering={entranceDelay === undefined ? undefined : FadeIn.duration(390).delay(entranceDelay)}
       accessible={current} accessibilityElementsHidden={!current}
       importantForAccessibility={current ? "auto" : "no-hide-descendants"}
       accessibilityLabel={`${form.title}, ${form.category}, ${amount}, ${form.account}, ${frequencyLabel(frequency)}, ${status}`}

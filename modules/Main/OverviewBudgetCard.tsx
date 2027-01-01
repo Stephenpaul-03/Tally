@@ -21,13 +21,14 @@ const TILE_GAP = 8;
 const RING_SIZE = 54;
 const HALF_RING = RING_SIZE / 2;
 
-export function OverviewBudgetCard({ month, workspaceId, currency, active, pagePan, onOpen }: {
+export function OverviewBudgetCard({ month, workspaceId, currency, active, pagePan, onOpen, showEntries }: {
   month: string;
   workspaceId: string;
   currency: string;
   active: boolean;
   pagePan: ReturnType<typeof Gesture.Pan>;
   onOpen: () => void;
+  showEntries: boolean;
 }) {
   const { colors } = useTheme();
   const motion = useMotionEnabled();
@@ -65,8 +66,8 @@ export function OverviewBudgetCard({ month, workspaceId, currency, active, pageP
           />
           <Text style={[styles.emptyTitle, { color: colors.onSurface }]}>No budgets in this group</Text>
           <Text style={[styles.note, { color: colors.onSurfaceVariant }]}>Choose another budget status to see its categories.</Text>
-        </View> : <View onLayout={event => setViewportWidth(event.nativeEvent.layout.width)}>
-          <GestureDetector gesture={carouselGesture}>
+        </View> : <View style={styles.carouselFrame} onLayout={event => setViewportWidth(event.nativeEvent.layout.width)}>
+          {showEntries && <GestureDetector gesture={carouselGesture}>
             <ScrollView key={group} horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false}
               scrollEnabled={canScroll} snapToInterval={TILE_SIZE + TILE_GAP} decelerationRate="fast"
               contentContainerStyle={styles.carousel}>
@@ -77,7 +78,7 @@ export function OverviewBudgetCard({ month, workspaceId, currency, active, pageP
                 const ringColor = remaining < 0 ? colors.error : colors.primary;
                 return (
                   <Animated.View key={entry.name} needsOffscreenAlphaCompositing
-                    entering={motion && active ? FadeIn.duration(240).delay(Math.min(index, 6) * 45) : undefined}
+                    entering={motion && active ? FadeIn.duration(390).delay(Math.min(index, 6) * 85) : undefined}
                     accessible accessibilityLabel={`${entry.name}, ${amount}, ${Math.round(entry.spent / entry.budget * 100)} percent used`}
                     style={[styles.tile, { borderColor: colors.outlineVariant, backgroundColor: colors.background }]}>
                     <BudgetRing progress={progress} color={ringColor} trackColor={colors.outlineVariant}
@@ -88,7 +89,7 @@ export function OverviewBudgetCard({ month, workspaceId, currency, active, pageP
                 );
               })}
             </ScrollView>
-          </GestureDetector>
+          </GestureDetector>}
         </View>}
       </View>
       {funded.length > 0 ? <OverflowMenu active={active} label="Filter budgets" blockOutsidePress
@@ -161,6 +162,7 @@ const styles = StyleSheet.create({
   filterValue: { flexDirection: "row", alignItems: "center", flexShrink: 1, gap: 6 },
   filterText: { fontSize: 14, fontWeight: "700", flexShrink: 1 },
   carousel: { gap: TILE_GAP },
+  carouselFrame: { minHeight: TILE_SIZE },
   tile: { width: TILE_SIZE, height: TILE_SIZE, borderWidth: 1, borderRadius: 20, justifyContent: "center", alignItems: "center", gap: 4, padding: 7 },
   ring: { width: RING_SIZE, height: RING_SIZE, alignItems: "center", justifyContent: "center", marginBottom: 2 },
   track: { ...StyleSheet.absoluteFillObject, borderRadius: HALF_RING, borderWidth: 3 },

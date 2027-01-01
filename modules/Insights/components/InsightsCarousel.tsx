@@ -1,4 +1,5 @@
 import React from "react";
+import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import type { Gesture } from "react-native-gesture-handler";
 import { useTheme } from "react-native-paper";
@@ -12,7 +13,7 @@ import { useTypeToggleMotion } from "@/components/useTypeToggleMotion";
 import { useAppDispatch } from "@/hooks/Redux";
 import { openViewModal } from "@/modules/Core/Slices/TransactionSlice";
 import { colorTreatment } from "@/theme/colorTreatment";
-import { getCategoryColor } from "@/utils/Helpers";
+import { getCategoryColor, getCategoryIconName } from "@/utils/Helpers";
 import type { TransactionType } from "@/utils/Types";
 import { calculateInsights, type Group } from "../calculations";
 import { useInsights } from "../hooks/useInsights";
@@ -26,6 +27,7 @@ type LegendItem = {
   label: string;
   amount: number;
   color: string;
+  icon: React.ComponentProps<typeof Icon>["name"];
   groups: Group[];
 };
 
@@ -39,7 +41,7 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   pagePan?: ReturnType<typeof Gesture.Pan>;
 }) {
   const insights = useInsights(workspaceCurrency, true, { month, onMonthChange });
-  const { data, currency, colors: categoryColors } = insights;
+  const { data, currency, colors: categoryColors, icons: categoryIcons } = insights;
   const theme = useTheme();
   const dispatch = useAppDispatch();
   const tabBarHeight = useTabBarHeight();
@@ -71,18 +73,19 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
     const rows = segments.slice(0, direct).map(({ label, amount, group }): LegendItem => ({
       id: `category:${label}`, label, amount, groups: [group],
       color: palette(getCategoryColor(label, direction, categoryColors)),
+      icon: getCategoryIconName(label, direction, categoryIcons) as LegendItem["icon"],
     }));
     if (segments.length > direct) {
       const rest = segments.slice(direct);
       rows.push({ id: "other", label: "Other", amount: rest.reduce((sum, item) => sum + item.amount, 0),
-        color: theme.colors.onSurfaceVariant, groups: rest.map(item => item.group) });
+        color: theme.colors.onSurfaceVariant, icon: "dots-horizontal", groups: rest.map(item => item.group) });
     }
     return rows;
   };
   const expense = itemsFor("expense", data.expenseCategories);
   const income = itemsFor("income", data.incomeCategories);
   const rows = Math.ceil(Math.max(expense.length, income.length, 1) / 2);
-  const diameter = Math.max(1, Math.min(320, width - 44,
+  const diameter = Math.max(1, Math.min(300, width - 54,
     height - rows * rowHeight - 104 - (insights.currencies.length > 1 ? 44 : 0)));
   const money = (amount: number) => formatInsightAmount(amount, currency);
   const openItem = (item: LegendItem, direction: TransactionType) => {
@@ -123,7 +126,11 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
       )}
       <View style={styles.chart}>
         <View style={[styles.ring, { width: diameter, height: diameter }]}>
-          <CashFlowRing expense={sectors(expense)} income={sectors(income)} progress={toggle.progress} size={diameter} />
+          <CashFlowRing expense={sectors(expense)} income={sectors(income)} progress={toggle.progress}
+            size={diameter} isIncome={type === "income"} onSelect={index => {
+              const item = (type === "expense" ? expense : income)[index];
+              if (item) openItem(item, type);
+            }} />
           <RingTotal direction="expense" value={money(data.expense)} size={diameter} progress={toggle.progress} active={type === "expense"} />
           <RingTotal direction="income" value={money(data.income)} size={diameter} progress={toggle.progress} active={type === "income"} />
         </View>
@@ -176,6 +183,7 @@ function RingTotal({ direction, value, size, progress, active }: {
     importantForAccessibility={active ? "yes" : "no-hide-descendants"}
     accessibilityLabel={`${direction === "expense" ? "Total spent" : "Total income"}, ${value}`}
     style={[styles.total, style]}>
+    <Text style={[styles.totalLabel, { color: colors.onSurfaceVariant }]}>{direction === "expense" ? "Spent" : "Earned"}</Text>
     <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
       style={{ maxWidth: size * 0.66, fontSize: Math.min(50, size * 0.17), fontWeight: "800", color: colors.onSurface }}>{value}</Text>
   </Animated.View>;
@@ -207,7 +215,7 @@ function Legend({ direction, items, active, rowHeight, money, progress, onSelect
             <LegendFlip income={direction === "income"} index={index} progress={progress}>
               <Pressable accessibilityRole="button" accessibilityLabel={`${item.label}, ${money(item.amount)}`}
                 onPress={() => onSelect(item)} style={({ pressed }) => [styles.legendRow, { minHeight: rowHeight, opacity: pressed ? 0.6 : 1 }]}>
-                <View style={[styles.dot, { backgroundColor: item.color }]} />
+                <Icon name={item.icon} size={16} color={item.color} accessible={false} />
                 <Text numberOfLines={1} style={[styles.legendName, { color: colors.onSurfaceVariant }]}>{item.label}</Text>
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
                   style={[styles.legendAmount, { color: colors.onSurface }]}>{money(item.amount)}</Text>
@@ -246,11 +254,11 @@ const styles = StyleSheet.create({
   currency: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },
   chart: { flex: 1, minHeight: 0, justifyContent: "center" },
   ring: { justifyContent: "center", alignItems: "center" },
-  total: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
+  total: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", gap: 2 },
+  totalLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 0.5 },
   legend: { width: "100%", maxWidth: 510 },
   legendGrid: { flexDirection: "row", flexWrap: "wrap" },
   legendRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
   legendName: { flex: 1, minWidth: 0, fontSize: 12 },
   legendAmount: { maxWidth: "48%", fontSize: 12, fontWeight: "700" },
   emptyLegend: { alignItems: "center", justifyContent: "center" },

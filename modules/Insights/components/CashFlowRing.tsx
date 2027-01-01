@@ -1,24 +1,51 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { interpolateColor, useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
 
 export type RingSector = { start: number; sweep: number; color: string };
 
-export function CashFlowRing({ expense, income, progress, size }: {
+export function CashFlowRing({ expense, income, progress, size, isIncome, onSelect }: {
   expense: RingSector[];
   income: RingSector[];
   progress: SharedValue<number>;
   size: number;
+  isIncome: boolean;
+  onSelect: (index: number) => void;
 }) {
   const count = Math.max(expense.length, income.length);
   const empty = (color: string): RingSector => ({ start: 0, sweep: 0, color });
-  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-    {Array.from({ length: count }, (_, index) => (
-      <RingSlice key={index} size={size} progress={progress}
-        from={expense[index] ?? empty(income[index].color)}
-        to={income[index] ?? empty(expense[index].color)} />
-    ))}
-  </View>;
+  return <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={({ nativeEvent: { locationX, locationY } }) => {
+    if (Math.abs(progress.value - Number(isIncome)) > 0.01) return;
+    const segments = isIncome ? income : expense;
+    const stroke = size * 0.115;
+    const center = size / 2;
+    const radius = center - stroke / 2;
+    const x = locationX - center;
+    const y = locationY - center;
+    const distance = Math.hypot(x, y);
+    const angle = (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;
+    const index = segments.findIndex(segment => {
+      if (segment.sweep <= 0) return false;
+      const slice = sliceGeometry(segment.start, segment.sweep, stroke, radius);
+      const relative = (angle - slice.angle + 360) % 360;
+      const halfStroke = slice.thickness / 2;
+      if (Math.abs(distance - radius) > halfStroke) return false;
+      if (relative <= slice.sweep) return true;
+      return [slice.angle, slice.angle + slice.sweep].some(endpoint => {
+        const radians = endpoint * Math.PI / 180;
+        return Math.hypot(x - Math.sin(radians) * radius, y + Math.cos(radians) * radius) <= halfStroke;
+      });
+    });
+    if (index >= 0) onSelect(index);
+  }}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {Array.from({ length: count }, (_, index) => (
+        <RingSlice key={index} size={size} progress={progress}
+          from={expense[index] ?? empty(income[index].color)}
+          to={income[index] ?? empty(expense[index].color)} />
+      ))}
+    </View>
+  </Pressable>;
 }
 
 function RingSlice({ from, to, progress, size }: {
@@ -33,17 +60,10 @@ function RingSlice({ from, to, progress, size }: {
   const slice = useDerivedValue(() => {
     const p = progress.value;
     const total = from.sweep + (to.sweep - from.sweep) * p;
-    const full = total > 359.99;
-    const inset = full ? 0 : Math.min(10, total * 0.4);
-    const capAngle = Math.max(0, inset - Math.min(1.25, inset * 0.25));
-    const thickness = full ? stroke : Math.min(stroke, 2 * radius * Math.sin(capAngle * Math.PI / 180));
     return {
-      angle: from.start + (to.start - from.start) * p + inset,
-      sweep: total - 2 * inset,
-      thickness,
+      ...sliceGeometry(from.start + (to.start - from.start) * p, total, stroke, radius),
       color: interpolateColor(p, [0, 1], [from.color, to.color]),
       opacity: Math.min(1, total / 6),
-      full,
     };
   });
   const first = useAnimatedStyle(() => ({ transform: [{ rotate: `${slice.value.angle}deg` }] }));
@@ -81,6 +101,15 @@ function RingSlice({ from, to, progress, size }: {
     <Animated.View style={[styles.cap, leading]} />
     <Animated.View style={[styles.cap, trailing]} />
   </>;
+}
+
+function sliceGeometry(start: number, total: number, stroke: number, radius: number) {
+  "worklet";
+  const full = total > 359.99;
+  const inset = full ? 0 : Math.min(10, total * 0.4);
+  const capAngle = inset - Math.min(1.25, inset * 0.25);
+  const thickness = full ? stroke : Math.min(stroke, 2 * radius * Math.sin(capAngle * Math.PI / 180));
+  return { angle: start + inset, sweep: total - 2 * inset, thickness, full };
 }
 
 function capStyle(slice: { angle: number; sweep: number; thickness: number; color: string; opacity: number; full: boolean },

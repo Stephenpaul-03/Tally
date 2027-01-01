@@ -1,7 +1,7 @@
 import { useAppSelector } from "@/hooks/Redux";
 import { selectActiveWorkspaceId } from "@/modules/Core/Slices/WorkspaceSlice";
 import { useRecurring } from "@/modules/Recurring/useRecurring";
-import { TabHeaderTitle, TabHeaderAction } from "./TabHeaderMotion";
+import { MainTabHeader } from "./TabHeaderMotion";
 import { TabletTransactionHeading } from "./TabletTransactionHeading";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { MonthEmptyState } from "@/components/MonthEmptyState";
@@ -56,7 +56,6 @@ import { useTabBarModePreference } from "@/components/tabbar/TabBarModePreferenc
 import { useTabBarHidden, useSetTabBarHeight } from "@/components/tabbar/TabBarContext";
 import { InsightsScreen } from "@/modules/Insights/InsightsScreen";
 
-import { SpotlightTarget } from "@/modules/Onboarding/SpotlightTour";
 import { TransactionRow } from "@/modules/Management/Transaction/Components/TransactionRow";
 import { monthLabel } from "@/modules/Insights/calculations";
 import type { RootParamList } from "@/navigation/types";
@@ -102,7 +101,6 @@ function ModernTransactionPage(p: Props & { active: boolean }) {
   const theme = useTheme<ExtendedMD3Theme>();
   const { colors: c } = theme;
   const { bottom } = useSafeAreaInsets();
-  const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
   const list = React.useRef<FlatList<LedgerItem>>(null);
   React.useEffect(() => {
     list.current?.scrollToOffset({ offset: 0, animated: false });
@@ -215,19 +213,7 @@ function ModernTransactionPage(p: Props & { active: boolean }) {
     </View>
   );
   const header = tablet ? <TabletTransactionHeading month={p.month} count={shownRows.length} onMonth={() => setMonthPicker(true)} /> : (
-    <View style={[s.header, { gap: 0, paddingBottom: 0 }]}>
-      <SpotlightTarget id="transaction-heading" enabled={p.active}>
-        <View style={s.between}>
-          <TabHeaderTitle tab="calendar" title="Transactions"
-            style={[s.headline, { color: c.onSurface, flex: 1 }]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-          />
-          {!columns ? <TabHeaderAction tab="calendar" index={0} count={1}>{button("cog-outline", "Settings", () =>
-            navigation.navigate("Settings"),
-          )}</TabHeaderAction> : null}
-        </View>
-      </SpotlightTarget>
+    <View style={s.periodHeader}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Choose transaction month, ${monthLabel(p.month)}`}
@@ -403,6 +389,7 @@ function ModernTransactionPage(p: Props & { active: boolean }) {
   );
 }
 export function SageMainScreen(p: Props) {
+  const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
   const workspaceId=useAppSelector(selectActiveWorkspaceId);
   useRecurring(workspaceId);
   const sidebar = useTabletLandscape();
@@ -425,7 +412,12 @@ export function SageMainScreen(p: Props) {
   const planningFabEnabled=useSharedValue(planningPage!=="budgets");
   React.useEffect(()=>{planningFabEnabled.value=planningPage!=="budgets";},[planningFabEnabled,planningPage]);
   useAnimatedReaction(
-    ()=> (Math.abs(position.value)<0.02 && planningFabEnabled.value) || (!tablet && Math.abs(position.value-1)<0.02),
+    () => {
+      const start = planningFabEnabled.value ? 0 : 1;
+      const end = tablet ? 0 : 1;
+      const page = navigationTarget.value >= 0 ? navigationTarget.value : position.value;
+      return (planningFabEnabled.value || !tablet) && page >= start - 0.12 && page <= end + 0.12;
+    },
     (shown,previous)=>{if(shown!==previous) fabProgress.value=withTiming(shown?1:0,{duration:reduceMotion?0:shown?220:180,easing:shown?Easing.out(Easing.cubic):Easing.in(Easing.cubic)});},
     [tablet,reduceMotion]);
   const {fabSide} = useTabBarModePreference();
@@ -529,74 +521,76 @@ export function SageMainScreen(p: Props) {
     <MotionEntranceScope>
       <View
         style={{ flex: 1, backgroundColor: c.background }}
-        onLayout={(event) => {
-          const { width, height } = event.nativeEvent.layout;
-          setViewport({ width, height });
-        }}
       >
-        <GestureDetector gesture={pan}>
-          <View style={{ flex: 1, overflow: "hidden" }} collapsable={false}>
-            <Animated.View
-              style={[
-                sidebar ? {
-                  flexDirection: "column",
-                  width,
-                  height: height * EXPRESSIVE_TABS.length,
-                  flexShrink: 0,
-                } : {
-                  flex: 1,
-                  flexDirection: "row",
-                  width: width * EXPRESSIVE_TABS.length,
-                  alignItems: "stretch",
-                },
-                rail,
-              ]}
-            >
-              {width
-                ? EXPRESSIVE_TABS.map((tab) => (
-                    <View
-                      key={tab}
-                      style={{ width, height: sidebar ? height : undefined, flexGrow: 0, flexShrink: 0 }}
-                      pointerEvents={tab === activeTab ? "auto" : "none"}
-                      accessibilityElementsHidden={tab !== activeTab}
-                      importantForAccessibility={
-                        tab === activeTab ? "auto" : "no-hide-descendants"
-                      }
-                    >
-                      {tab === "planning" ? (
-                        <PlanningScreen pagePan={pan} registerAdd={registerPlanningAdd} />
-                      ) : tab === "overview" ? (
-                        <OverviewScreen active={tab === activeTab} />
-                      ) : tab === "insights" ? (
-                        <MainEntrance style={{ flex: 1 }}>
-                          <InsightsScreen
+        <MainTabHeader activeTab={activeTab} position={position} navigationTarget={navigationTarget} onSettings={() => navigation.navigate("Settings")}>
+          <GestureDetector gesture={pan}>
+            <View style={{ flex: 1, overflow: "hidden" }} collapsable={false}
+              onLayout={(event) => {
+                const { width, height } = event.nativeEvent.layout;
+                setViewport({ width, height });
+              }}>
+              <Animated.View
+                style={[
+                  sidebar ? {
+                    flexDirection: "column",
+                    width,
+                    height: height * EXPRESSIVE_TABS.length,
+                    flexShrink: 0,
+                  } : {
+                    flex: 1,
+                    flexDirection: "row",
+                    width: width * EXPRESSIVE_TABS.length,
+                    alignItems: "stretch",
+                  },
+                  rail,
+                ]}
+              >
+                {width
+                  ? EXPRESSIVE_TABS.map((tab) => (
+                      <View
+                        key={tab}
+                        style={{ width, height: sidebar ? height : undefined, flexGrow: 0, flexShrink: 0 }}
+                        pointerEvents={tab === activeTab ? "auto" : "none"}
+                        accessibilityElementsHidden={tab !== activeTab}
+                        importantForAccessibility={
+                          tab === activeTab ? "auto" : "no-hide-descendants"
+                        }
+                      >
+                        {tab === "planning" ? (
+                          <PlanningScreen pagePan={pan} registerAdd={registerPlanningAdd} />
+                        ) : tab === "overview" ? (
+                          <OverviewScreen active={tab === activeTab} />
+                        ) : tab === "insights" ? (
+                          <MainEntrance style={{ flex: 1 }}>
+                            <InsightsScreen
+                              pagePan={pan}
+                              month={p.month}
+                              onMonthChange={p.onMonth}
+                            />
+                          </MainEntrance>
+                        ) : tab === "transactions" ? (
+                          <HomePage
                             pagePan={pan}
+                            active={tab === activeTab}
+                            raw={p.raw}
                             month={p.month}
-                            onMonthChange={p.onMonth}
+                            currency={p.currency}
+                            symbol={p.symbol}
+                            onMonth={p.onMonth}
+                            onEdit={p.onEdit}
                           />
-                        </MainEntrance>
-                      ) : tab === "transactions" ? (
-                        <HomePage
-                          pagePan={pan}
-                          active={tab === activeTab}
-                          raw={p.raw}
-                          month={p.month}
-                          currency={p.currency}
-                          symbol={p.symbol}
-                          onMonth={p.onMonth}
-                          onEdit={p.onEdit}
-                        />
-                      ) : (
-                        <MainEntrance style={{ flex: 1 }}>
-                          {p.ledgerPage ?? <ModernTransactionPage {...p} active={tab === activeTab} />}
-                        </MainEntrance>
-                      )}
-                    </View>
-                  ))
-                : null}
-            </Animated.View>
-          </View>
-        </GestureDetector>
+                        ) : (
+                          <MainEntrance style={{ flex: 1 }}>
+                            {p.ledgerPage ?? <ModernTransactionPage {...p} active={tab === activeTab} />}
+                          </MainEntrance>
+                        )}
+                      </View>
+                    ))
+                  : null}
+              </Animated.View>
+            </View>
+          </GestureDetector>
+        </MainTabHeader>
         <Animated.View
           pointerEvents={fabVisible ? "box-none" : "none"}
           accessibilityElementsHidden={!fabVisible}
@@ -628,7 +622,7 @@ export function SageMainScreen(p: Props) {
             ]}
           >
             <Icon name="plus" size={24} color={c.onPrimary} />
-            {!hideLabels && activeTab==="calendar" ? <Text style={{ fontSize: 16, fontWeight: "800", color: c.onPrimary }}>Add</Text> : null}
+            {!hideLabels ? <Text style={{ fontSize: 16, fontWeight: "800", color: c.onPrimary }}>Add</Text> : null}
           </Pressable>
         </Animated.View>
         {showBottomBar ? <MainEntrance
@@ -660,14 +654,7 @@ export function SageMainScreen(p: Props) {
   );
 }
 const s = StyleSheet.create({
-  headline: {
-    fontSize: 36,
-    lineHeight: 40,
-    includeFontPadding: false,
-    fontWeight: "800",
-    letterSpacing: -1,
-  },
-  header: { padding: 16, gap: 14 },
+  periodHeader: { paddingHorizontal: 16 },
   stickyTools: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
   between: {
     flexDirection: "row",

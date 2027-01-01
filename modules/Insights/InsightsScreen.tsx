@@ -1,4 +1,4 @@
-import { TabHeaderTitle, TabHeaderAction } from "@/modules/Main/TabHeaderMotion";
+import { TabHeaderTitle, TabHeaderControls, useSharedMainHeader } from "@/modules/Main/TabHeaderMotion";
 import { CustomRangeCard } from "./components/CustomRangeCard";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
 import { TabletCard, TabletWorkspaceButton } from "@/modules/Main/TabletDashboard";
@@ -110,6 +110,7 @@ function WorkspaceInsights({
   const { fontScale } = useWindowDimensions();
   const tabBarHeight = useTabBarHeight();
   const { bottom } = useSafeAreaInsets();
+  const sharedHeader = useSharedMainHeader();
   const classicB = standalone && !expressive;
   const expanded = expressive || standalone || activeTab === "insights";
   // Keep the same period and hero mounted as Home expands into Insights.
@@ -519,7 +520,7 @@ function WorkspaceInsights({
         contentContainerStyle={{
           flexGrow: 1,
           paddingHorizontal: tablet ? 24 : expressive ? 16 : 20,
-          paddingTop: tablet ? 24 : expressive ? 16 : 6,
+          paddingTop: sharedHeader ? 8 : tablet ? 24 : expressive ? 16 : 6,
           paddingBottom:
             (columns ? 0 : expressive ? Math.max(tabBarHeight, 76) : tabBarHeight) +
             bottom +
@@ -534,10 +535,10 @@ function WorkspaceInsights({
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: 8,
-                marginBottom: 16,
+                marginBottom: sharedHeader ? 0 : 16,
               }}
             >
-              <TabHeaderTitle tab="insights" title="Insights" activeOverride={standalone ? true : undefined}
+              {!sharedHeader && <TabHeaderTitle tab="insights" title="Insights" activeOverride={standalone ? true : undefined}
                 accessibilityRole="header"
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -550,9 +551,10 @@ function WorkspaceInsights({
                   color: theme.colors.onSurface,
                   flex: 1,
                 }}
-              />
-              {tablet ? <TabHeaderAction tab="insights" index={0} count={4} activeOverride={standalone?true:undefined}><TabletWorkspaceButton calendarStyle={false}/></TabHeaderAction> : null}
-              <TabHeaderAction tab="insights" index={1} count={4} activeOverride={standalone?true:undefined}><MotionPressable
+              />}
+              <TabHeaderControls tab="insights">
+              {tablet ? <TabletWorkspaceButton calendarStyle={false}/> : null}
+              <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Choose month, ${monthLabel(a.month)}`}
                 onPress={() => {
@@ -587,8 +589,8 @@ function WorkspaceInsights({
                   size={20}
                   color={theme.colors.onSurface}
                 />
-              </MotionPressable></TabHeaderAction>
-              <TabHeaderAction tab="insights" index={2} count={4} activeOverride={standalone?true:undefined}><MotionPressable
+              </MotionPressable>
+              <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Share insights"
                 onPress={() => setPanel("share")}
@@ -608,8 +610,8 @@ function WorkspaceInsights({
                   size={22}
                   color={theme.colors.onSurface}
                 />
-              </MotionPressable></TabHeaderAction>
-              {!columns ? <TabHeaderAction tab="insights" index={3} count={4} activeOverride={standalone?true:undefined}><MotionPressable
+              </MotionPressable>
+              {!sharedHeader && !columns ? <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel="Settings"
                 onPress={() => navigation.navigate("Settings")}
@@ -627,7 +629,8 @@ function WorkspaceInsights({
                   size={21}
                   color={theme.colors.onSurface}
                 />
-              </MotionPressable></TabHeaderAction> : null}
+              </MotionPressable> : null}
+              </TabHeaderControls>
             </View>
             {a.currencies.length > 1 ? (
               <View style={{ flexDirection: "row", gap: 6, marginBottom: 14 }}>

@@ -1,4 +1,4 @@
-import { TabHeaderTitle, TabHeaderAction } from "./TabHeaderMotion";
+import { TabHeaderControls } from "./TabHeaderMotion";
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Chip, useTheme } from "react-native-paper";
@@ -7,7 +7,6 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootParamList } from "@/navigation/types";
 import { DesignText as Text } from "@/components/DesignText";
-import { MainEntrance } from "@/components/animations/MainEntrance";
 import { useTabBarHeight } from "@/components/tabbar/TabBarContext";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppDispatch, useAppSelector } from "@/hooks/Redux";
@@ -44,11 +43,10 @@ function WorkspaceOverview({currency, active}: { currency: string; active: boole
   const snapshot = workspaceSnapshot(a.transactions, a.currency, currency);
   const accounts = [...new Set(a.transactions.filter(row => !row.deleted && (row.currencyCode || currency) === a.currency).map(row => row.account))].filter(Boolean);
   return <View style={{ flex: 1 }}>
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bar + bottom + 24 }}>
-      <MainEntrance style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <TabHeaderTitle tab="overview" title="Overview" accessibilityRole="header" style={{ fontSize: 36, fontWeight: "800", color: c.onSurface }}/>
-        <TabHeaderAction tab="overview" index={0} count={1}><Chip icon="calendar-month-outline" onPress={() => setPicker(true)}>{monthLabel(a.month)}</Chip></TabHeaderAction>
-      </MainEntrance>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, gap: 16, paddingBottom: bar + bottom + 24 }}>
+      <TabHeaderControls tab="overview">
+        <Chip icon="calendar-month-outline" onPress={() => setPicker(true)}>{monthLabel(a.month)}</Chip>
+      </TabHeaderControls>
       {a.currencies.length > 1 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{a.currencies.map(code => <Chip key={code} selected={code === a.currency} onPress={() => a.setCurrency(code)}>{code}</Chip>)}</View>}
       <Pressable accessibilityRole="button" accessibilityLabel="Explore all recorded balances" onPress={()=>navigation.navigate("DatabaseSummary",{currency:a.currency})} style={{backgroundColor:c.primaryContainer,borderRadius:32,padding:20,gap:8}}>
         <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between"}}><Text style={{fontWeight:"700",color:c.onPrimaryContainer}}>Total recorded balance</Text><Icon name="arrow-top-right" size={22} color={c.onPrimaryContainer}/></View>

@@ -1,9 +1,7 @@
-import { TabHeaderTitle, TabHeaderAction } from "./TabHeaderMotion";
+import { TabHeaderControls } from "./TabHeaderMotion";
 import React from "react";
 import { Keyboard, Pressable, TextInput, View, useWindowDimensions } from "react-native";
 import { useTheme } from "react-native-paper";
-import { useNavigation } from "@react-navigation/native";
-import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import { DesignText as Text } from "@/components/DesignText";
@@ -11,10 +9,8 @@ import { MainEntrance } from "@/components/animations/MainEntrance";
 import { useMotionEnabled } from "@/components/animations/Motion";
 import { useTabBarModePreference } from "@/components/tabbar/TabBarModePreference";
 import { useTabletLayout } from "@/hooks/use-tablet-layout";
-import { useTabletLandscape } from "@/hooks/use-tablet-landscape";
 import { SpotlightTarget } from "@/modules/Onboarding/SpotlightTour";
 import type { GestureControlButtonConfig } from "@/modules/Management/Transaction/Layouts/Views/GestureDualCardLayoutView";
-import type { RootParamList } from "@/navigation/types";
 import { MonthPickerSheet } from "./MonthPickerSheet";
 import { TabletTransactionHeading } from "./TabletTransactionHeading";
 
@@ -34,9 +30,7 @@ export function LedgerTransactionPage({ month, onMonth, entryCount, controlButto
   children: React.ReactNode;
 }) {
   const { colors: c } = useTheme();
-  const sidebar = useTabletLandscape();
   const tablet = useTabletLayout();
-  const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
   const motion = useMotionEnabled();
   const { width: fallbackWidth } = useWindowDimensions();
   const { hideLabels } = useTabBarModePreference();
@@ -105,34 +99,15 @@ export function LedgerTransactionPage({ month, onMonth, entryCount, controlButto
   const search = controlButtons.rightMiddle?.search;
   return (
     <MainEntrance distance={0} style={{ flex: 1 }}>
-      <SpotlightTarget id="transaction-heading">
         <View
           style={{
             paddingHorizontal: tablet ? 24 : 20,
-            paddingTop: tablet ? 0 : 8,
+            paddingTop: tablet ? 0 : 4,
             paddingBottom: 12,
           }}
         >
           {tablet ? <View style={{ marginHorizontal: -24 }}><TabletTransactionHeading month={month} count={entryCount} onMonth={() => setPicker(true)} /></View> : <>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-              marginBottom: 14,
-            }}
-          >
-            <TabHeaderTitle tab="calendar" title="Transactions"
-              accessibilityRole="header"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={{
-                fontSize: 36, lineHeight: 42, fontWeight: "800",
-                flex: 1,
-                color: c.onSurface,
-              }}
-            />
-            <TabHeaderAction tab="calendar" index={0} count={2}><Pressable
+          <TabHeaderControls tab="calendar"><Pressable
               onPress={() => setPicker(true)}
               accessibilityRole="button"
               accessibilityLabel="Choose transaction month"
@@ -175,25 +150,7 @@ export function LedgerTransactionPage({ month, onMonth, entryCount, controlButto
                 size={16}
                 color={c.onSurfaceVariant}
               />
-            </Pressable></TabHeaderAction>
-            {!sidebar ? <TabHeaderAction tab="calendar" index={1} count={2}><Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
-              onPress={() => navigation.navigate("Settings")}
-              style={{
-                width: 44,
-                height: 44,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon
-                name="cog-outline"
-                size={21}
-                color={c.onSurface}
-              />
-            </Pressable></TabHeaderAction> : null}
-          </View>
+            </Pressable></TabHeaderControls>
           </>}
           <SpotlightTarget id="entry-controls">
             <View
@@ -345,7 +302,6 @@ export function LedgerTransactionPage({ month, onMonth, entryCount, controlButto
             </View>
           </SpotlightTarget>
         </View>
-      </SpotlightTarget>
       {children}
       <MonthPickerSheet visible={picker} month={month} onChange={onMonth} onDismiss={() => setPicker(false)} />
     </MainEntrance>

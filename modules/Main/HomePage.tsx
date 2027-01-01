@@ -1,4 +1,4 @@
-import { TabHeaderTitle, TabHeaderAction } from "./TabHeaderMotion";
+import { TabHeaderControls } from "./TabHeaderMotion";
 import React from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Pressable, ScrollView, View } from "react-native";
@@ -6,9 +6,6 @@ import { Gesture } from "react-native-gesture-handler";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import { Button, Checkbox, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
-import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import type { RootParamList } from "@/navigation/types";
 import { useAppSelector } from "@/hooks/Redux";
 import { selectActiveWorkspace } from "@/modules/Core/Slices/WorkspaceSlice";
 import { selectTransactions } from "@/modules/Core/Slices/TransactionSlice";
@@ -24,7 +21,6 @@ import { GoalOverviewCard } from "@/modules/Goals/GoalOverviewCard";
 import { useRecurring } from "@/modules/Recurring/useRecurring";
 import { RecurringCard } from "@/modules/Recurring/RecurringCard";
 import { RecurringActions, type RecurringSelection } from "@/modules/Recurring/RecurringActions";
-import { useTabletLandscape } from "@/hooks/use-tablet-landscape";
 import { useTabBarHeight } from "@/components/tabbar/TabBarContext";
 import { HomeWelcome } from "./HomeWelcome";
 import { TransactionRow } from "@/modules/Management/Transaction/Components/TransactionRow";
@@ -45,9 +41,7 @@ export function HomePage(props: Props) {
 }
 function HomeContent({ active, currency, symbol, workspaceId, name, onEdit }: Props & { workspaceId: string; name: string }) {
   const theme = useTheme<ExtendedMD3Theme>(), c = theme.colors;
-  const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
   const shell = useAppShell();
-  const columns = useTabletLandscape();
   const bar = useTabBarHeight();
   const { bottom } = useSafeAreaInsets();
   const rows = useAppSelector(selectTransactions);
@@ -86,15 +80,12 @@ function HomeContent({ active, currency, symbol, workspaceId, name, onEdit }: Pr
     const next = pins.includes(id) ? pins.filter(p=>p!==id) : [...pins.filter(p => options.some(o=>o.id===p)),id].slice(0,3);
     setPins(next); void AsyncStorage.setItem(key,JSON.stringify(next)).catch(()=>{});
   };
-  const iconButton = (icon: React.ComponentProps<typeof Icon>["name"], label:string, onPress:()=>void) => <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{width:44,height:44,borderRadius:22,alignItems:"center",justifyContent:"center",backgroundColor:tonalButtonSurface(theme)}}><Icon name={icon} size={21} color={c.onSurface}/></Pressable>;
   return <View style={{flex:1}}>
-    <ScrollView contentContainerStyle={{padding:16,gap:16,paddingBottom:bar+bottom+24}}>
-      <MainEntrance style={{flexDirection:"row",alignItems:"center",gap:8}}>
-        <TabHeaderTitle tab="transactions" title="Home" accessibilityRole="header" style={{fontSize:36,fontWeight:"800",color:c.onSurface,flex:1}}/>
-        <TabHeaderAction tab="transactions" index={0} count={3}><Pressable onPress={()=>setWorkspaceOpen(true)} accessibilityRole="button" accessibilityLabel={"Switch workspace, "+name} style={{maxWidth:"50%",minHeight:44,borderRadius:22,backgroundColor:tonalButtonSurface(theme),paddingHorizontal:12,flexDirection:"row",alignItems:"center",gap:6}}><Text numberOfLines={1} style={{flexShrink:1,color:c.onSurface,fontWeight:"700"}}>{name}</Text><Icon name="chevron-down" color={c.onSurface} size={18}/></Pressable></TabHeaderAction>
-        <TabHeaderAction tab="transactions" index={1} count={3}><HomeDraftAction active={active} currency={currency} symbol={symbol}/></TabHeaderAction>
-        {!columns && <TabHeaderAction tab="transactions" index={2} count={3}>{iconButton("cog-outline","Settings",()=>navigation.navigate("Settings"))}</TabHeaderAction> }
-      </MainEntrance>
+    <ScrollView contentContainerStyle={{paddingHorizontal:16,paddingTop:8,gap:16,paddingBottom:bar+bottom+24}}>
+      <TabHeaderControls tab="transactions">
+        <Pressable onPress={()=>setWorkspaceOpen(true)} accessibilityRole="button" accessibilityLabel={"Switch workspace, "+name} style={{flexShrink:1,minWidth:0,minHeight:44,borderRadius:22,backgroundColor:tonalButtonSurface(theme),paddingHorizontal:12,flexDirection:"row",alignItems:"center",gap:6}}><Text numberOfLines={1} style={{flexShrink:1,color:c.onSurface,fontWeight:"700"}}>{name}</Text><Icon name="chevron-down" color={c.onSurface} size={18}/></Pressable>
+        <HomeDraftAction active={active} currency={currency} symbol={symbol}/>
+      </TabHeaderControls>
       <MainEntrance delay={85}>
         <View style={{flexDirection:"row",alignItems:"center",gap:12}}>
           <View style={{flex:1}}><HomeWelcome active={active} hour={now.getHours()}/></View>

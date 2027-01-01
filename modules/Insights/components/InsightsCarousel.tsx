@@ -178,15 +178,9 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
 
 function sectors(items: LegendItem[]): RingSector[] {
   const total = items.reduce((sum, item) => sum + item.amount, 0);
-  const minimum = 20;
-  const angles = items.map(item => total > 0 ? item.amount / total * 360 : 0);
-  const deficit = angles.reduce((sum, angle) => sum + (angle > 0 ? Math.max(0, minimum - angle) : 0), 0);
-  const surplus = angles.reduce((sum, angle) => sum + Math.max(0, angle - minimum), 0);
-  const scale = surplus > 0 ? 1 - deficit / surplus : 1;
   let start = 0;
-  return items.map(({ color }, index) => {
-    const angle = angles[index];
-    const sweep = angle > 0 ? minimum + Math.max(0, angle - minimum) * scale : 0;
+  return items.map(({ amount, color }) => {
+    const sweep = total > 0 ? amount / total * 360 : 0;
     const slice = { start, sweep, color };
     start += sweep;
     return slice;

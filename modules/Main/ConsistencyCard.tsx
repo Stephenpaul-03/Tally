@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import { useTheme } from "react-native-paper";
 import { DesignText as Text } from "@/components/DesignText";
+import { monthKey, monthLabel } from "@/modules/Insights/calculations";
 
 const DARK_PLACEHOLDER_TINTS = ["#59623D", "#685887"];
 const LIGHT_PLACEHOLDER_TINTS = ["#CBD9A4", "#DAD0EF"];
@@ -13,10 +14,12 @@ export function useOverviewCardSurface(): ViewStyle {
   return { borderRadius: 26, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.outline };
 }
 
-export function ConsistencyCard({ active, workspaceName, onWorkspace }: {
+export function ConsistencyCard({ active, month, workspaceName, onWorkspace, onChooseMonth }: {
   active: boolean;
+  month: string;
   workspaceName: string;
   onWorkspace: () => void;
+  onChooseMonth: () => void;
 }) {
   const { colors, dark } = useTheme();
   const surface = useOverviewCardSurface();
@@ -33,24 +36,29 @@ export function ConsistencyCard({ active, workspaceName, onWorkspace }: {
     return () => clearInterval(timer);
   }, [active]);
 
-  const day = today.getDate();
-  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-  const firstWeekday = new Date(today.getFullYear(), today.getMonth(), 1).getDay();
+  const current = month === monthKey(today);
+  const first = new Date(`${month}-01T12:00:00`);
+  const day = current ? today.getDate() : null;
+  const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const firstWeekday = first.getDay();
   // Match the Monday-first week in the Insights activity calendar.
   const leadingSlots = (firstWeekday + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK;
-  const weekday = today.toLocaleDateString(undefined, { weekday: "long" });
-  const month = today.toLocaleDateString(undefined, { month: "long" });
+  const heading = current ? day : first.toLocaleDateString(undefined, { month: "short" });
+  const subheading = current ? today.toLocaleDateString(undefined, { weekday: "long" }) : first.getFullYear();
+  const period = monthLabel(month);
   const weekStarts = Array.from({ length: Math.ceil((leadingSlots + daysInMonth) / DAYS_PER_WEEK) },
     (_, week) => week * DAYS_PER_WEEK - leadingSlots + 1);
 
   return (
     <View style={[surface, styles.card]}>
-      <View style={styles.calendar}>
-        <View style={styles.calendarWidth} accessible accessibilityLabel={today.toLocaleDateString(undefined, { dateStyle: "full" })}>
-          <Text style={[styles.date, { color: colors.onSurface }]}>{day}</Text>
-          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.weekday, { color: colors.onSurface }]}>{weekday}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Choose month, ${period}`}
+        onPress={onChooseMonth} style={({ pressed }) => [styles.calendar, pressed && styles.pressed]}>
+        <View style={styles.calendarWidth}>
+          <Text numberOfLines={1} adjustsFontSizeToFit
+            style={[styles.date, !current && styles.month, { color: colors.onSurface }]}>{heading}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.weekday, { color: colors.onSurface }]}>{subheading}</Text>
         </View>
-        <View accessible accessibilityLabel={`${month} calendar, ${daysInMonth} days, weeks start Monday`} style={[styles.calendarWidth, styles.dots]}>
+        <View style={[styles.calendarWidth, styles.dots]}>
           {weekStarts.map(firstDay => (
             <View key={firstDay} style={styles.dotRow}>
               {Array.from({ length: DAYS_PER_WEEK }, (_, column) => {
@@ -62,7 +70,7 @@ export function ConsistencyCard({ active, workspaceName, onWorkspace }: {
             </View>
           ))}
         </View>
-      </View>
+      </Pressable>
       <View style={styles.workspace}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Switch workspace, ${workspaceName}`} onPress={onWorkspace}
           style={({ pressed }) => [styles.workspaceRow, pressed && styles.pressed]}>
@@ -118,6 +126,7 @@ const styles = StyleSheet.create({
   calendarWidth: { width: 64, maxWidth: "100%" },
   workspaceName: { flex: 1, minWidth: 0, fontSize: 12, fontWeight: "700" },
   date: { fontSize: 48, lineHeight: 50, letterSpacing: -2, fontWeight: "800", includeFontPadding: false, textAlign: "center" },
+  month: { fontSize: 30, letterSpacing: -0.8 },
   weekday: { fontSize: 12, fontWeight: "700", includeFontPadding: false, textAlign: "center" },
   dots: { gap: 4, marginTop: 4 },
   dotRow: { flexDirection: "row", justifyContent: "space-between" },

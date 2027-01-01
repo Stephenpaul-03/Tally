@@ -31,7 +31,7 @@ import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 
 const SHOW_OVERVIEW_CARDS = false;
 
-type OverviewProps = { active: boolean; pagePan: ReturnType<typeof Gesture.Pan> };
+type OverviewProps = { active: boolean; month: string; onChooseMonth: () => void; pagePan: ReturnType<typeof Gesture.Pan> };
 
 export function OverviewScreen(props: OverviewProps) {
   const workspace = useAppSelector(selectActiveWorkspace);
@@ -39,11 +39,11 @@ export function OverviewScreen(props: OverviewProps) {
   return <WorkspaceOverview key={workspace.id} workspaceId={workspace.id}
     currency={workspace.currencyCode} workspaceName={workspace.name} {...props} />;
 }
-function WorkspaceOverview({ currency, workspaceId, workspaceName, active, pagePan }: OverviewProps & {
+function WorkspaceOverview({ currency, workspaceId, workspaceName, active, month, onChooseMonth, pagePan }: OverviewProps & {
   currency: string; workspaceId: string; workspaceName: string;
 }) {
   const theme = useTheme<ExtendedMD3Theme>(), c = theme.colors;
-  const a = useInsights(currency);
+  const a = useInsights(currency, true, { month });
   const { bottom } = useSafeAreaInsets();
   const bar = useTabBarHeight();
   const navigation = useNavigation<NativeStackNavigationProp<RootParamList>>();
@@ -56,7 +56,7 @@ function WorkspaceOverview({ currency, workspaceId, workspaceName, active, pageP
   const [reportOpen, setReportOpen] = React.useState(false);
   const money = (n: number) => (n < 0 ? "−" : "") + ledgerMoney(n, a.currency);
   const absoluteMoney = (n: number) => ledgerMoney(n, a.currency);
-  const snapshot = workspaceSnapshot(a.transactions, a.currency, currency);
+  const snapshot = workspaceSnapshot(a.transactions, a.currency, currency, month);
   const accounts = [...new Set(a.transactions.filter(row => !row.deleted && (row.currencyCode || currency) === a.currency).map(row => row.account))].filter(Boolean);
   return <View style={{ flex: 1 }}>
     <GestureDetector gesture={overviewScroll}>
@@ -64,7 +64,8 @@ function WorkspaceOverview({ currency, workspaceId, workspaceName, active, pageP
       {a.currencies.length > 1 && <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>{a.currencies.map(code => <Chip key={code} selected={code === a.currency} onPress={() => a.setCurrency(code)}>{code}</Chip>)}</View>}
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <MainEntrance ready={active} index={0} style={{ width: "75%" }}>
-          <ConsistencyCard active={active} workspaceName={workspaceName} onWorkspace={() => setWorkspaceOpen(true)} />
+          <ConsistencyCard active={active} month={month} onChooseMonth={onChooseMonth}
+            workspaceName={workspaceName} onWorkspace={() => setWorkspaceOpen(true)} />
         </MainEntrance>
         <MainEntrance ready={active} index={1} style={{ width: "20%" }}>
           <OverviewActionsCard onReport={() => setReportOpen(true)} />
@@ -76,11 +77,11 @@ function WorkspaceOverview({ currency, workspaceId, workspaceName, active, pageP
           onAdd={() => dispatch(openAddModal({ type: "expense", date: null }))} />
       </MainEntrance>
       <MainEntrance ready={active} index={3} needsOffscreenAlphaCompositing>
-        <OverviewUpcomingCard workspaceId={workspaceId} currency={currency} active={active} pagePan={pagePan}
+        <OverviewUpcomingCard month={month} workspaceId={workspaceId} currency={currency} active={active} pagePan={pagePan}
           overviewScroll={overviewScroll} onOpen={() => openPlanning("recurring")} />
       </MainEntrance>
       <MainEntrance ready={active} index={4} needsOffscreenAlphaCompositing>
-        <OverviewBudgetCard workspaceId={workspaceId} currency={currency} active={active} pagePan={pagePan}
+        <OverviewBudgetCard month={month} workspaceId={workspaceId} currency={currency} active={active} pagePan={pagePan}
           onOpen={() => openPlanning("budgets")} />
       </MainEntrance>
       {SHOW_OVERVIEW_CARDS && <>

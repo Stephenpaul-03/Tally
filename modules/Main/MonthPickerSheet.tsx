@@ -7,6 +7,18 @@ import { useReducedMotion } from "react-native-reanimated";
 import { AnimatedPaperModal } from "@/components/modal/modal";
 import { DesignText as Text } from "@/components/DesignText";
 import { monthKey, monthLabel } from "@/modules/Insights/calculations";
+export function MonthHeaderButton({ month, onPress }: { month: string; onPress: () => void }) {
+  const theme = useTheme();
+  const color = theme.colors.onSurface;
+  const label = new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Choose month, ${monthLabel(month)}`}
+    onPress={onPress} style={{ minHeight: 44, flexShrink: 1, flexDirection: "row", gap: 4, alignItems: "center",
+      paddingHorizontal: 10, borderRadius: 22, backgroundColor: tonalButtonSurface(theme) }}>
+    <Text numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, color, fontSize: 12, fontWeight: "700" }}>{label}</Text>
+    <Icon name="chevron-down" size={16} color={color} />
+  </Pressable>;
+}
+
 export function MonthPickerSheet({
   visible,
   month,

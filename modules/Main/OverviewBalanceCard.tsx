@@ -33,7 +33,7 @@ export function OverviewBalanceCard({ currency, balance, income, spent, dailyAve
             {formattedBalance}
           </Text>
         </View>
-        <View accessible accessibilityLabel={`Average daily spending this month, ${formattedAverage}`} style={styles.period}>
+        <View accessible accessibilityLabel={`Average daily spending for the selected month, ${formattedAverage}`} style={styles.period}>
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[styles.periodValue, textColors]}>{formattedAverage}</Text>
           <Text style={[styles.periodLabel, labelColors]}>Daily avg. spend</Text>
         </View>

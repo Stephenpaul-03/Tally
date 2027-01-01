@@ -29,19 +29,20 @@ import { HomeText as Text } from "./HomeText";
 import { TabletCard } from "./TabletDashboard";
 import { ledgerMoney } from "./presentation";
 import { homeOverview } from "./homeOverview";
-import { monthKey, monthLabel } from "@/modules/Insights/calculations";
+import { monthLabel } from "@/modules/Insights/calculations";
+import { MonthHeaderButton } from "./MonthPickerSheet";
 import { tonalButtonSurface } from "@/theme/surfaceTreatment";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import type { Transaction } from "@/utils/Types";
 
 const SHOW_HOME_CARDS = false;
 
-type Props = { active: boolean; pagePan: ReturnType<typeof Gesture.Pan>; raw: Transaction[]; month: string; currency: string; symbol: string; onMonth: (month: string)=>void; onEdit:(id:string)=>void };
+type Props = { active: boolean; pagePan: ReturnType<typeof Gesture.Pan>; raw: Transaction[]; month: string; currency: string; symbol: string; onChooseMonth: () => void; onEdit:(id:string)=>void };
 export function HomePage(props: Props) {
   const workspace = useAppSelector(selectActiveWorkspace);
   return workspace ? <HomeContent key={workspace.id} {...props} workspaceId={workspace.id} name={workspace.name}/> : null;
 }
-function HomeContent({ active, currency, symbol, workspaceId, name, onEdit }: Props & { workspaceId: string; name: string }) {
+function HomeContent({ active, currency, symbol, workspaceId, name, month, onChooseMonth, onEdit }: Props & { workspaceId: string; name: string }) {
   const theme = useTheme<ExtendedMD3Theme>(), c = theme.colors;
   const shell = useAppShell();
   const bar = useTabBarHeight();
@@ -49,9 +50,8 @@ function HomeContent({ active, currency, symbol, workspaceId, name, onEdit }: Pr
   const rows = useAppSelector(selectTransactions);
   const [now, setNow] = React.useState(() => new Date());
   React.useEffect(() => { if (!active) return; setNow(new Date()); const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, [active]);
-  const month = monthKey(now);
   const summary = homeOverview(rows, month, currency);
-  const { categoryEntries } = useBudgetManagement();
+  const { categoryEntries } = useBudgetManagement(month);
   const { goals } = useGoals(workspaceId);
   const recurring = useRecurring(workspaceId, active);
   const [selection, setSelection] = React.useState<RecurringSelection | null>(null);
@@ -70,7 +70,7 @@ function HomeContent({ active, currency, symbol, workspaceId, name, onEdit }: Pr
     return () => { live = false; };
   },[key]);
   const money = (amount: number) => (amount < 0 ? "−" : "") + ledgerMoney(amount, currency, symbol);
-  const recent = rows.filter(row=>!row.deleted).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)).slice(0,3);
+  const recent = rows.filter(row=>!row.deleted && row.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)).slice(0,3);
   const openPlanning = (page: PlanningPage) => { shell.setPlanningPage(page); shell.requestTab("planning"); };
   const options = [
     ...categoryEntries.filter(b => b.budget > 0).map(b => ({ id: "budget:"+b.name, label: b.name, type: "Budget", node: <TabletCard title={b.name} action="Manage" onAction={() => openPlanning("budgets")}><Text style={{ fontSize: 25, fontWeight: "800", color: b.spent > b.budget ? c.error : c.primary }}>{money(b.budget-b.spent)} left</Text><Text style={{ color: c.onSurfaceVariant }}>{money(b.spent)} of {money(b.budget)} spent</Text></TabletCard> })),
@@ -85,6 +85,7 @@ function HomeContent({ active, currency, symbol, workspaceId, name, onEdit }: Pr
   return <View style={{flex:1}}>
     <ScrollView contentContainerStyle={{paddingHorizontal:16,paddingTop:8,gap:16,paddingBottom:bar+bottom+24}}>
       <TabHeaderControls tab="transactions">
+        <MonthHeaderButton month={month} onPress={onChooseMonth} />
         <Pressable onPress={()=>setWorkspaceOpen(true)} accessibilityRole="button" accessibilityLabel={"Switch workspace, "+name} style={{flexShrink:1,minWidth:0,minHeight:44,borderRadius:22,backgroundColor:tonalButtonSurface(theme),paddingHorizontal:12,flexDirection:"row",alignItems:"center",gap:6}}><Text numberOfLines={1} style={{flexShrink:1,color:c.onSurface,fontWeight:"700"}}>{name}</Text><Icon name="chevron-down" color={c.onSurface} size={18}/></Pressable>
         <HomeDraftAction active={active} currency={currency} symbol={symbol}/>
       </TabHeaderControls>

@@ -9,7 +9,8 @@ import Animated, {
 import { CategoryIconBadge } from "@/components/CategoryIconBadge";
 import { DesignText as Text } from "@/components/DesignText";
 import { useMotionEnabled } from "@/components/animations/Motion";
-import { frequencyLabel, localDate, shiftDays, validDate, type RecurringTemplate } from "@/modules/Recurring/model";
+import { daysInMonth } from "@/modules/Insights/calculations";
+import { frequencyLabel, localDate, nextOccurrence, shiftDays, validDate, type RecurringTemplate } from "@/modules/Recurring/model";
 import { useRecurring } from "@/modules/Recurring/useRecurring";
 import { useOverviewCardSurface } from "./ConsistencyCard";
 import { ledgerMoney } from "./presentation";
@@ -28,7 +29,8 @@ function dayOffset(start: string, end: string) {
   return (Date.parse(end + "T00:00:00Z") - Date.parse(start + "T00:00:00Z")) / DAY_MS;
 }
 
-export function OverviewUpcomingCard({ workspaceId, currency, active, onOpen, pagePan, overviewScroll }: {
+export function OverviewUpcomingCard({ month, workspaceId, currency, active, onOpen, pagePan, overviewScroll }: {
+  month: string;
   workspaceId: string;
   currency: string;
   active: boolean;
@@ -40,28 +42,44 @@ export function OverviewUpcomingCard({ workspaceId, currency, active, onOpen, pa
   const surface = useOverviewCardSurface();
   const { templates, occurrences, loading, error, refresh } = useRecurring(workspaceId, active);
   const today = localDate();
-  const firstDate = shiftDays(today, -1);
+  const firstDate = `${month}-01`;
+  const lastDate = `${month}-${daysInMonth(month)}`;
   const activeTemplates = new Map(templates.filter(item => !item.paused && !item.deleted).map(item => [item.id, item]));
   const schedule = new Map<string, ScheduledEntry>();
   const add = (date: string, template: RecurringTemplate, recorded = false) => {
-    if (validDate(date) && date >= (recorded ? firstDate : today)) {
+    if (date >= firstDate && date <= lastDate && validDate(date)) {
       schedule.set(template.id + ":" + date, { date, template, recorded });
     }
   };
-  for (const template of activeTemplates.values()) add(template.nextDate, template);
+  const forecastStart = firstDate > today ? firstDate : today;
+  if (forecastStart <= lastDate) {
+    for (const template of activeTemplates.values()) {
+      let date = template.nextDate < forecastStart
+        ? nextOccurrence(template.startDate, template.frequency, shiftDays(forecastStart, -1))
+        : template.nextDate;
+      while (date <= lastDate && validDate(date)) {
+        add(date, template);
+        if (date === lastDate) break;
+        date = nextOccurrence(template.startDate, template.frequency, date);
+      }
+    }
+  }
   for (const occurrence of occurrences) {
-    if (occurrence.status !== "pending" && occurrence.status !== "confirmed") continue;
     const template = activeTemplates.get(occurrence.templateId);
-    if (template) add(occurrence.dueDate, template, occurrence.status === "confirmed");
+    if (!template) continue;
+    if (occurrence.status === "pending" || occurrence.status === "confirmed") {
+      add(occurrence.dueDate, template, occurrence.status === "confirmed");
+    } else {
+      schedule.delete(template.id + ":" + occurrence.dueDate);
+    }
   }
   const scheduled = Array.from(schedule.values()).sort((a, b) => a.date.localeCompare(b.date));
   const scheduledDates = new Set(scheduled.map(entry => entry.date));
   const [chosenDate, setChosenDate] = React.useState<string | null>(null);
   const [previewWidth, setPreviewWidth] = React.useState(0);
-  const lastScheduled = scheduled.at(-1)?.date ?? today;
-  const lastDate = lastScheduled > shiftDays(today, 6) ? lastScheduled : shiftDays(today, 6);
+  const defaultDate = today >= firstDate && today <= lastDate ? today : firstDate;
   const selectedDate = chosenDate && chosenDate >= firstDate && chosenDate <= lastDate
-    ? chosenDate : scheduled.find(entry => entry.date >= today)?.date ?? today;
+    ? chosenDate : scheduled.find(entry => entry.date >= defaultDate)?.date ?? defaultDate;
   const entries = scheduled.filter(entry => entry.date === selectedDate);
   const emptyTitle = scheduled.length ? "Nothing due this day" : "Nothing scheduled";
   const emptyAction = scheduled.length ? "View recurring" : "Set up recurring";
@@ -285,7 +303,7 @@ function ScheduleEntryCard({ entry, currency, today, width, snapOffset, scaleInt
   const { colors } = useTheme();
   const surface = useOverviewCardSurface();
   const { form, icon, color, frequency } = entry.template;
-  const status = entry.recorded ? "Transaction added" : entry.date === today ? "Due today" : "Upcoming";
+  const status = entry.recorded ? "Transaction added" : entry.date < today ? "Not added" : entry.date === today ? "Due today" : "Upcoming";
   const amount = (form.type === "income" ? "+" : "−") + ledgerMoney(form.amount, form.currencyCode || currency);
   const previewScale = useAnimatedStyle(() => {
     const distance = Math.min(1, Math.abs(offset.value - snapOffset) / Math.max(1, scaleInterval));

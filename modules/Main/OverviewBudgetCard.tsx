@@ -21,7 +21,8 @@ const TILE_GAP = 8;
 const RING_SIZE = 54;
 const HALF_RING = RING_SIZE / 2;
 
-export function OverviewBudgetCard({ workspaceId, currency, active, pagePan, onOpen }: {
+export function OverviewBudgetCard({ month, workspaceId, currency, active, pagePan, onOpen }: {
+  month: string;
   workspaceId: string;
   currency: string;
   active: boolean;
@@ -31,7 +32,7 @@ export function OverviewBudgetCard({ workspaceId, currency, active, pagePan, onO
   const { colors } = useTheme();
   const motion = useMotionEnabled();
   const surface = useOverviewCardSurface();
-  const { categoryEntries } = useBudgetManagement();
+  const { categoryEntries } = useBudgetManagement(month);
   const { getWorkspaceDefaults } = useWorkspaceDefaults();
   const nearlyEmptyFromPercent = getWorkspaceDefaults(workspaceId).budgetNearlyEmptyFromPercent;
   const [filter, setFilter] = React.useState<BudgetStatusGroupId | null>(null);

@@ -12,6 +12,7 @@ import {
 } from "@/modules/Core/Slices/TransactionSlice";
 import { getCategoryColor, getCategoryIconName } from "@/utils/Helpers";
 import React from "react";
+import { monthKey } from "@/modules/Insights/calculations";
 
 const parseAmount = (value: string) => {
   const parsed = Number.parseFloat(value);
@@ -26,7 +27,7 @@ export function formatInr(value: number) {
   }).format(Math.round(value));
 }
 
-export function useBudgetManagement() {
+export function useBudgetManagement(month = monthKey(new Date())) {
   const dispatch = useAppDispatch();
   const categories = useAppSelector(selectActiveExpenseCategories);
   const categoryIcons = useAppSelector(selectCategoryIcons);
@@ -36,8 +37,6 @@ export function useBudgetManagement() {
   const budgetSummary = useAppSelector(selectBudgetSummary);
   const expenseTransactions = useAppSelector(selectExpenseTransactions);
 
-  const monthKey = new Date().toISOString().slice(0, 7);
-
   const categoryEntries = React.useMemo(() => {
     const today = new Date();
     const last30DaysStart = new Date(today);
@@ -46,7 +45,7 @@ export function useBudgetManagement() {
 
     const monthlySpent = expenseTransactions.reduce<Record<string, number>>(
       (acc, txn) => {
-        if (!txn.date?.startsWith(monthKey)) return acc;
+        if (!txn.date?.startsWith(month)) return acc;
         acc[txn.category] = (acc[txn.category] ?? 0) + Math.max(0, txn.amount);
         return acc;
       },
@@ -82,7 +81,7 @@ export function useBudgetManagement() {
     categoryColors,
     categoryIcons,
     expenseTransactions,
-    monthKey,
+    month,
   ]);
 
   const saveCategory = React.useCallback(

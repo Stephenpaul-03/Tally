@@ -85,7 +85,7 @@ type BudgetCategoryEntry = ReturnType<
 >["categoryEntries"][number];
 
 
-export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) {
+export function BudgetScreen({ planning = false, month }: { planning?: boolean; month?: string } = {}) {
   const dispatch = useAppDispatch();
   const budgets = useAppSelector(selectCategoryBudgets);
   const overall = useAppSelector(selectOverallBudget);
@@ -99,7 +99,7 @@ export function BudgetScreen({ planning = false }: { planning?: boolean } = {}) 
   const activeWorkspace = useAppSelector(selectActiveWorkspace);
   const { getWorkspaceDefaults } = useWorkspaceDefaults();
   const { categoryEntries, saveCategory, clearCategory } =
-    useBudgetManagement();
+    useBudgetManagement(month);
 
   const [selectedCategoryName, setSelectedCategoryName] = React.useState<
     string | null

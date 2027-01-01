@@ -396,6 +396,8 @@ export function SageMainScreen(p: Props) {
   const tablet = useTabletLayout();
   const { colors: c } = useTheme();
   const { activeTab, reportTab, planningPage } = useAppShell();
+  const [monthPicker, setMonthPicker] = React.useState(false);
+  const chooseMonth = () => setMonthPicker(true);
   const { bottom } = useSafeAreaInsets();
   const reduceMotion = !useMotionEnabled();
   const { hideLabels } = useTabBarModePreference();
@@ -557,9 +559,10 @@ export function SageMainScreen(p: Props) {
                         }
                       >
                         {tab === "planning" ? (
-                          <PlanningScreen pagePan={pan} registerAdd={registerPlanningAdd} />
+                          <PlanningScreen pagePan={pan} registerAdd={registerPlanningAdd}
+                            month={p.month} onChooseMonth={chooseMonth} />
                         ) : tab === "overview" ? (
-                          <OverviewScreen active={tab === activeTab} pagePan={pan} />
+                          <OverviewScreen active={tab === activeTab} pagePan={pan} month={p.month} onChooseMonth={chooseMonth} />
                         ) : tab === "insights" ? (
                           <MainEntrance style={{ flex: 1 }}>
                             <InsightsScreen
@@ -576,7 +579,7 @@ export function SageMainScreen(p: Props) {
                             month={p.month}
                             currency={p.currency}
                             symbol={p.symbol}
-                            onMonth={p.onMonth}
+                            onChooseMonth={chooseMonth}
                             onEdit={p.onEdit}
                           />
                         ) : (
@@ -591,6 +594,8 @@ export function SageMainScreen(p: Props) {
             </View>
           </GestureDetector>
         </MainTabHeader>
+        <MonthPickerSheet visible={monthPicker} month={p.month} onChange={p.onMonth}
+          onDismiss={() => setMonthPicker(false)} />
         <Animated.View
           pointerEvents={fabVisible ? "box-none" : "none"}
           accessibilityElementsHidden={!fabVisible}

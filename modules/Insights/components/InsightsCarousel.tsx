@@ -86,7 +86,7 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   const income = itemsFor("income", data.incomeCategories);
   const rows = Math.ceil(Math.max(expense.length, income.length, 1) / 2);
   const currencySpace = insights.currencies.length > 1 ? 44 : 0;
-  const maxDiameter = Math.max(1, Math.min(300, width - 54, height - 84 - currencySpace - rowHeight));
+  const maxDiameter = Math.max(1, Math.min(300, width * 0.6, height * 0.6, height - 84 - currencySpace - rowHeight));
   const minDiameter = Math.min(160, maxDiameter);
   const legendHeight = Math.min(rows * rowHeight, Math.max(rowHeight, height - minDiameter - 84 - currencySpace));
   const diameter = Math.max(minDiameter, Math.min(maxDiameter, height - legendHeight - 84 - currencySpace));
@@ -198,9 +198,11 @@ function RingTotal({ type, expense, income, size, progress }: {
 }) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
-  const count = Math.max(Array.from(expense).length, Array.from(income).length);
-  const from = Array.from(expense.padStart(count));
-  const to = Array.from(income.padStart(count));
+  const expenseGlyphs = Array.from(expense);
+  const incomeGlyphs = Array.from(income);
+  const count = Math.max(expenseGlyphs.length, incomeGlyphs.length);
+  const expensePadding = count - expenseGlyphs.length;
+  const incomePadding = count - incomeGlyphs.length;
   const scale = Math.max(1, fontScale);
   const fontSize = Math.min(50, size * 0.17, size * 0.67 / (count * 0.65 * scale));
   const lineHeight = Math.ceil(fontSize * scale * 1.22);
@@ -208,17 +210,21 @@ function RingTotal({ type, expense, income, size, progress }: {
   return <View pointerEvents="none" accessible style={styles.total}
     accessibilityLabel={`${spending ? "Total spent" : "Total income"}, ${spending ? expense : income}`}>
     <Text style={[styles.totalLabel, { color: colors.onSurfaceVariant }]}>{spending ? "Spent" : "Earned"}</Text>
-    <View style={{ flexDirection: "row" }}>
-      {from.map((glyph, index) => <RollingDigit key={index} from={glyph} to={to[index]}
+    <View style={{ width: count * fontSize * scale * 0.65, height: lineHeight }}>
+      {Array.from({ length: count }, (_, index) => <RollingDigit key={index}
+        from={expenseGlyphs[index - expensePadding] ?? ""} to={incomeGlyphs[index - incomePadding] ?? ""}
+        fromColumn={index - expensePadding / 2} toColumn={index - incomePadding / 2}
         progress={progress} delay={Math.min(count - index - 1, 7) * 0.045}
         width={fontSize * scale * 0.65} height={lineHeight} fontSize={fontSize} color={colors.onSurface} />)}
     </View>
   </View>;
 }
 
-function RollingDigit({ from, to, progress, delay, width, height, fontSize, color }: {
+function RollingDigit({ from, to, fromColumn, toColumn, progress, delay, width, height, fontSize, color }: {
   from: string;
   to: string;
+  fromColumn: number;
+  toColumn: number;
   progress: SharedValue<number>;
   delay: number;
   width: number;
@@ -230,7 +236,10 @@ function RollingDigit({ from, to, progress, delay, width, height, fontSize, colo
     const phase = Math.max(0, Math.min(1, (progress.value - delay) / 0.68));
     return { transform: [{ translateY: from === to ? 0 : -phase * height }] };
   });
-  return <View style={{ width, height, overflow: "hidden" }}>
+  const position = useAnimatedStyle(() => ({
+    transform: [{ translateX: (fromColumn + (toColumn - fromColumn) * progress.value) * width }],
+  }));
+  return <Animated.View style={[{ position: "absolute", left: 0, top: 0, width, height, overflow: "hidden" }, position]}>
     <Animated.View style={roll}>
       {[from, to].map((glyph, index) => (
         <View key={index} style={{ height, justifyContent: "center" }}>
@@ -239,7 +248,7 @@ function RollingDigit({ from, to, progress, delay, width, height, fontSize, colo
         </View>
       ))}
     </Animated.View>
-  </View>;
+  </Animated.View>;
 }
 
 function Legend({ direction, items, active, rowHeight, money, progress, onSelect }: {

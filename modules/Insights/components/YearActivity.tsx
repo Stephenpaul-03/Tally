@@ -1,7 +1,6 @@
 import React from "react";
 import { Pressable, View } from "react-native";
 import { useTheme } from "react-native-paper";
-import { AmbientGlow } from "@/components/AmbientGlow";
 import { DesignText as Text } from "@/components/DesignText";
 import type { ExtendedMD3Theme } from "@/theme/buildPaperTheme";
 import { typography } from "@/theme/typography";
@@ -9,10 +8,11 @@ import type { TransactionType } from "@/utils/Types";
 import { type calculateInsights } from "../calculations";
 
 type YearData = ReturnType<typeof calculateInsights>["year"];
-const CHART_HEIGHT = 128;
-const PLOT_HEIGHT = 100;
+const CHART_HEIGHT = 156;
+const PLOT_HEIGHT = 92;
 const CHART_INSET = 5;
 const INACTIVE_OPACITY = 0.24;
+const PLOT_SIDE_INSET = 18;
 
 export function YearActivityChart({ year, selectedMonth, type, money, onMonth }: {
   year: YearData;
@@ -45,18 +45,22 @@ export function YearActivityChart({ year, selectedMonth, type, money, onMonth }:
         const color = series === "income" ? incomeColor : expenseColor;
         const active = series === type;
         const points = months.map((row, index) => ({
-          x: (index / width) * plotWidth,
+          x: PLOT_SIDE_INSET + (index / width) * Math.max(0, plotWidth - PLOT_SIDE_INSET * 2),
           y: CHART_INSET + PLOT_HEIGHT - (row[series] / max) * PLOT_HEIGHT,
         }));
         const smoothPoints = smoothSeries(points);
         return <React.Fragment key={series}>
-          {active && plotWidth > 0 && smoothPoints.map((point, index) => {
-            const nextX = smoothPoints[index + 1]?.x ?? plotWidth;
-            const stripWidth = Math.max(1, nextX - point.x + 1);
-            return <View key={`fill-${index}`} pointerEvents="none" style={{ position: "absolute",
-              left: point.x, top: point.y, width: stripWidth, height: CHART_INSET + PLOT_HEIGHT - point.y,
-              backgroundColor: withOpacity(color, 0.075) }} />;
-          })}
+          {active && plotWidth > 0 && <View pointerEvents="none" renderToHardwareTextureAndroid
+            style={{ position: "absolute", left: 0, top: 0, width: plotWidth, height: CHART_HEIGHT,
+              opacity: 0.11, overflow: "hidden" }}>
+            {smoothPoints.map((point, index) => {
+              const nextX = smoothPoints[index + 1]?.x ?? plotWidth;
+              const left = index === 0 ? 0 : point.x;
+              const right = index === smoothPoints.length - 1 ? plotWidth : nextX;
+              return <View key={`fill-${index}`} style={{ position: "absolute", left, top: point.y,
+                width: Math.max(0, right - left + 1), height: CHART_HEIGHT - point.y, backgroundColor: color }} />;
+            })}
+          </View>}
           {plotWidth > 0 && smoothPoints.slice(1).map((point, index) => {
             const previous = smoothPoints[index];
             const dx = point.x - previous.x;
@@ -67,12 +71,8 @@ export function YearActivityChart({ year, selectedMonth, type, money, onMonth }:
               left: previous.x + dx / 2 - (length + 4) / 2, top: previous.y + dy / 2 - 2,
               width: length + 4, height: 4,
               borderRadius: 4, transform: [{ rotate: `${angle}deg` }] };
-            return <React.Fragment key={index}>
-              {active && <AmbientGlow color={color} blurRadius={12} spreadDistance={1}
-                style={[lineStyle, { backgroundColor: "transparent" }]} />}
-              <View pointerEvents="none" style={[lineStyle, { backgroundColor: color,
-                opacity: active ? 0.96 : INACTIVE_OPACITY }]} />
-            </React.Fragment>;
+            return <View key={index} pointerEvents="none" style={[lineStyle, { backgroundColor: color,
+              opacity: active ? 0.96 : INACTIVE_OPACITY }]} />;
           })}
         </React.Fragment>;
       })}
@@ -82,12 +82,14 @@ export function YearActivityChart({ year, selectedMonth, type, money, onMonth }:
         const color = type === "income" ? incomeColor : expenseColor;
         return <React.Fragment key={row.month}>
           {row.month === selectedMonth && <View pointerEvents="none" style={{ position: "absolute",
-            left: plotWidth > 0 ? (index / width) * plotWidth : 0, top: y + 6, height: CHART_HEIGHT - y - 18,
+            left: plotWidth > 0 ? PLOT_SIDE_INSET + (index / width) * (plotWidth - PLOT_SIDE_INSET * 2) : 0,
+            top: y + 6, height: CHART_HEIGHT - y - 48,
             width: 1, backgroundColor: theme.colors.outlineVariant, opacity: 0.8 }} />}
           {plotWidth > 0 && <Pressable disabled={row.future} accessibilityRole="button"
             accessibilityLabel={`Select ${new Date(`${row.month}-01T00:00:00`).toLocaleDateString(undefined, { month: "long" })}`}
             accessibilityState={{ selected: row.month === selectedMonth, disabled: row.future }}
-            onPress={() => onMonth(row.month)} style={{ position: "absolute", left: (index / width) * plotWidth - 14,
+            onPress={() => onMonth(row.month)} style={{ position: "absolute",
+              left: PLOT_SIDE_INSET + (index / width) * (plotWidth - PLOT_SIDE_INSET * 2) - 14,
               top: y - 14, width: 28, height: 28, alignItems: "center", justifyContent: "center" }}>
             <View pointerEvents="none" style={{ width: 10, height: 10, borderRadius: 5,
               backgroundColor: color, borderWidth: row.month === selectedMonth ? 2 : 0,
@@ -95,24 +97,18 @@ export function YearActivityChart({ year, selectedMonth, type, money, onMonth }:
           </Pressable>}
         </React.Fragment>;
       })}
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row" }}>
-        {months.map(row => <View key={row.month} style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ ...typography.body, color: row.month === selectedMonth
-            ? theme.colors.primary : theme.colors.onSurfaceVariant, fontSize: 9, lineHeight: 14,
-            textAlign: "center", opacity: row.future ? 0.35 : 1 }}>
-            {new Date(`${row.month}-01T00:00:00`).toLocaleDateString(undefined, { month: "narrow" })}
-          </Text>
-        </View>)}
-      </View>
+      {months.map((row, index) => <View key={row.month} style={{ position: "absolute",
+        left: PLOT_SIDE_INSET + (index / width) * (plotWidth - PLOT_SIDE_INSET * 2) - 18,
+        bottom: 0, width: 36, height: 42, alignItems: "center", justifyContent: "center" }}>
+        <Text numberOfLines={1} style={{ ...typography.body, color: row.month === selectedMonth
+          ? theme.colors.primary : theme.colors.onSurfaceVariant, width: 42, height: 14, fontSize: 9,
+          lineHeight: 14, textAlign: "center", opacity: row.future ? 0.35 : 1,
+          transform: [{ rotate: "90deg" }] }}>
+          {new Date(`${row.month}-01T00:00:00`).toLocaleDateString(undefined, { month: "short" })}
+        </Text>
+      </View>)}
     </View>
   </View>;
-}
-
-function withOpacity(color: string, opacity: number) {
-  const match = color.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i);
-  return match
-    ? `rgba(${parseInt(match[1], 16)}, ${parseInt(match[2], 16)}, ${parseInt(match[3], 16)}, ${opacity})`
-    : color;
 }
 
 export function YearMonthGrid({ year, type, money, height, onMonth }: {

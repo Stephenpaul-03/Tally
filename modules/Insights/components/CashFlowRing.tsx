@@ -81,12 +81,12 @@ function LightPoint({ fraction, samples, center, radius, light }: {
   const style = useAnimatedStyle(() => {
     const { start, sweep, color } = light.value;
     const angle = (start + sweep * fraction) * Math.PI / 180;
-    const spread = Math.min(center * 0.12, 4 + sweep * 0.7);
+    const spread = Math.min(center * 0.16, 6 + sweep * 0.8);
     return {
       left: center + Math.sin(angle) * radius - 2,
       top: center - Math.cos(angle) * radius - 2,
       opacity: 0.32 * Math.min(1, sweep / (samples * 14)),
-      boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: center * 0.25, spreadDistance: spread, color }],
+      boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: center * 0.34, spreadDistance: spread, color }],
     };
   });
   return <Animated.View style={[styles.light, style]} />;

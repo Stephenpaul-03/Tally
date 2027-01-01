@@ -218,7 +218,8 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
             <Animated.View pointerEvents={view === "activity" ? "auto" : "none"}
               style={[StyleSheet.absoluteFillObject, styles.chartScene, activitySceneStyle]}>
               <View style={styles.yearContent}>
-                <YearActivityChart year={data.year} selectedMonth={insights.month} type={type} money={money}
+                <YearActivityChart year={data.year} selectedMonth={insights.month} type={type}
+                  progress={toggle.progress} money={money}
                   onMonth={insights.setMonth} />
               </View>
             </Animated.View>
@@ -249,7 +250,7 @@ export function InsightsView({ workspaceCurrency, month, onMonthChange, initialM
             </Animated.View>
             {hasYearEntries && <Animated.View pointerEvents={view === "activity" ? "auto" : "none"}
               style={[StyleSheet.absoluteFillObject, activitySlotStyle]}>
-              <YearMonthGrid year={data.year} type={type} money={money} height={legendHeight}
+              <YearMonthGrid year={data.year} type={type} progress={toggle.progress} money={money} height={legendHeight}
                 onMonth={key => { insights.setMonth(key); viewMotion.select("month"); }} />
             </Animated.View>}
           </View>

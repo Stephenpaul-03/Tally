@@ -198,23 +198,47 @@ function RingTotal({ type, expense, income, size, progress }: {
 }) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
-  const fontSize = Math.min(50, size * 0.17);
-  const lineHeight = Math.ceil(fontSize * Math.max(1, fontScale) * 1.22);
-  const roll = useAnimatedStyle(() => ({ transform: [{ translateY: -progress.value * lineHeight }] }));
+  const count = Math.max(Array.from(expense).length, Array.from(income).length);
+  const from = Array.from(expense.padStart(count));
+  const to = Array.from(income.padStart(count));
+  const scale = Math.max(1, fontScale);
+  const fontSize = Math.min(50, size * 0.17, size * 0.67 / (count * 0.65 * scale));
+  const lineHeight = Math.ceil(fontSize * scale * 1.22);
   const spending = type === "expense";
   return <View pointerEvents="none" accessible style={styles.total}
     accessibilityLabel={`${spending ? "Total spent" : "Total income"}, ${spending ? expense : income}`}>
     <Text style={[styles.totalLabel, { color: colors.onSurfaceVariant }]}>{spending ? "Spent" : "Earned"}</Text>
-    <View style={{ height: lineHeight, width: size * 0.66, overflow: "hidden" }}>
-      <Animated.View style={roll}>
-        {[expense, income].map((value, index) => (
-          <View key={TYPES[index]} style={{ height: lineHeight, justifyContent: "center" }}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}
-              style={{ fontSize, fontWeight: "800", color: colors.onSurface, textAlign: "center" }}>{value}</Text>
-          </View>
-        ))}
-      </Animated.View>
+    <View style={{ flexDirection: "row" }}>
+      {from.map((glyph, index) => <RollingDigit key={index} from={glyph} to={to[index]}
+        progress={progress} delay={Math.min(count - index - 1, 7) * 0.045}
+        width={fontSize * scale * 0.65} height={lineHeight} fontSize={fontSize} color={colors.onSurface} />)}
     </View>
+  </View>;
+}
+
+function RollingDigit({ from, to, progress, delay, width, height, fontSize, color }: {
+  from: string;
+  to: string;
+  progress: SharedValue<number>;
+  delay: number;
+  width: number;
+  height: number;
+  fontSize: number;
+  color: string;
+}) {
+  const roll = useAnimatedStyle(() => {
+    const phase = Math.max(0, Math.min(1, (progress.value - delay) / 0.68));
+    return { transform: [{ translateY: from === to ? 0 : -phase * height }] };
+  });
+  return <View style={{ width, height, overflow: "hidden" }}>
+    <Animated.View style={roll}>
+      {[from, to].map((glyph, index) => (
+        <View key={index} style={{ height, justifyContent: "center" }}>
+          <Text numberOfLines={1} adjustsFontSizeToFit
+            style={{ fontSize, color, fontWeight: "800", fontVariant: ["tabular-nums"], textAlign: "center" }}>{glyph}</Text>
+        </View>
+      ))}
+    </Animated.View>
   </View>;
 }
 

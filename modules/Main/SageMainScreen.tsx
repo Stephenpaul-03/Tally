@@ -564,13 +564,7 @@ export function SageMainScreen(p: Props) {
                         ) : tab === "overview" ? (
                           <OverviewScreen active={tab === activeTab} pagePan={pan} month={p.month} onChooseMonth={chooseMonth} />
                         ) : tab === "insights" ? (
-                          <MainEntrance style={{ flex: 1 }}>
-                            <InsightsScreen
-                              pagePan={pan}
-                              month={p.month}
-                              onMonthChange={p.onMonth}
-                            />
-                          </MainEntrance>
+                          <InsightsScreen pagePan={pan} month={p.month} onMonthChange={p.onMonth} />
                         ) : tab === "transactions" ? (
                           <HomePage
                             pagePan={pan}

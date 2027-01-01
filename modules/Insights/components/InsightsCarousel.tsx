@@ -4,7 +4,9 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "re
 import type { Gesture } from "react-native-gesture-handler";
 import { useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import { useAppShell } from "@/components/AppShellContext";
+import { MainEntrance } from "@/components/animations/MainEntrance";
 import { DesignText as Text } from "@/components/DesignText";
 import { TypeToggle } from "@/components/TypeToggle";
 import { useTabBarHeight } from "@/components/tabbar/TabBarContext";
@@ -44,6 +46,7 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   const insights = useInsights(workspaceCurrency, true, { month, onMonthChange });
   const { data, currency, colors: categoryColors, icons: categoryIcons } = insights;
   const theme = useTheme();
+  const { activeTab } = useAppShell();
   const dispatch = useAppDispatch();
   const tabBarHeight = useTabBarHeight();
   const { bottom } = useSafeAreaInsets();
@@ -116,7 +119,8 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   };
 
   const pages = [
-    <View key="cash-flow" style={[styles.flow, { height }]}>
+    <MainEntrance key="cash-flow" ready={activeTab === "insights"} duration={480} distance={12} needsOffscreenAlphaCompositing>
+    <View style={[styles.flow, { height }]}>
       {insights.currencies.length > 1 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.currencyPicker}
           contentContainerStyle={styles.currencyOptions}>
@@ -153,7 +157,8 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
         ))}
         </View>
       </ScrollView>
-    </View>,
+    </View>
+    </MainEntrance>,
   ];
 
   return <View style={[styles.viewport, { marginBottom: tabBarHeight + bottom }]}
@@ -205,9 +210,21 @@ function RingTotal({ type, expense, income, size, progress }: {
   const fontSize = Math.min(50, size * 0.17, size * 0.67 / (count * 0.65 * scale));
   const lineHeight = Math.ceil(fontSize * scale * 1.22);
   const spending = type === "expense";
+  const [eyebrow, setEyebrow] = React.useState("Spent");
+  useAnimatedReaction(
+    () => {
+      const amount = progress.value;
+      return amount < 0.5
+        ? "Spent".slice(0, Math.round((1 - amount * 2) * 5))
+        : "Earned".slice(0, Math.round((amount * 2 - 1) * 6));
+    },
+    (label, previous) => {
+      if (label !== previous) runOnJS(setEyebrow)(label);
+    },
+  );
   return <View pointerEvents="none" accessible style={styles.total}
     accessibilityLabel={`${spending ? "Total spent" : "Total income"}, ${spending ? expense : income}`}>
-    <Text style={[styles.totalLabel, { color: colors.onSurfaceVariant }]}>{spending ? "Spent" : "Earned"}</Text>
+    <Text style={[styles.totalLabel, { color: colors.onSurfaceVariant }]}>{eyebrow || "\u00a0"}</Text>
     <View style={{ width: count * fontSize * scale * 0.65, height: lineHeight }}>
       {Array.from({ length: count }, (_, index) => <RollingDigit key={index}
         from={expenseGlyphs[index - expensePadding] ?? ""} to={incomeGlyphs[index - incomePadding] ?? ""}

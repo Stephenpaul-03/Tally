@@ -86,10 +86,7 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
   const income = itemsFor("income", data.incomeCategories);
   const rows = Math.ceil(Math.max(expense.length, income.length, 1) / 2);
   const currencySpace = insights.currencies.length > 1 ? 44 : 0;
-  const maxDiameter = Math.max(1, Math.min(300, width * 0.6, height * 0.6, height - 84 - currencySpace - rowHeight));
-  const minDiameter = Math.min(160, maxDiameter);
-  const legendHeight = Math.min(rows * rowHeight, Math.max(rowHeight, height - minDiameter - 84 - currencySpace));
-  const diameter = Math.max(minDiameter, Math.min(maxDiameter, height - legendHeight - 84 - currencySpace));
+  const diameter = Math.max(1, Math.min(300, width * 0.6, height * 0.6, height - 104 - currencySpace - rowHeight));
   const money = (amount: number) => formatInsightAmount(amount, currency);
   const openCategory = (category: Group, direction: TransactionType) => {
     const budget = direction === "expense" && insights.canCompareBudget
@@ -145,8 +142,7 @@ export function InsightsCarousel({ workspaceCurrency, month, onMonthChange, init
       <View style={styles.toggle}>
         <TypeToggle value={type} motion={toggle} pagePan={pagePan} radius={24} />
       </View>
-      <ScrollView ref={legendScroll} nestedScrollEnabled style={[styles.legend, { height: legendHeight }]}
-        scrollEnabled={rows * rowHeight > legendHeight}>
+      <ScrollView ref={legendScroll} nestedScrollEnabled style={styles.legend} bounces={false} overScrollMode="never">
         <View style={{ height: rows * rowHeight }}>
         {TYPES.map(direction => (
           <Legend key={direction} direction={direction} active={direction === type}
@@ -314,11 +310,11 @@ const styles = StyleSheet.create({
   currencyPicker: { flexGrow: 0, maxHeight: 38, marginTop: 6 },
   currencyOptions: { alignItems: "center", gap: 6 },
   currency: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },
-  chart: { flex: 1, minHeight: 0, justifyContent: "center" },
+  chart: { marginTop: 8, marginBottom: 12 },
   ring: { justifyContent: "center", alignItems: "center" },
   total: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", gap: 2 },
   totalLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 0.5 },
-  legend: { width: "100%", maxWidth: 510, flexGrow: 0, marginTop: 8 },
+  legend: { width: "100%", maxWidth: 510, flex: 1, minHeight: 0, marginTop: 8 },
   legendGrid: { flexDirection: "row", flexWrap: "wrap" },
   legendRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   legendName: { flex: 1, minWidth: 0, fontSize: 12 },

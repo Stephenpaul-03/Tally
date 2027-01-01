@@ -26,7 +26,7 @@ export function CashFlowRing({ expense, income, progress, size, isIncome, onSele
     const angle = (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;
     const index = segments.findIndex(segment => {
       if (segment.sweep <= 0) return false;
-      const slice = sliceGeometry(segment.start, segment.sweep, stroke, radius);
+      const slice = sliceGeometry(segment.start, segment.sweep, stroke);
       const relative = (angle - slice.angle + 360) % 360;
       const halfStroke = slice.thickness / 2;
       if (Math.abs(distance - radius) > halfStroke) return false;
@@ -61,7 +61,7 @@ function RingSlice({ from, to, progress, size }: {
     const p = progress.value;
     const total = from.sweep + (to.sweep - from.sweep) * p;
     return {
-      ...sliceGeometry(from.start + (to.start - from.start) * p, total, stroke, radius),
+      ...sliceGeometry(from.start + (to.start - from.start) * p, total, stroke),
       color: interpolateColor(p, [0, 1], [from.color, to.color]),
       opacity: Math.min(1, total / 6),
     };
@@ -112,13 +112,11 @@ function RingSlice({ from, to, progress, size }: {
   </>;
 }
 
-function sliceGeometry(start: number, total: number, stroke: number, radius: number) {
+function sliceGeometry(start: number, total: number, stroke: number) {
   "worklet";
   const full = total > 359.99;
-  const inset = full ? 0 : Math.min(10, total * 0.4);
-  const capAngle = inset - Math.min(1.25, inset * 0.25);
-  const thickness = full ? stroke : Math.min(stroke, 2 * radius * Math.sin(capAngle * Math.PI / 180));
-  return { angle: start + inset, sweep: total - 2 * inset, thickness, full };
+  const inset = full ? 0 : Math.min(9.2, total / 2);
+  return { angle: start + inset, sweep: total - 2 * inset, thickness: stroke, full };
 }
 
 function capStyle(slice: { angle: number; sweep: number; thickness: number; color: string; opacity: number; full: boolean },

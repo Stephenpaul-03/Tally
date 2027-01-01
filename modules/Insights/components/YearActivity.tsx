@@ -139,12 +139,14 @@ function RollingYearTotal({ expense, income, progress, textColor, eyebrowColor }
   eyebrowColor: string;
 }) {
   const [width, setWidth] = React.useState(0);
-  const count = Math.max(expense.length, income.length);
+  const expenseGlyphs = Array.from(expense);
+  const incomeGlyphs = Array.from(income);
+  const count = Math.max(expenseGlyphs.length, incomeGlyphs.length);
+  const expensePadding = count - expenseGlyphs.length;
+  const incomePadding = count - incomeGlyphs.length;
   const fontSize = Math.min(30, width > 0 ? width / (count * 0.68) : 30);
   const glyphWidth = fontSize * 0.68;
   const lineHeight = Math.ceil(fontSize * 1.25);
-  const from = expense.padStart(count, " ");
-  const to = income.padStart(count, " ");
   const spendingEyebrow = useAnimatedStyle(() => ({ opacity: 1 - progress.value }));
   const incomeEyebrow = useAnimatedStyle(() => ({ opacity: progress.value }));
   return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ width: "100%", alignItems: "center", gap: 2 }}>
@@ -153,20 +155,26 @@ function RollingYearTotal({ expense, income, progress, textColor, eyebrowColor }
         <Text style={{ ...typography.bodyMedium, color: eyebrowColor, fontSize: 12 }}>Total Spending</Text>
       </Animated.View>
       <Animated.View style={[{ position: "absolute", left: 0, right: 0, alignItems: "center" }, incomeEyebrow]}>
-        <Text style={{ ...typography.bodyMedium, color: eyebrowColor, fontSize: 12 }}>Total Income</Text>
+        <Text style={{ ...typography.bodyMedium, color: eyebrowColor, fontSize: 12 }}>Total Earned</Text>
       </Animated.View>
     </View>
-    <View style={{ width: count * glyphWidth, height: lineHeight, flexDirection: "row" }}>
-      {Array.from({ length: count }, (_, index) => <RollingYearDigit key={index} from={from[index]} to={to[index]}
+    <View style={{ width: count * glyphWidth, height: lineHeight }}>
+      {Array.from({ length: count }, (_, index) => <RollingYearDigit key={index}
+        from={expenseGlyphs[index - expensePadding] ?? ""}
+        to={incomeGlyphs[index - incomePadding] ?? ""}
+        fromColumn={index - expensePadding / 2}
+        toColumn={index - incomePadding / 2}
         progress={progress} delay={Math.min(count - index - 1, 9) * 0.035} width={glyphWidth}
         height={lineHeight} fontSize={fontSize} color={textColor} />)}
     </View>
   </View>;
 }
 
-function RollingYearDigit({ from, to, progress, delay, width, height, fontSize, color }: {
+function RollingYearDigit({ from, to, fromColumn, toColumn, progress, delay, width, height, fontSize, color }: {
   from: string;
   to: string;
+  fromColumn: number;
+  toColumn: number;
   progress: SharedValue<number>;
   delay: number;
   width: number;
@@ -178,14 +186,17 @@ function RollingYearDigit({ from, to, progress, delay, width, height, fontSize, 
     const phase = Math.max(0, Math.min(1, (progress.value - delay) / 0.68));
     return { transform: [{ translateY: from === to ? 0 : -phase * height }] };
   });
-  return <View style={{ width, height, overflow: "hidden" }}>
+  const position = useAnimatedStyle(() => ({
+    transform: [{ translateX: (fromColumn + (toColumn - fromColumn) * progress.value) * width }],
+  }));
+  return <Animated.View style={[{ position: "absolute", left: 0, top: 0, width, height, overflow: "hidden" }, position]}>
     <Animated.View style={roll}>
       {[from, to].map((glyph, index) => <View key={index} style={{ height, justifyContent: "center" }}>
         <Text numberOfLines={1} adjustsFontSizeToFit style={{ ...typography.bodyStrong, fontSize, color,
           fontVariant: ["tabular-nums"], textAlign: "center" }}>{glyph}</Text>
       </View>)}
     </Animated.View>
-  </View>;
+  </Animated.View>;
 }
 
 export function YearMonthGrid({ year, type, progress, money, height, onMonth }: {
